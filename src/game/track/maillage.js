@@ -4,6 +4,7 @@
 // long de son axe : aucun raccord.
 
 import * as THREE from "three";
+import { hasard } from "../render/textures.js";
 import { MOTIF } from "../render/photos.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner } from "./track.js";
@@ -30,6 +31,41 @@ function ruban(gauche, droite, { y = 0, yDroite = y, ferme = false, pasUv = 4, l
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Ruban fermé découpé en `bandes` dans sa largeur, avec une teinte par
+// sommet : `lisse(i, k)` varie en douceur, `dalle(i, k)` est constante sur
+// chaque dalle (bords nets, pour les réparations du revêtement).
+function rubanTeinte(gauche, droite, bandes, { pasUv = 4, largeurUv = 1 }, lisse, dalle) {
+  const n = gauche.length;
+  const cumul = new Float32Array(n + 1);
+  for (let i = 1; i <= n; i++) cumul[i] = cumul[i - 1] + Math.hypot(gauche[i % n][0] - gauche[i - 1][0], gauche[i % n][1] - gauche[i - 1][1]);
+  const positions = [];
+  const uv = [];
+  const teinte = [];
+  const indices = [];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < bandes; k++) {
+      const base = positions.length / 3;
+      const plus = dalle(i, k);
+      for (const [di, dk] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+        const j = (i + di) % n;
+        const t = (k + dk) / bandes;
+        positions.push(gauche[j][0] + (droite[j][0] - gauche[j][0]) * t, 0, gauche[j][1] + (droite[j][1] - gauche[j][1]) * t);
+        uv.push(largeurUv * t, cumul[i + di] / pasUv);
+        const v = lisse(i + di, k + dk) * plus;
+        teinte.push(v, v, v);
+      }
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(teinte, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
   return g;
@@ -103,9 +139,37 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   // Asphalte de la boucle. La photo couvre une surface plus petite que la
   // texture dessinée : ses UV sont resserrés pour garder un grain à l'échelle.
   const uvAsphalte = textures.photos?.asphalte ? { pasUv: MOTIF.asphalte, largeurUv: 2.6 } : { pasUv: 6, largeurUv: 1.5 };
-  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, roughness: 0.9, metalness: 0, ...dessus });
+  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, vertexColors: true, roughness: 0.9, metalness: 0, ...dessus });
+  // Un enrobé réel n'est jamais uniforme : grandes plages plus claires ou plus
+  // sombres, bords poussiéreux, zones de freinage noircies avant les virages,
+  // reprises de revêtement aux bords nets. Leur emplacement est tiré au sort
+  // (graine fixe) : aucun relevé du site.
+  const BANDES = 6;
+  const virage = Float32Array.from(piste.courbure, (c) => Math.min(1, Math.abs(c) * 22));
+  const freinage = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let devant = 0;
+    for (let k = 6; k <= 26; k += 2) devant = Math.max(devant, virage[(i + k) % n]);
+    freinage[i] = Math.max(0, devant - virage[i] * 1.5);
+  }
+  const sort = hasard(3551);
+  const reprises = Array.from({ length: Math.round(n / 26) }, () => {
+    const k0 = Math.floor(sort() * (BANDES - 1));
+    return { i0: Math.floor(sort() * n), long: 3 + Math.floor(sort() * 9), k0, k1: Math.min(BANDES - 1, k0 + 1 + Math.floor(sort() * 2)), valeur: sort() < 0.7 ? 0.74 + sort() * 0.12 : 1.07 + sort() * 0.05 };
+  });
+  const teinteLisse = (i, k) => {
+    const bordure = Math.abs(k / BANDES - 0.5) * 2;
+    const plage = 0.075 * Math.sin(i * 0.043 + 1.3) * Math.sin(i * 0.011 + k * 0.9) + 0.035 * Math.sin(i * 0.17 + k * 1.7 + 0.6);
+    const frein = freinage[((i % n) + n) % n] * (1 - bordure * bordure) * 0.16;
+    return 1 + plage + 0.07 * Math.pow(bordure, 3) - frein;
+  };
+  const teinteDalle = (i, k) => {
+    let v = 1;
+    for (const r of reprises) if (((i - r.i0 + n) % n) < r.long && k >= r.k0 && k <= r.k1) v = r.valeur;
+    return v;
+  };
   const asphalte = new THREE.Mesh(
-    ruban(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), { ferme: true, ...uvAsphalte }),
+    rubanTeinte(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), BANDES, uvAsphalte, teinteLisse, teinteDalle),
     matAsphalte,
   );
   asphalte.receiveShadow = ombres;

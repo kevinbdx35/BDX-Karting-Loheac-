@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.6 (1er janvier 2027)
+
+- Asphalte moins uniforme : grandes plages plus claires ou plus sombres, bords poussiéreux,
+  zones de freinage noircies avant les virages, reprises de revêtement aux bords nets.
+  Emplacements tirés au sort (graine fixe), sans relevé du site.
+
 ## 0.5.5 (1er janvier 2027)
 
 - Arbres et haies photographiés : deux vues détourées du modèle « Jacaranda Tree » (Rico
