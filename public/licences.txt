@@ -48,7 +48,16 @@ Textures photographiques (public/textures)
   herbe.jpg (teinte et luminosité retouchées).
 - « Jacaranda Tree », Rico Cilliers (conseil : Rob Tuytel), Poly Haven,
   https://polyhaven.com/a/jacaranda_tree. CC0 (domaine public).
-  arbre.webp (deux vues du modèle rendues pour le jeu, feuillage ravivé).
+  arbres.webp (deux vues du modèle rendues pour le jeu, feuillage ravivé).
+- « Island Tree 01 », Rob Tuytel et Rico Cilliers, Poly Haven,
+  https://polyhaven.com/a/island_tree_01. CC0 (domaine public).
+  arbres.webp (même traitement).
+- « Tree Small 02 », Rico Cilliers, Poly Haven,
+  https://polyhaven.com/a/tree_small_02. CC0 (domaine public).
+  arbres.webp (même traitement).
+- « Searsia Lucida », James Ray Cock et Jenelle van Heerden, Poly Haven,
+  https://polyhaven.com/a/searsia_lucida. CC0 (domaine public).
+  arbres.webp (cinq plants regroupés en haie, même traitement).
 
 Autres textures et modèles 3D
 - Générés par le code du jeu : aucun modèle de tiers, et aucune image de tiers en dehors

@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.25 (1er janvier 2027)
+
+- Arbres : trois silhouettes différentes au lieu d'une seule, et de vrais buissons pour les haies
+  (modèles Poly Haven, CC0). Emplacements inchangés.
+
 ## 0.5.24 (1er janvier 2027)
 
 - Herbe en volume au bord de la piste et au pied des barrières (profils Élevé et Ultra AAA),

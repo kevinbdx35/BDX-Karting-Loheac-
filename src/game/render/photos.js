@@ -6,15 +6,17 @@
 //              de relief d'origine l'accompagne selon le profil.
 //   herbe    : « Sparse Grass », Amal Kumar. Image de 2 m de côté, reverdie
 //              et éclaircie (l'original est une herbe sèche sur terre).
-//   arbre    : deux vues détourées du modèle « Jacaranda Tree », Rico Cilliers
-//              (conseil : Rob Tuytel), rendues par nos soins, feuillage ravivé.
+//   arbre    : deux vues détourées de quatre modèles, rendues par nos soins,
+//              feuillage ravivé : « Jacaranda Tree » et « Tree Small 02 », Rico
+//              Cilliers ; « Island Tree 01 », Rob Tuytel et Rico Cilliers ;
+//              « Searsia Lucida », James Ray Cock et Jenelle van Heerden (haies).
 
 import * as THREE from "three";
 
 // Taille réelle du motif, en mètres : le maillage règle ses UV dessus.
 export const MOTIF = { asphalte: 3, herbe: 4 };
 
-const FICHIERS = { asphalte: "textures/asphalte.jpg", herbe: "textures/herbe.jpg", arbre: "textures/arbre.webp" };
+const FICHIERS = { asphalte: "textures/asphalte.jpg", herbe: "textures/herbe.jpg", arbre: "textures/arbres.webp" };
 // Cartes de relief, chargées seulement par les profils qui les emploient.
 const RELIEFS = { asphalteRelief: "textures/asphalte-relief.jpg" };
 // Images détourées : pas de répétition, sinon le bord opposé déborde.

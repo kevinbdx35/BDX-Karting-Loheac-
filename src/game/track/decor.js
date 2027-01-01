@@ -43,17 +43,18 @@ function feuillage(detail, graine) {
 
 // Deux panneaux verticaux croisés, de côté 1, posés au sol. Chaque panneau
 // montre une région [u0, u1, v0, v1] de l'image ; `axe` est la position du
-// tronc dans cette région (0 à 1), placée sur l'axe vertical commun.
+// tronc dans cette région (0 à 1), placée sur l'axe vertical commun ; `e` est
+// l'échelle du panneau, quand les deux vues ne sont pas cadrées pareil.
 function panneauxCroises(...regions) {
   const pos = [];
   const uv = [];
   const idx = [];
-  regions.forEach(([u0, u1, v0, v1, axe], k) => {
+  regions.forEach(([u0, u1, v0, v1, axe, e = 1], k) => {
     const c = Math.cos((k * Math.PI) / regions.length);
     const s = Math.sin((k * Math.PI) / regions.length);
-    const g = -axe;
-    const d = 1 - axe;
-    pos.push(g * c, 0, g * s, d * c, 0, d * s, d * c, 1, d * s, g * c, 1, g * s);
+    const g = -axe * e;
+    const d = (1 - axe) * e;
+    pos.push(g * c, 0, g * s, d * c, 0, d * s, d * c, e, d * s, g * c, e, g * s);
     uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
     idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
   });
@@ -64,6 +65,17 @@ function panneauxCroises(...regions) {
   geo.computeVertexNormals();
   return geo;
 }
+
+// Case de l'image des plantes : 4 colonnes, 2 rangées (0 en haut). Une petite
+// marge évite que la case voisine ne bave au loin.
+const casePlante = (colonne, rangee, axe, echelle) => [colonne / 4 + 0.001, (colonne + 1) / 4 - 0.001, (1 - rangee) / 2 + (rangee ? 0 : 0.003), (2 - rangee) / 2 - 0.006, axe, echelle];
+// Silhouettes d'arbres : part du peuplement, côté du panneau en mètres, vues.
+const ESSENCES = [
+  { part: 0.45, cote: 8.8, vues: [casePlante(0, 0, 0.498), casePlante(1, 0, 0.49)] }, // large, tronc épais
+  { part: 0.35, cote: 9.6, vues: [casePlante(2, 0, 0.492), casePlante(2, 1, 0.648, 1.246)] }, // élancé
+  { part: 0.2, cote: 10.4, vues: [casePlante(0, 1, 0.537), casePlante(1, 1, 0.504)] }, // étalé, plusieurs troncs
+];
+const HAIE = [casePlante(3, 0, 0.48), casePlante(3, 1, 0.477, 0.755)];
 
 export function construireDecor(piste, textures, { ombres = true, densite = 1 } = {}) {
   const groupe = new THREE.Group();
@@ -143,8 +155,17 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
     groupe.add(plantes);
   };
   if (photoArbre && listeArbres.length) {
-    // Le tronc est à 53,7 % de la largeur de la première vue, au milieu de la seconde.
-    planter(listeArbres, panneauxCroises([0, 0.5, 0, 1, 0.537], [0.5, 1, 0, 1, 0.504]), (t) => [10.4 * t * (0.9 + rnd() * 0.25), 10.4 * t * (0.9 + rnd() * 0.25)]);
+    // Essences mélangées par un tirage propre, sans toucher à la suite de `rnd`
+    // dont dépend le reste du décor.
+    const tirage = hasard(1789);
+    const parts = listeArbres.map(() => tirage());
+    let debut = 0;
+    for (const { part, cote, vues } of ESSENCES) {
+      const fin = debut + part;
+      const liste = listeArbres.filter((_, i) => parts[i] >= debut && parts[i] < fin);
+      if (liste.length) planter(liste, panneauxCroises(...vues), (t) => [cote * t * (0.9 + rnd() * 0.25), cote * t * (0.9 + rnd() * 0.25)]);
+      debut = fin;
+    }
   } else if (listeArbres.length) {
     const troncs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.3, 1, 7), new THREE.MeshLambertMaterial({ color: 0x4f4133 }), listeArbres.length);
     const houppiers = new THREE.InstancedMesh(feuillage(2, 1.7), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeArbres.length);
@@ -173,8 +194,7 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
 
   const listeBuissons = garder(buissons);
   if (photoArbre && listeBuissons.length) {
-    // Haies : un morceau du houppier de la même photo.
-    planter(listeBuissons, panneauxCroises([0.04, 0.47, 0.36, 0.76, 0.5], [0.56, 0.93, 0.34, 0.74, 0.5]), (t) => [3.8 * t, 2.7 * t]);
+    planter(listeBuissons, panneauxCroises(...HAIE), (t) => [4 * t, 3.9 * t]);
   } else if (listeBuissons.length) {
     const haie = new THREE.InstancedMesh(feuillage(2, 2.9), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeBuissons.length);
     listeBuissons.forEach(([x, z, t], i) => {
