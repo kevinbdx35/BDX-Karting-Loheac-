@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.13 (1er janvier 2027)
+
+- Résolution adaptative : si la cadence baisse, l'image 3D passe à 90, 80 ou 70 % de sa finesse,
+  puis la retrouve dès que possible. Une baisse sans effet est annulée. Le chrono reste net.
+
 ## 0.5.12 (1er janvier 2027)
 
 - Mode diagnostic (`?diag`) : temps par image de la carte graphique (minuteur matériel) et du

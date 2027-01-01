@@ -13,6 +13,7 @@ import { construireModele } from "./karts/modele-decouverte.js";
 import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
 import { PROFILS } from "./render/profils.js";
+import { creerAdaptation } from "./render/resolution.js";
 import { creerChronoGpu } from "./render/chrono-gpu.js";
 import { chargerCiel } from "./render/ciel.js";
 import { chargerPhotos } from "./render/photos.js";
@@ -38,7 +39,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   await souffler();
   const textures = creerTextures(q.anisotropie);
   await chargerPhotos(base, textures, q.anisotropie);
-  const { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await chargerCiel(base));
+  const { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await chargerCiel(base));
   const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
   scene.add(maillage);
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
@@ -114,14 +115,19 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   horloge.connect(document);
   const neutre = { direction: 0, gaz: 0, frein: 0 };
 
+  const adaptation = creerAdaptation();
+  let adapter = true;
   let chronoGpu = null; // mode diagnostic seulement
   let cpu = 0;
+  let echelleFigee = 1;
 
   function image() {
     const debut = chronoGpu && performance.now();
     horloge.update();
-    const dt = Math.min(horloge.getDelta(), 0.1);
+    const duree = horloge.getDelta();
+    const dt = Math.min(duree, 0.1);
     if (!enPause) {
+      if (adapter && adaptation.mettreAJour(duree)) reglerEchelle(adaptation.echelle);
       const c = commandes.lire(dt);
       session.avancer(dt, c);
       audio?.mettreAJour(session.etat, c.gaz, sensations.sortie);
@@ -157,6 +163,13 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     bornes: BORNES,
     // Après une modification de `reglages` : applique exposition et matériaux.
     appliquerReglages: () => appliquer(modele.groupe),
+    // Part de la résolution en cours ; `figerEchelle` sert aux mesures.
+    echelle: () => (adapter ? adaptation.echelle : echelleFigee),
+    figerEchelle(valeur) {
+      adapter = false;
+      echelleFigee = valeur;
+      reglerEchelle(valeur);
+    },
     // Mode diagnostic : temps par image du processeur et de la carte graphique.
     chronometrer: () => (chronoGpu ??= creerChronoGpu(rendu.getContext())),
     temps: () => ({ cpu, gpu: chronoGpu?.mediane() ?? null }),

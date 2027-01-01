@@ -359,7 +359,7 @@ const commandes = [
         minuterieDiag = window.setInterval(() => {
           if (!jeu) return;
           const i = jeu.rendu.info;
-          champ.textContent = `${jeu.profil.nom}, ${Math.round(jeu.perf.ips)} i/s, ${i.render.calls} appels, ${Math.round(i.render.triangles / 1000)} k triangles`;
+          champ.textContent = `${jeu.profil.nom} à ${Math.round(jeu.echelle() * 100)} %, ${Math.round(jeu.perf.ips)} i/s, ${i.render.calls} appels, ${Math.round(i.render.triangles / 1000)} k triangles`;
           const t = jeu.temps();
           if (t.gpu !== null) champ.textContent += `, GPU ${t.gpu.toFixed(1)} ms, CPU ${t.cpu.toFixed(1)} ms`;
         }, 500);

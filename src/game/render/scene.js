@@ -80,7 +80,10 @@ export function creerScene(canvas, textures, q, ciel = null) {
     return l / h;
   }
 
-  return { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer: () => {
+  // Résolution adaptative : part de la résolution du profil (resolution.js).
+  const reglerEchelle = (echelle) => rendu.setPixelRatio(Math.min(window.devicePixelRatio, q.pixels) * echelle);
+
+  return { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer: () => {
       ambiance.dispose();
       ciel?.photo.dispose();
     },
