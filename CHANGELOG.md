@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.21 (1er janvier 2027)
+
+- Performances : le ciel n'est plus calculé derrière le sol et le kart (image identique), et environ
+  32 Mo de mémoire graphique sont libérés.
+
 ## 0.5.20 (1er janvier 2027)
 
 - Piles de pneus : vraie forme de pneu, sculpture, creux sombres et terre au pied.

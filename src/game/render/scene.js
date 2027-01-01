@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { REGLAGES } from "./reglages.js";
 import { reglerMateriaux } from "./materiaux.js";
 import { installerEtalonnage } from "./etalonnage.js";
-import { SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
+import { creerFond, SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
 
 export function creerScene(canvas, textures, q, ciel = null) {
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -19,8 +19,9 @@ export function creerScene(canvas, textures, q, ciel = null) {
   // Ciel photographié s'il a pu être chargé, sinon ciel dessiné par le code.
   // La photo est tournée pour que son soleil soit dans l'axe de notre lumière.
   const tour = new THREE.Euler(0, ciel ? SOLEIL_PHOTO.azimut - Math.atan2(direction.z, direction.x) : 0, 0);
-  scene.background = ciel ? ciel.photo : textures.ciel;
-  scene.backgroundRotation.copy(tour);
+  const fond = creerFond(rendu, ciel ? ciel.photo : textures.ciel, tour);
+  ciel?.photo.dispose(); // la carte graphique garde la version convertie
+  scene.add(fond.fond);
   scene.fog = new THREE.Fog(ciel ? HORIZON_PHOTO : textures.couleurHorizon, 110, q.brouillard);
 
   // Reflet du ciel, calculé une fois au chargement. Il n'est appliqué qu'au
@@ -86,7 +87,7 @@ export function creerScene(canvas, textures, q, ciel = null) {
 
   return { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer: () => {
       ambiance.dispose();
-      ciel?.photo.dispose();
+      fond.liberer();
     },
   };
 }

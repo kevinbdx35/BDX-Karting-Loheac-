@@ -30,3 +30,36 @@ export async function chargerCiel(base) {
     return null;
   }
 }
+
+// Fond de ciel. C'est le calcul de three.js (`scene.background`), repris avec
+// son propre shader, à une différence près : three.js peint le ciel en premier,
+// sur tout l'écran ; ici il passe après les objets opaques et n'est calculé que
+// là où on le voit. L'image est la même.
+export function creerFond(rendu, image, rotation) {
+  const cube = new THREE.WebGLCubeRenderTarget(image.image.height).fromEquirectangularTexture(rendu, image);
+  const { uniforms, vertexShader, fragmentShader } = THREE.ShaderLib.backgroundCube;
+  const materiau = new THREE.ShaderMaterial({
+    name: "Ciel",
+    uniforms: THREE.UniformsUtils.clone(uniforms),
+    vertexShader,
+    fragmentShader,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    toneMapped: THREE.ColorManagement.getTransfer(image.colorSpace) !== THREE.SRGBTransfer,
+  });
+  materiau.uniforms.envMap.value = cube.texture;
+  materiau.uniforms.backgroundRotation.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(rotation)).transpose();
+  // Le moteur lit cette propriété pour choisir la variante du shader.
+  Object.defineProperty(materiau, "envMap", { get: () => cube.texture });
+
+  const geometrie = new THREE.BoxGeometry(1, 1, 1);
+  geometrie.deleteAttribute("normal");
+  geometrie.deleteAttribute("uv");
+  const fond = new THREE.Mesh(geometrie, materiau);
+  fond.name = "ciel";
+  fond.frustumCulled = false;
+  fond.renderOrder = 1000;
+  fond.onBeforeRender = (_, __, camera) => fond.matrixWorld.copyPosition(camera.matrixWorld);
+  return { fond, liberer: () => cube.dispose() };
+}
