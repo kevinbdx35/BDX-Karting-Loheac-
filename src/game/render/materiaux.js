@@ -31,12 +31,14 @@ export function materiauxKart() {
     cuir: new THREE.MeshStandardMaterial({ color: 0x1d1e21, normalMap: cuir, normalScale: pente(0.7), roughness: 0.58 }),
     // Revêtement rouge de la jante du volant.
     grip: new THREE.MeshStandardMaterial({ color: 0x9c1f16, normalMap: cuir, normalScale: pente(0.6), roughness: 0.66 }),
-    gant: new THREE.MeshStandardMaterial({ color: 0x24272c, normalMap: cuirGant, normalScale: pente(0.5), roughness: 0.78 }),
+    botte: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.78 }),
+    // Gants clairs : ils se détachent du volant noir et rouge.
+    gant: new THREE.MeshStandardMaterial({ color: 0x9da0a3, normalMap: cuirGant, normalScale: pente(0.35), roughness: 0.78 }),
   };
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
-  for (const mat of [m.plastique, m.pneu, m.combinaison, m.cuir, m.grip, m.gant]) mat.userData.mat = true;
+  for (const mat of [m.plastique, m.pneu, m.combinaison, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
   return m;
 }
 

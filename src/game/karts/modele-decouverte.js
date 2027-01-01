@@ -73,6 +73,57 @@ function fuseau(a, b, rayonA, rayonB, mat) {
   return m;
 }
 
+// Volume souple tendu sur une suite d'anneaux [centre, demi-hauteur,
+// demi-épaisseur], aux deux bouts arrondis : doigts, pouce, dos de la main.
+function balayage(anneaux, secteurs = 12) {
+  const centres = new THREE.CatmullRomCurve3(anneaux.map(([c]) => c));
+  const n = anneaux.length - 1;
+  const pas = n * 3;
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const t3 = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const anneau = (t, retrait, avance, longueur) => {
+    const k = Math.min(n - 1, Math.floor(t * n));
+    const f = t * n - k;
+    const ha = THREE.MathUtils.lerp(anneaux[k][1], anneaux[k + 1][1], f);
+    const ep = THREE.MathUtils.lerp(anneaux[k][2], anneaux[k + 1][2], f);
+    centres.getPoint(t, c);
+    centres.getTangent(t, t3);
+    // Le grand axe reste proche de la verticale du volant.
+    u.set(0, 1, 0).addScaledVector(t3, -t3.y).normalize();
+    v.crossVectors(t3, u);
+    c.addScaledVector(t3, avance * ep);
+    for (let s = 0; s <= secteurs; s++) {
+      const a = (s / secteurs) * Math.PI * 2;
+      pos.push(...["x", "y", "z"].map((e) => c[e] + (u[e] * Math.cos(a) * ha + v[e] * Math.sin(a) * ep) * retrait));
+      uv.push((s / secteurs) * 2, longueur / 0.05);
+    }
+  };
+  const total = centres.getLength();
+  const tranches = [];
+  for (const a of [0.02, 0.5, 0.85]) tranches.push([0, a, -Math.sqrt(1 - a * a)]);
+  for (let i = 0; i <= pas; i++) tranches.push([i / pas, 1, 0]);
+  for (const a of [0.85, 0.5, 0.02]) tranches.push([1, a, Math.sqrt(1 - a * a)]);
+  tranches.forEach(([t, retrait, avance]) => anneau(t, retrait, avance, t * total + avance * 0.01));
+  for (let i = 0; i < tranches.length - 1; i++) {
+    for (let s = 0; s < secteurs; s++) {
+      const a = i * (secteurs + 1) + s;
+      const b = a + secteurs + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 // Cylindre tendu entre deux points (tubes du châssis, membres du pilote).
 function tube(a, b, rayon, mat) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, 1, 10), mat);
@@ -399,32 +450,53 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   // Pilote. Les mains suivent le volant ; les bras sont retendus à chaque image.
   const mains = [];
+  const poignets = []; // où s'arrête l'avant-bras
   for (const cote of [-1, 1]) {
-    // Gant refermé sur la jante : dos de la main à l'extérieur, quatre doigts
-    // enroulés par l'avant, pouce posé côté pilote. Une seule géométrie.
+    // Gant refermé sur la jante. Repère : x vers l'extérieur du volant,
+    // y vers le haut, z vers le pilote ; la jante passe à l'origine.
+    const V3 = (x, y, z) => new THREE.Vector3(cote * x, y, z);
     const pieces = [];
-    const dos = new RoundedBoxGeometry(0.034, 0.088, 0.062, 2, 0.015);
-    dos.translate(cote * 0.036, 0, 0.004);
-    pieces.push(dos);
-    for (let d = 0; d < 4; d++) {
-      const doigt = new THREE.TorusGeometry(0.03, 0.0112 - d * 0.0006, 10, 16, Math.PI * 1.12);
-      if (cote > 0) doigt.rotateX(-Math.PI / 2);
-      else doigt.rotateX(Math.PI / 2).rotateY(Math.PI);
-      doigt.translate(0, 0.032 - d * 0.0215, 0);
-      pieces.push(doigt);
-      // Bout du doigt arrondi.
-      const bout = new THREE.SphereGeometry(0.0112 - d * 0.0006, 12, 8);
-      const fin = Math.PI * 1.12;
-      bout.translate(cote * Math.cos(fin) * 0.03, 0.032 - d * 0.0215, -Math.sin(fin) * 0.03);
-      pieces.push(bout);
+    // Dos de la main : large et plat aux phalanges, rond au poignet.
+    pieces.push(
+      balayage([
+        [V3(0.033, 0.002, 0.004), 0.038, 0.011],
+        [V3(0.041, 0.001, 0.014), 0.044, 0.0165],
+        [V3(0.046, -0.003, 0.03), 0.043, 0.0185],
+        [V3(0.046, -0.011, 0.05), 0.038, 0.02],
+        [V3(0.041, -0.021, 0.07), 0.031, 0.0225],
+        [V3(0.035, -0.029, 0.088), 0.027, 0.024],
+      ]),
+    );
+    // Quatre doigts enroulés par l'avant, du dos de la main au creux du
+    // volant ; l'index et l'auriculaire sont plus courts et plus fins.
+    for (const [y, r, portee] of [[0.0335, 0.0112, 222], [0.0115, 0.0118, 240], [-0.0105, 0.0115, 236], [-0.0315, 0.0101, 214]]) {
+      const anneaux = [];
+      for (let k = 0; k <= 9; k++) {
+        const angle = THREE.MathUtils.degToRad(-38 + (portee + 38) * (k / 9));
+        // Articulations légèrement marquées, bout affiné.
+        const noeud = 1 + 0.07 * Math.cos((k / 9) * Math.PI * 6);
+        const rayon = r * noeud * (1 - 0.14 * (k / 9));
+        const d = 0.0215 + rayon * 0.92 + 0.006 * Math.pow(1 - k / 9, 2);
+        anneaux.push([V3(Math.cos(angle) * d, y * (1 - 0.05 * (k / 9)) + 0.002, -Math.sin(angle) * d), rayon, rayon]);
+      }
+      pieces.push(balayage(anneaux));
     }
-    const pouce = new THREE.CapsuleGeometry(0.0125, 0.04, 4, 8);
-    pouce.rotateZ(cote * 0.75).rotateX(-0.25);
-    pouce.translate(cote * 0.012, 0.03, 0.03);
-    pieces.push(pouce);
-    // La boîte arrondie n'est pas indexée, les autres pièces le sont.
-    const main = new THREE.Mesh(mergeGeometries(pieces.map((g) => (g.index ? g.toNonIndexed() : g))), matGant);
+    // Pouce : il part de la paume et se pose sur la jante, côté pilote.
+    pieces.push(
+      balayage([
+        [V3(0.036, -0.014, 0.05), 0.017, 0.016],
+        [V3(0.025, 0.006, 0.045), 0.0165, 0.0155],
+        [V3(0.013, 0.024, 0.0385), 0.0138, 0.013],
+        [V3(0.002, 0.041, 0.035), 0.0136, 0.0125],
+        [V3(-0.007, 0.055, 0.0325), 0.0118, 0.0105],
+      ]),
+    );
+    const main = new THREE.Mesh(mergeGeometries(pieces), matGant);
     pieces.forEach((g) => g.dispose());
+    const poignet = new THREE.Object3D();
+    poignet.position.copy(V3(0.036, -0.028, 0.084));
+    main.add(poignet);
+    poignets.push(poignet);
     main.position.set(cote * 0.15, 0, 0);
     volant.add(main);
     mains.push(main);
@@ -441,6 +513,15 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // du point d'arrivée (coude pour le bras, poignet pour l'avant-bras).
   const bras = mains.map(() => membre(0.034, 0.04));
   const avantBras = mains.map(() => membre(0.024, 0.033));
+  // Manchette du gant, par-dessus la manche : évasée, avec un ourlet.
+  const manchettes = mains.map(() => {
+    const profil = [[0.03, -0.5], [0.0362, -0.5], [0.0372, -0.45], [0.0356, -0.38], [0.0345, 0], [0.0305, 0.22], [0.0288, 0.3], [0.0305, 0.38], [0.027, 0.5]];
+    const m = new THREE.Mesh(new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), 20), matGant);
+    const grain = m.geometry.attributes.uv;
+    for (let i = 0; i < grain.count; i++) grain.setXY(i, grain.getX(i) * 5, grain.getY(i) * 2);
+    chassis.add(m);
+    return m;
+  });
   const coudes = mains.map(() => {
     const c = new THREE.Mesh(new THREE.SphereGeometry(0.037, 10, 8), matCombi);
     chassis.add(c);
@@ -455,7 +536,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const rotule = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), matCombi);
     rotule.position.copy(genou);
     chassis.add(rotule);
-    const chaussure = moulee(0.2, 0.075, 0.09, 0.03, matGant);
+    const chaussure = moulee(0.2, 0.075, 0.09, 0.03, M.botte);
     chaussure.position.set(0.665, 0.15, cote * 0.2);
     chaussure.rotation.z = 0.7;
     chassis.add(chaussure);
@@ -488,7 +569,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   chassis.add(buste, casque, visiere, hautDuCorps);
 
   fusionner(hautDuCorps);
-  fusionner(chassis, [...bras, ...avantBras, ...coudes, buste, casque, visiere]);
+  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes, buste, casque, visiere]);
   fusionner(volant, [...mains, dalle]);
 
   chassis.traverse((o) => {
@@ -505,6 +586,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     ecran: { canvas, ctx: canvas.getContext("2d"), texture },
     vueExterieure: [buste, casque, visiere, hautDuCorps],
     mains,
+    poignets,
+    manchettes,
     bras,
     avantBras,
     coudes,

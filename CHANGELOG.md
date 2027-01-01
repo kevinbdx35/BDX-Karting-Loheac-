@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.15 (1er janvier 2027)
+
+- Mains remodelées : doigts enroulés sur la jante, dos de la main, pouce posé côté pilote, gants
+  clairs, manchette par-dessus la manche. L'avant-bras s'arrête au poignet, plus sur le volant.
+
 ## 0.5.14 (1er janvier 2027)
 
 - Cockpit : cuir grainé sur le volant et les gants, toile plissée sur la combinaison, pneus à la

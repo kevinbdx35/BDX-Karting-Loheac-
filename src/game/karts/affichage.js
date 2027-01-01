@@ -57,10 +57,10 @@ export function creerAffichage(modele, cfg) {
         roue.rotation.z -= (etat.vx / modele.rayons[i]) * dt;
       });
 
-      // Bras : de l'épaule à la main, dans le repère du châssis.
+      // Bras : de l'épaule au poignet, dans le repère du châssis.
       modele.chassis.updateMatrixWorld(true);
       modele.mains.forEach((m, i) => {
-        m.getWorldPosition(main);
+        modele.poignets[i].getWorldPosition(main);
         modele.chassis.worldToLocal(main);
         // Le coude se place pour que bras et avant-bras gardent leur
         // longueur : il plie vers le bas et l'extérieur.
@@ -76,6 +76,9 @@ export function creerAffichage(modele, cfg) {
         tendre(modele.bras[i], epaule, coude);
         tendre(modele.avantBras[i], coude, main);
         modele.coudes[i].position.copy(coude);
+        // Manchette : les huit derniers centimètres avant le poignet.
+        axe.subVectors(coude, main).normalize();
+        tendre(modele.manchettes[i], pli.copy(main).addScaledVector(axe, 0.075), axe.multiplyScalar(-0.008).add(main));
       });
 
       if (temps - dernierEcran > 0.1) {
