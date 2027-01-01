@@ -5,13 +5,14 @@
 import * as THREE from "three";
 import { REGLAGES } from "./reglages.js";
 import { reglerMateriaux } from "./materiaux.js";
+import { SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
 
 export const QUALITES = {
   haute: { ombres: true, pixels: 2, densite: 1, brouillard: 900 },
   basse: { ombres: false, pixels: 1, densite: 0.5, brouillard: 600 },
 };
 
-export function creerScene(canvas, textures, qualite) {
+export function creerScene(canvas, textures, qualite, ciel = null) {
   const q = QUALITES[qualite] ?? QUALITES.haute;
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   rendu.setPixelRatio(Math.min(window.devicePixelRatio, q.pixels));
@@ -21,26 +22,31 @@ export function creerScene(canvas, textures, qualite) {
   rendu.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = textures.ciel;
-  scene.fog = new THREE.Fog(textures.couleurHorizon, 110, q.brouillard);
+  const direction = new THREE.Vector3(-0.45, 0.72, 0.52).normalize();
+  // Ciel photographié s'il a pu être chargé, sinon ciel dessiné par le code.
+  // La photo est tournée pour que son soleil soit dans l'axe de notre lumière.
+  const tour = new THREE.Euler(0, ciel ? SOLEIL_PHOTO.azimut - Math.atan2(direction.z, direction.x) : 0, 0);
+  scene.background = ciel ? ciel.photo : textures.ciel;
+  scene.backgroundRotation.copy(tour);
+  scene.fog = new THREE.Fog(ciel ? HORIZON_PHOTO : textures.couleurHorizon, 110, q.brouillard);
 
   // Reflet du ciel, calculé une fois au chargement. Il n'est appliqué qu'au
   // kart (carrosserie, acier, casque) : sur toute la scène, il coûte trop
   // cher aux cartes graphiques modestes.
   const pmrem = new THREE.PMREMGenerator(rendu);
-  const ambiance = pmrem.fromEquirectangular(textures.ciel);
+  const ambiance = pmrem.fromEquirectangular(ciel ? ciel.hdr : textures.ciel);
+  ciel?.hdr.dispose(); // seule la version préfiltrée sert ensuite
   pmrem.dispose();
-  const refleter = (objet) => reglerMateriaux(objet, REGLAGES, ambiance.texture);
+  const refleter = (objet) => reglerMateriaux(objet, REGLAGES, ambiance.texture, tour);
   // À rappeler quand un réglage change (panneau de diagnostic).
   const appliquer = (objet) => {
     rendu.toneMappingExposure = REGLAGES.exposition;
-    if (objet) reglerMateriaux(objet, REGLAGES, ambiance.texture);
+    if (objet) reglerMateriaux(objet, REGLAGES, ambiance.texture, tour);
   };
 
   // Lumière d'un après-midi breton : soleil voilé, ciel lumineux.
   scene.add(new THREE.HemisphereLight(0xd6e6f5, 0x6f7d58, 1.4));
   const soleil = new THREE.DirectionalLight(0xfff0d6, 3.1);
-  const direction = new THREE.Vector3(-0.45, 0.72, 0.52).normalize();
   soleil.castShadow = q.ombres;
   if (q.ombres) {
     soleil.shadow.mapSize.set(2048, 2048);
@@ -82,5 +88,9 @@ export function creerScene(canvas, textures, qualite) {
     return l / h;
   }
 
-  return { rendu, scene, suivre, redimensionner, qualite: q, refleter, appliquer, liberer: () => ambiance.dispose() };
+  return { rendu, scene, suivre, redimensionner, qualite: q, refleter, appliquer, liberer: () => {
+      ambiance.dispose();
+      ciel?.photo.dispose();
+    },
+  };
 }

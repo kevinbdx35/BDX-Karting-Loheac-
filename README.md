@@ -67,6 +67,7 @@ GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envo
 
 - Tracé et emprises : © les contributeurs d'OpenStreetMap, licence ODbL.
 - Orthophoto de la vue de contrôle : IGN, BD ORTHO, Licence Ouverte 2.0.
+- Ciel : « Kloofendal 48d Partly Cloudy (Pure Sky) », Greg Zaal et Jarod Guest, Poly Haven, CC0.
 - Textures : générées par le jeu.
 
 ## Licence

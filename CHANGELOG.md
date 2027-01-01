@@ -3,6 +3,14 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.0 (1er janvier 2027)
+
+- Ciel photographié à la place du ciel dessiné par le code : « Kloofendal 48d Partly Cloudy
+  (Pure Sky) », Greg Zaal et Jarod Guest, Poly Haven, licence CC0. Il sert de fond et de
+  source des reflets sur le kart ; son soleil est aligné sur la lumière de la scène.
+- Si le ciel ne se charge pas, le jeu garde son ciel généré.
+- Licence, crédits et README mis à jour.
+
 ## 0.4.11 (1er janvier 2027)
 
 - Mains du pilote : de vrais gants refermés sur le volant (dos de la main, quatre doigts

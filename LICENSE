@@ -33,8 +33,14 @@ Sons (public/sons)
 - « Go kart start », Hanbaal, https://freesound.org/s/178666/. CC0 (domaine public).
   kart-ralenti.
 
+Ciel (public/ciel)
+- « Kloofendal 48d Partly Cloudy (Pure Sky) », Greg Zaal et Jarod Guest, Poly Haven,
+  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky. CC0 (domaine public).
+  kloofendal-1k.hdr, kloofendal-4k.jpg (image réduite).
+
 Textures et modèles 3D
-- Générés par le code du jeu : aucune image ni aucun modèle de tiers.
+- Générés par le code du jeu : aucun modèle de tiers, et aucune image de tiers en dehors
+  du ciel ci-dessus.
 
 Bibliothèques et polices
 - three.js : licence MIT. Il contient earcut, de Mapbox : licence ISC.

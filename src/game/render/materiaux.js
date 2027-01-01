@@ -33,7 +33,7 @@ export function materiauxKart() {
 const VERNIS = new Set(["carrosserie", "casque"]);
 
 // Applique les réglages aux matériaux d'un modèle, d'après leur nom.
-export function reglerMateriaux(objet, reglages, reflet = null) {
+export function reglerMateriaux(objet, reglages, reflet = null, tour = null) {
   const vus = new Set();
   objet.traverse((o) => {
     for (const m of o.material ? [].concat(o.material) : []) {
@@ -48,6 +48,7 @@ export function reglerMateriaux(objet, reglages, reflet = null) {
           m.envMap = reflet;
           m.needsUpdate = true;
         }
+        if (tour) m.envMapRotation.copy(tour);
         m.envMapIntensity = reglages.reflets;
       }
     }
