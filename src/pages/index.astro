@@ -352,6 +352,7 @@ const commandes = [
       if (diagnostic) {
         const champ = document.querySelector<HTMLElement>('[data-hud="diag"]')!;
         champ.hidden = false;
+        jeu.chronometrer();
         const { creerPanneau } = await import("../game/render/panneau.js");
         if (!jeu) return; // retour au menu entre-temps
         panneauRendu = creerPanneau(document.getElementById("jeu")!, jeu);
@@ -359,6 +360,8 @@ const commandes = [
           if (!jeu) return;
           const i = jeu.rendu.info;
           champ.textContent = `${jeu.profil.nom}, ${Math.round(jeu.perf.ips)} i/s, ${i.render.calls} appels, ${Math.round(i.render.triangles / 1000)} k triangles`;
+          const t = jeu.temps();
+          if (t.gpu !== null) champ.textContent += `, GPU ${t.gpu.toFixed(1)} ms, CPU ${t.cpu.toFixed(1)} ms`;
         }, 500);
       }
     } catch (erreur) {

@@ -13,6 +13,7 @@ import { construireModele } from "./karts/modele-decouverte.js";
 import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
 import { PROFILS } from "./render/profils.js";
+import { creerChronoGpu } from "./render/chrono-gpu.js";
 import { chargerCiel } from "./render/ciel.js";
 import { chargerPhotos } from "./render/photos.js";
 import { creerCameras } from "./camera/cameras.js";
@@ -113,7 +114,11 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   horloge.connect(document);
   const neutre = { direction: 0, gaz: 0, frein: 0 };
 
+  let chronoGpu = null; // mode diagnostic seulement
+  let cpu = 0;
+
   function image() {
+    const debut = chronoGpu && performance.now();
     horloge.update();
     const dt = Math.min(horloge.getDelta(), 0.1);
     if (!enPause) {
@@ -133,7 +138,10 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     e.choc = 0;
     suivre(e.x, e.z);
     hud.mettreAJour(session, record);
+    chronoGpu?.debut();
     rendu.render(scene, cameras.active);
+    chronoGpu?.fin();
+    if (chronoGpu) cpu += (performance.now() - debut - cpu) * 0.05;
   }
 
   const jeu = {
@@ -149,6 +157,9 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     bornes: BORNES,
     // Après une modification de `reglages` : applique exposition et matériaux.
     appliquerReglages: () => appliquer(modele.groupe),
+    // Mode diagnostic : temps par image du processeur et de la carte graphique.
+    chronometrer: () => (chronoGpu ??= creerChronoGpu(rendu.getContext())),
+    temps: () => ({ cpu, gpu: chronoGpu?.mediane() ?? null }),
     demarrer() {
       rendu.setAnimationLoop(image);
     },

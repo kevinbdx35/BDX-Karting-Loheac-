@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.12 (1er janvier 2027)
+
+- Mode diagnostic (`?diag`) : temps par image de la carte graphique (minuteur matériel) et du
+  processeur, affichés séparément. Sans effet hors diagnostic.
+
 ## 0.5.11 (1er janvier 2027)
 
 - Relance après un retour au menu : chaque session repart d'un canvas neuf et l'ancien contexte
