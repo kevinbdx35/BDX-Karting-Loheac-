@@ -20,6 +20,8 @@ export function materiauxKart() {
     // Gomme : gris très foncé, jamais noir pur, et très rugueuse.
     pneu: new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.85 }),
     combinaison: new THREE.MeshStandardMaterial({ color: 0x2d3742, roughness: 0.85 }),
+    // Revêtement rouge de la jante du volant.
+    grip: new THREE.MeshStandardMaterial({ color: 0xa82015, roughness: 0.62 }),
     gant: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.72 }),
   };
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;

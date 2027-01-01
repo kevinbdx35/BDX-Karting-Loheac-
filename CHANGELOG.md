@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.2 (1er janvier 2027)
+
+- Volant refait d'après des photos de karts : jante épaisse bicolore noire et rouge,
+  platine métallique en Y percée, écran du tableau de bord au centre du volant (il tourne
+  avec lui), deux boutons.
+
 ## 0.5.1 (1er janvier 2027)
 
 - Asphalte photographié : « Asphalt Pit Lane », Dimitrios Savva, Poly Haven, licence CC0,

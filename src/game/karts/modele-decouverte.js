@@ -326,35 +326,55 @@ export function construireModele(cfg, { ombres = true } = {}) {
   chassis.add(supportVolant);
   const volant = new THREE.Group();
   supportVolant.add(volant);
-  const jante = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.019, 12, 36), matNoir);
-  volant.add(jante);
-  for (const angle of [0, Math.PI, -Math.PI / 2]) {
-    const branche = boite(0.14, 0.03, 0.008, matAcier);
-    branche.position.set(Math.cos(angle) * 0.075, Math.sin(angle) * 0.075, -0.004);
-    branche.rotation.z = angle;
-    volant.add(branche);
+  // Volant de kart : jante épaisse à revêtement bicolore, platine métallique
+  // en Y percée, écran au centre (il tourne avec le volant, comme en vrai).
+  const arcJante = (debut, fin, mat) => {
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.0215, 14, Math.max(6, Math.round((fin - debut) * 14)), fin - debut), mat);
+    arc.rotation.z = debut;
+    volant.add(arc);
+  };
+  const T = Math.PI * 2;
+  // Angles comptés depuis 3 h, dans le sens inverse des aiguilles.
+  const rouges = [[0.105 * T, 0.165 * T], [0.335 * T, 0.395 * T], [0.58 * T, 0.92 * T]];
+  let curseur = rouges[rouges.length - 1][1] - T;
+  for (const [debut, fin] of rouges) {
+    arcJante(curseur, debut, matNoir);
+    arcJante(debut, fin, M.grip);
+    curseur = fin;
   }
-  const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.024, 20), matNoir);
+  const contour = new THREE.Shape();
+  [[-0.137, 0.03], [0.137, 0.03], [0.137, -0.012], [0.045, -0.05], [0.024, -0.137], [-0.024, -0.137], [-0.045, -0.05], [-0.137, -0.012]].forEach(([x, y], i) => (i ? contour.lineTo(x, y) : contour.moveTo(x, y)));
+  for (const [x, y, r] of [[-0.09, 0.008, 0.013], [0.09, 0.008, 0.013], [0, -0.1, 0.011], [-0.05, -0.02, 0.007], [0.05, -0.02, 0.007]]) {
+    const trou = new THREE.Path();
+    trou.absarc(x, y, r, 0, T, true);
+    contour.holes.push(trou);
+  }
+  const platine = new THREE.Mesh(new THREE.ExtrudeGeometry(contour, { depth: 0.005, bevelEnabled: false, curveSegments: 10 }), matAcier);
+  platine.position.z = -0.006;
+  volant.add(platine);
+  const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.03, 20), matNoir);
   moyeu.rotation.x = Math.PI / 2;
+  moyeu.position.z = -0.022;
   volant.add(moyeu);
-  const ecrouVolant = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 6), matAcier);
-  ecrouVolant.rotation.x = Math.PI / 2;
-  ecrouVolant.position.z = 0.016;
-  volant.add(ecrouVolant);
+  for (const x of [-0.022, 0.022]) {
+    const bouton = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 12), M.jante);
+    bouton.rotation.x = Math.PI / 2;
+    bouton.position.set(x, -0.03, 0.003);
+    volant.add(bouton);
+  }
 
-  // Tableau de bord : petit écran fixé sur la colonne, juste au-dessus de la
-  // jante du volant pour rester lisible depuis le siège.
+  // Tableau de bord : écran fixé au centre du volant.
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 128;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const boitier = boite(0.19, 0.1, 0.022, matNoir);
-  boitier.position.set(0, 0.225, -0.03);
-  supportVolant.add(boitier);
-  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.085), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-  dalle.position.set(0, 0.225, -0.018);
-  supportVolant.add(dalle);
+  const boitier = moulee(0.156, 0.094, 0.03, 0.012, matNoir);
+  boitier.position.set(0, 0.034, 0.012);
+  volant.add(boitier);
+  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(0.132, 0.066), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  dalle.position.set(0, 0.034, 0.0275);
+  volant.add(dalle);
 
   // Pilote. Les mains suivent le volant ; les bras sont retendus à chaque image.
   const mains = [];
@@ -448,7 +468,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   fusionner(hautDuCorps);
   fusionner(chassis, [...bras, ...avantBras, ...coudes, buste, casque, visiere]);
-  fusionner(volant, mains);
+  fusionner(volant, [...mains, dalle]);
 
   chassis.traverse((o) => {
     if (o.isMesh) o.castShadow = ombres;
