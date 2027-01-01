@@ -108,6 +108,7 @@ const commandes = [
         Licence Ouverte 2.0. Sons sous licence CC0 : Joseph Sardin (BigSoundBank.com), Hanbaal (Freesound.org). Simulation indépendante, sans lien officiel avec le circuit.
       </p>
       <p data-version={VERSION.numero}>Version {VERSION_TEXTE}, construite le {VERSION.date}.</p>
+      <p class="dedicace">Ce jeu est dédié à Camille, Timothée, Apolline, Victoire et&nbsp;Bruno.</p>
     </footer>
   </main>
 
@@ -538,6 +539,13 @@ const commandes = [
   }
   .pied p {
     max-width: 80ch;
+  }
+  .pied .dedicace {
+    margin-top: 1.75rem;
+    font-size: var(--text-base);
+    font-weight: 600;
+    font-style: italic;
+    color: var(--text);
   }
 
   @media (max-width: 767px) {

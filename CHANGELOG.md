@@ -3,6 +3,10 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.3.1 (1er janvier 2027)
+
+- Dédicace en bas de la page d'accueil, reprise de Voiles de Quiberon avec le prénom Bruno.
+
 ## 0.3.0 (1er janvier 2027)
 
 - Vue cockpit : la tête du pilote a de l'inertie (freinage, accélération, virage),
