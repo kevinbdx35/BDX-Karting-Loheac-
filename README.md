@@ -61,7 +61,7 @@ Le tracé de l'axe vient d'OpenStreetMap. Tout le reste est estimé et document�
 
 ## Déploiement
 
-GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envoi sur `main`. Le chemin de base `/BDX-Karting-Loh-ac-/` est défini dans `astro.config.mjs`.
+GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envoi sur `main`. Le chemin de base `/BDX-Karting-Loheac-/` est défini dans `astro.config.mjs`.
 
 ## Crédits
 

@@ -1,11 +1,13 @@
 import { defineConfig, fontProviders } from "astro/config";
 
 // Le jeu est publié sur GitHub Pages, dans le sous-dossier du dépôt.
-// Le nom du dépôt est sensible à la casse : ne pas le modifier à la main.
+// Le chemin de base est le nom du dépôt (sensible à la casse). À la mise en
+// ligne, le workflow le fournit lui-même (variable BASE_PATH) : renommer le
+// dépôt ne casse donc pas le site. La valeur écrite ici sert en local.
 // Le jour où le jeu aura son propre domaine : mettre le domaine dans SITE_URL
-// et remplacer BASE_PATH par "/".
+// et "/" comme chemin de base.
 const SITE_URL = "https://kevinbdx35.github.io";
-const BASE_PATH = "/BDX-Karting-Loh-ac-";
+const BASE_PATH = process.env.BASE_PATH || "/BDX-Karting-Loheac-";
 
 export default defineConfig({
   site: SITE_URL,

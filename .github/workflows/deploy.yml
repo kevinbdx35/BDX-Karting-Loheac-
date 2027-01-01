@@ -30,6 +30,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Le site est servi dans le sous-dossier qui porte le nom du dépôt.
+      BASE_PATH: /${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v7
       # Installe (npm ci), construit et téléverse le dossier dist.
