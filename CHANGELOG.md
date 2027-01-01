@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.24 (1er janvier 2027)
+
+- Herbe en volume au bord de la piste et au pied des barrières (profils Élevé et Ultra AAA),
+  affichée autour du kart et éclaircie avec la distance.
+- Élevé : carte d'ombre de 1536 au lieu de 2048, pour gagner en fluidité.
+
 ## 0.5.23 (1er janvier 2027)
 
 - Le jeu s'appelle désormais « Karting Lohéac » : titre, page, application installée, banderole du

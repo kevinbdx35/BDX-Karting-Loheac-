@@ -6,8 +6,8 @@
 
 export const PROFILS = {
   performance: { nom: "Performance", ombres: false, pixels: 1, densite: 0.5, brouillard: 600, anisotropie: 8 },
-  eleve: { nom: "Élevé", ombres: true, carteOmbre: 2048, porteeOmbre: 55, pixels: 2, densite: 1, brouillard: 900, anisotropie: 8 },
-  ultra: { nom: "Ultra AAA", ombres: true, carteOmbre: 4096, porteeOmbre: 80, pixels: 2, densite: 1, brouillard: 900, anisotropie: 16, relief: true },
+  eleve: { nom: "Élevé", ombres: true, carteOmbre: 1536, porteeOmbre: 55, pixels: 2, densite: 1, brouillard: 900, anisotropie: 8, herbe: { densite: 0.85, portee: 38 } },
+  ultra: { nom: "Ultra AAA", ombres: true, carteOmbre: 4096, porteeOmbre: 80, pixels: 2, densite: 1, brouillard: 900, anisotropie: 16, relief: true, herbe: { densite: 1.7, portee: 60 } },
 };
 
 // Seuils du banc d'essai, en millisecondes. Étalon : Intel HD 620, 2,5 à

@@ -14,6 +14,7 @@ import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
 import { PROFILS } from "./render/profils.js";
 import { creerAdaptation } from "./render/resolution.js";
+import { planterHerbe } from "./track/herbe.js";
 import { creerChronoGpu } from "./render/chrono-gpu.js";
 import { chargerCiel } from "./render/ciel.js";
 import { chargerPhotos } from "./render/photos.js";
@@ -44,9 +45,11 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   scene.add(maillage);
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
   scene.add(decor.groupe);
+  const herbe = q.herbe ? planterHerbe(piste, q.herbe, q.ombres) : null;
+  if (herbe) scene.add(herbe.groupe);
   // Piste et décor ne bougent jamais : leurs matrices sont calculées une
   // fois, au lieu d'être recomposées à chaque image.
-  for (const fixe of [maillage, decor.groupe]) {
+  for (const fixe of [maillage, decor.groupe, ...(herbe ? [herbe.groupe] : [])]) {
     fixe.traverse((o) => {
       o.matrixAutoUpdate = false;
       o.updateMatrix();
@@ -143,6 +146,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     cameras.mettreAJour(e, enPause ? 0 : dt, sol);
     e.choc = 0;
     suivre(e.x, e.z);
+    herbe?.suivre(e.x, e.z);
     hud.mettreAJour(session, record);
     chronoGpu?.debut();
     rendu.render(scene, cameras.active);

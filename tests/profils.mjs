@@ -9,8 +9,10 @@ verifier(choisirProfil({ passe: 0.6, lot: 2 }) === "ultra", "carte rapide confir
 verifier(choisirProfil({ passe: 0.6, lot: 9 }) === "eleve", "carte rapide non confirmée : Élevé");
 verifier(choisirProfil({}) === "performance" && choisirProfil({ passe: NaN }) === "performance", "mesure absente ou invalide : Performance");
 const e = PROFILS.eleve;
-verifier(e.ombres && e.carteOmbre === 2048 && e.porteeOmbre === 55 && e.pixels === 2 && e.densite === 1 && e.brouillard === 900, "Élevé garde les réglages de l'ancienne qualité Haute");
+verifier(e.ombres && e.carteOmbre === 1536 && e.porteeOmbre === 55 && e.pixels === 2 && e.densite === 1 && e.brouillard === 900, "Élevé garde les réglages de l'ancienne qualité Haute, avec une carte d'ombre de 1536 (décision du 1er janvier 2027)");
 const p = PROFILS.performance;
 verifier(!p.ombres && p.pixels === 1 && p.densite === 0.5 && p.brouillard === 600, "Performance garde les réglages de l'ancienne qualité Allégée");
+
+verifier(!p.herbe && e.herbe.portee < PROFILS.ultra.herbe.portee, "herbe en volume : absente en Performance, plus étendue en Ultra");
 
 bilan("Profils");
