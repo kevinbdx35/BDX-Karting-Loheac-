@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.10 (1er janvier 2027)
+
+- Trois profils graphiques : Performance (ancienne Allégée), Élevé (ancienne Haute, inchangée) et
+  Ultra AAA (ombres plus fines et plus lointaines, textures plus nettes en biais).
+- Choix automatique au lancement, par un court essai de la carte graphique ; Performance sur
+  téléphone. Le choix manuel est mémorisé.
+
 ## 0.5.9 (1er janvier 2027)
 
 - Gomme : dépôt plus dense en virage et au freinage, irrégulier dans la longueur.

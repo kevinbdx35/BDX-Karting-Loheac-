@@ -1,19 +1,11 @@
-// Scène, lumière et moteur de rendu. Deux niveaux de qualité :
-//   "haute" : ombres portées, résolution native (plafonnée à 2x).
-//   "basse" : pas d'ombres, résolution 1x, végétation allégée.
+// Scène, lumière et moteur de rendu, selon le profil graphique (profils.js).
 
 import * as THREE from "three";
 import { REGLAGES } from "./reglages.js";
 import { reglerMateriaux } from "./materiaux.js";
 import { SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
 
-export const QUALITES = {
-  haute: { ombres: true, pixels: 2, densite: 1, brouillard: 900 },
-  basse: { ombres: false, pixels: 1, densite: 0.5, brouillard: 600 },
-};
-
-export function creerScene(canvas, textures, qualite, ciel = null) {
-  const q = QUALITES[qualite] ?? QUALITES.haute;
+export function creerScene(canvas, textures, q, ciel = null) {
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   rendu.setPixelRatio(Math.min(window.devicePixelRatio, q.pixels));
   rendu.toneMapping = THREE.ACESFilmicToneMapping;
@@ -49,10 +41,10 @@ export function creerScene(canvas, textures, qualite, ciel = null) {
   const soleil = new THREE.DirectionalLight(0xfff0d6, 3.1);
   soleil.castShadow = q.ombres;
   if (q.ombres) {
-    soleil.shadow.mapSize.set(2048, 2048);
+    soleil.shadow.mapSize.set(q.carteOmbre, q.carteOmbre);
     const c = soleil.shadow.camera;
-    c.left = c.bottom = -55;
-    c.right = c.top = 55;
+    c.left = c.bottom = -q.porteeOmbre;
+    c.right = c.top = q.porteeOmbre;
     c.near = 10;
     c.far = 260;
     soleil.shadow.bias = -0.0004;
@@ -88,7 +80,7 @@ export function creerScene(canvas, textures, qualite, ciel = null) {
     return l / h;
   }
 
-  return { rendu, scene, suivre, redimensionner, qualite: q, refleter, appliquer, liberer: () => {
+  return { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer: () => {
       ambiance.dispose();
       ciel?.photo.dispose();
     },

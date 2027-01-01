@@ -12,4 +12,4 @@ Pour rapprocher le jeu d'une photographie prise depuis le cockpit :
 6. Étalonnage.
 
 Chaque technique est introduite par petits pas, mesurée avant et après, et ne doit pas
-faire passer le jeu sous la cible de 60 images par seconde en qualité Haute.
+faire passer le jeu sous la cible de 60 images par seconde en profil Élevé (l'ancienne qualité Haute).

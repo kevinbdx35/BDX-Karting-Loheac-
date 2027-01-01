@@ -1,7 +1,7 @@
 {
   "name": "bdx-karting-loheac",
   "type": "module",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "private": true,
   "description": "Simulateur de karting 3D en vue cockpit sur le circuit de Lohéac",
   "scripts": {
@@ -11,7 +11,7 @@
     "piste": "node tools/generer-piste.mjs",
     "sons": "node tools/preparer-sons.mjs",
     "mesures": "node tools/mesures-physique.mjs",
-    "test": "node tests/licences.mjs && node tests/piste.mjs && node tests/physique.mjs && node tests/chrono.mjs && node tests/tour.mjs"
+    "test": "node tests/licences.mjs && node tests/piste.mjs && node tests/physique.mjs && node tests/chrono.mjs && node tests/tour.mjs && node tests/profils.mjs"
   },
   "dependencies": {
     "astro": "^7.5.5",

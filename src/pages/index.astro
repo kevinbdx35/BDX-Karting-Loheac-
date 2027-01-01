@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import { LOHEAC } from "../game/track/data/loheac.js";
 import { construirePiste } from "../game/track/track.js";
 import { KARTS } from "../game/config/karts/index.js";
+import { PROFILS } from "../game/render/profils.js";
 import { VERSION, VERSION_TEXTE } from "../version.js";
 
 const base = import.meta.env.BASE_URL;
@@ -96,9 +97,12 @@ const commandes = [
         </dl>
         <fieldset class="qualite">
           <legend>Qualité graphique</legend>
-          <label><input type="radio" name="qualite" value="haute" checked /> <span>Haute</span></label>
-          <label><input type="radio" name="qualite" value="basse" /> <span>Allégée</span></label>
+          <label><input type="radio" name="qualite" value="auto" checked /> <span>Automatique</span></label>
+          {Object.entries(PROFILS).map(([id, profil]) => (
+            <label><input type="radio" name="qualite" value={id} /> <span>{profil.nom}</span></label>
+          ))}
         </fieldset>
+        <p class="qualite__aide mention" data-aide-qualite aria-live="polite"></p>
       </div>
     </section>
 
@@ -190,6 +194,7 @@ const commandes = [
   import { sonActive, volumeRegle } from "../game/audio/audio.js";
   import { formaterTemps } from "../game/timing/chrono.js";
   import { KARTS } from "../game/config/karts/index.js";
+  import { PROFILS, detecterProfil, lireChoix, ecrireChoix } from "../game/render/profils.js";
 
   type Jeu = Awaited<ReturnType<typeof import("../game/jeu.js").creerJeu>>;
 
@@ -265,6 +270,39 @@ const commandes = [
   }
   afficherRecord();
 
+  // Profil graphique : choix mémorisé ; en automatique, la carte est essayée
+  // une fois, au premier lancement.
+  type Profil = keyof typeof PROFILS;
+  const aideQualite = document.querySelector<HTMLElement>("[data-aide-qualite]")!;
+  const choixQualite = [...document.querySelectorAll<HTMLInputElement>('input[name="qualite"]')];
+  const AIDES: Record<string, string> = {
+    auto: "Le jeu choisit selon votre appareil, au lancement.",
+    performance: "Fluidité maximale : sans ombres portées, végétation allégée.",
+    eleve: "Ombres portées et végétation complète.",
+    ultra: "Ombres plus fines et plus lointaines. Réservé aux PC puissants.",
+  };
+  let detecte: Profil | null = null;
+  const choix = () => choixQualite.find((c) => c.checked)?.value ?? "auto";
+  function afficherQualite() {
+    const c = choix();
+    aideQualite.textContent = c === "auto" && detecte ? `Profil choisi pour votre appareil : ${PROFILS[detecte].nom}.` : AIDES[c];
+  }
+  function profilActif(): Profil {
+    const c = choix();
+    if (c !== "auto") return c as Profil;
+    detecte ??= detecterProfil() as Profil;
+    afficherQualite();
+    return detecte;
+  }
+  for (const c of choixQualite) {
+    c.checked = c.value === lireChoix();
+    c.addEventListener("change", () => {
+      ecrireChoix(c.value);
+      afficherQualite();
+    });
+  }
+  afficherQualite();
+
   function pause(active: boolean) {
     if (!jeu) return;
     jeu.pause(active);
@@ -290,12 +328,11 @@ const commandes = [
     etape.textContent = "Préparation";
     try {
       const { creerJeu } = await import("../game/jeu.js");
-      const qualite = document.querySelector<HTMLInputElement>('input[name="qualite"]:checked')?.value ?? "haute";
       jeu = await creerJeu({
         canvas: document.getElementById("canvas") as HTMLCanvasElement,
         hud: document.getElementById("hud")!,
         idKart,
-        qualite,
+        profil: profilActif(),
         contexteAudio,
         base: import.meta.env.BASE_URL,
         surEtape: (texte: string) => (etape.textContent = texte),
@@ -320,7 +357,7 @@ const commandes = [
         minuterieDiag = window.setInterval(() => {
           if (!jeu) return;
           const i = jeu.rendu.info;
-          champ.textContent = `${Math.round(jeu.perf.ips)} i/s, ${i.render.calls} appels, ${Math.round(i.render.triangles / 1000)} k triangles`;
+          champ.textContent = `${jeu.profil.nom}, ${Math.round(jeu.perf.ips)} i/s, ${i.render.calls} appels, ${Math.round(i.render.triangles / 1000)} k triangles`;
         }, 500);
       }
     } catch (erreur) {
@@ -512,6 +549,9 @@ const commandes = [
     padding: 0;
     color: var(--text-muted);
     font-size: var(--text-xs);
+  }
+  .qualite__aide {
+    margin-top: 0.75rem;
   }
   .qualite label {
     position: relative;

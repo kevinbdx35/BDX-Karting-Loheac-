@@ -12,6 +12,7 @@ import { kartParId } from "./config/karts/index.js";
 import { construireModele } from "./karts/modele-decouverte.js";
 import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
+import { PROFILS } from "./render/profils.js";
 import { chargerCiel } from "./render/ciel.js";
 import { chargerPhotos } from "./render/photos.js";
 import { creerCameras } from "./camera/cameras.js";
@@ -25,17 +26,18 @@ import { creerSensations } from "./camera/sensations.js";
 // Laisse le navigateur afficher l'écran de chargement entre deux étapes.
 const souffler = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contexteAudio, base, surAction, surEtape = () => {} }) {
+export async function creerJeu({ canvas, hud: racineHud, idKart, profil, contexteAudio, base, surAction, surEtape = () => {} }) {
   surEtape("Tracé du circuit");
   await souffler();
   const piste = construirePiste(LOHEAC);
   const cfg = kartParId(idKart);
+  const q = PROFILS[profil] ?? PROFILS.eleve;
 
   surEtape("Piste et décor");
   await souffler();
-  const textures = creerTextures(8);
-  await chargerPhotos(base, textures);
-  const { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer, qualite: q } = creerScene(canvas, textures, qualite, await chargerCiel(base));
+  const textures = creerTextures(q.anisotropie);
+  await chargerPhotos(base, textures, q.anisotropie);
+  const { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await chargerCiel(base));
   const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
   scene.add(maillage);
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
@@ -142,6 +144,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
     cfg,
     rendu,
     scene,
+    profil: q,
     reglages: REGLAGES,
     bornes: BORNES,
     // Après une modification de `reglages` : applique exposition et matériaux.
