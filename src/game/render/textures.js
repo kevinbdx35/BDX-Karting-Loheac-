@@ -171,22 +171,6 @@ export function creerTextures(anisotropie) {
   }
   const grillage = finir(cm, { anisotropie });
 
-  // Bardage métallique des bâtiments : nervures verticales.
-  const [cr, r2] = toile(64, 64);
-  r2.fillStyle = "#e6e6e6";
-  r2.fillRect(0, 0, 64, 64);
-  for (let x = 0; x < 64; x += 16) {
-    const d = r2.createLinearGradient(x, 0, x + 16, 0);
-    d.addColorStop(0, "rgba(0,0,0,0.28)");
-    d.addColorStop(0.18, "rgba(255,255,255,0.2)");
-    d.addColorStop(0.6, "rgba(0,0,0,0)");
-    d.addColorStop(1, "rgba(0,0,0,0.2)");
-    r2.fillStyle = d;
-    r2.fillRect(x, 0, 16, 64);
-  }
-  moucheter(r2, 64, rnd, 60, ["rgba(90,80,70,0.12)"], 2.5);
-  const bardage = finir(cr, { anisotropie });
-
   // Horizon lointain : ligne de bocage aux cimes irrégulières, transparente au-dessus.
   const [cl, l2] = toile(2048, 128);
   for (const [base, teinte, amplitude] of [[70, "#7d9490", 30], [88, "#5f7c66", 24], [104, "#4a6a4a", 16]]) {
@@ -318,5 +302,5 @@ export function creerTextures(anisotropie) {
   const ciel = finir(cc, { repeter: false, anisotropie: 1 });
   ciel.mapping = THREE.EquirectangularReflectionMapping;
 
-  return { asphalte, herbe, barriere, damier, ciel, gomme, peinture, vibreur, grillage, bardage, lointain, couleurHorizon: 0xd3dfe6, photos: {} };
+  return { asphalte, herbe, barriere, damier, ciel, gomme, peinture, vibreur, grillage, lointain, couleurHorizon: 0xd3dfe6, photos: {} };
 }

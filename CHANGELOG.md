@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.22 (1er janvier 2027)
+
+- Bâtiments : bardage nervuré et patiné, soubassement en béton, bandeau de toit, descentes d'eau,
+  portes et fenêtres. Emprises au sol inchangées ; trois maillages au lieu d'un par bâtiment.
+
 ## 0.5.21 (1er janvier 2027)
 
 - Performances : le ciel n'est plus calculé derrière le sol et le kart (image identique), et environ

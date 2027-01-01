@@ -6,6 +6,7 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner, dansPolygone } from "./track.js";
 import { hasard } from "../render/textures.js";
+import { construireBatiments } from "./batiments.js";
 import { construirePortique, pileDePneus, texturePile } from "./mobilier.js";
 
 // Sphère cabossée : feuillage moins régulier qu'une boule. La déformation
@@ -76,23 +77,8 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
     return Math.sqrt(proche.d2) > piste.demiLargeur[proche.i] + marge && !piste.presAutrePiste(x, z);
   };
 
-  // Bâtiments : emprise réelle, murs clairs et toit sombre.
-  const murs = [0xd8d4c8, 0xc9cdd0, 0xe2ddd0, 0xb9bec2];
-  const matToit = new THREE.MeshStandardMaterial({ color: 0x4c5560, roughness: 0.8 });
-  site.batiments.forEach((b, k) => {
-    const pts = b.points.slice(0, -1);
-    if (pts.length < 3) return;
-    const forme = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], -p[1])));
-    const hauteur = D.hauteurBatiment * (0.8 + ((k * 37) % 10) / 20);
-    const g = new THREE.ExtrudeGeometry(forme, { depth: hauteur, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    // Les coordonnées de texture d'une extrusion sont en mètres : une
-    // nervure de bardage tous les 25 cm.
-    const m = new THREE.Mesh(g, [matToit, new THREE.MeshStandardMaterial({ color: murs[k % murs.length], map: textures.bardage, roughness: 0.75, metalness: 0.15 })]);
-    m.castShadow = ombres;
-    m.receiveShadow = ombres;
-    groupe.add(m);
-  });
+  // Bâtiments : emprise réelle.
+  groupe.add(construireBatiments(site.batiments, { ombres }));
 
   // Végétation : positions d'abord, puis deux maillages instanciés.
   const arbres = []; // [x, z, taille]
