@@ -1,0 +1,70 @@
+# BDX Karting Lohéac
+
+Simulateur de karting 3D en vue cockpit sur la boucle de compétition du circuit de Lohéac (Bretagne). Un jeu BDX Production.
+
+Simulation indépendante, sans lien officiel avec le circuit.
+
+## État : première version jouable
+
+- Boucle de compétition reproduite à partir d'OpenStreetMap (1 213 m dans le jeu pour 1 221 m relevés, sens horaire).
+- Kart Découverte : modèle 3D, vue cockpit, physique propre au karting.
+- Entraînement libre : chronomètre, tours, meilleur temps, record conservé dans le navigateur.
+- Vue de contrôle (`/controle/`) : piste du jeu superposée à l'orthophoto IGN.
+
+À venir : karts Sport et Compétition, adversaires, courses, sons.
+
+## Commandes
+
+```
+npm install      installe les dépendances (Astro, Three.js)
+npm run dev      serveur de développement
+npm test         tests de la piste, de la physique, du chrono et d'un tour complet
+npm run build    construction de production dans dist/
+npm run piste    régénère les données de piste depuis l'extrait OSM
+```
+
+Ajouter `?diag` à l'adresse du jeu affiche la cadence d'affichage et le coût de la scène.
+
+## Organisation
+
+```
+data/osm/                 extrait OpenStreetMap brut (source du tracé)
+tools/generer-piste.mjs   extrait OSM vers données de jeu
+src/pages/                accueil et jeu, vue de contrôle
+src/game/
+  track/                  géométrie de la piste (sans rendu), maillage, décor, cotes
+  config/karts/           un fichier de réglages par kart
+  physics/                moteur physique, indépendant du rendu et de la catégorie
+  karts/                  modèles 3D
+  camera/                 vue cockpit et vue extérieure
+  input/                  clavier et tactile
+  timing/                 chronométrage
+  modes/                  entraînement libre
+  render/                 scène, lumière, textures générées
+  ui/                     affichage tête haute
+tests/                    scripts Node, sans dépendance
+```
+
+La physique, la piste et le chronométrage ne dépendent pas de Three.js : ils se testent sans navigateur.
+
+### Ajouter un kart
+
+1. Créer `src/game/config/karts/<nom>.js` sur le modèle de `decouverte.js`.
+2. Créer son modèle 3D dans `src/game/karts/` (même contrat que `modele-decouverte.js`).
+3. L'ajouter à `src/game/config/karts/index.js`.
+
+Le moteur physique n'a pas à être modifié.
+
+## Fidélité géographique
+
+Le tracé de l'axe vient d'OpenStreetMap. Tout le reste est estimé et documenté dans `src/game/track/dimensions.js` : largeurs (mesurées sur l'orthophoto IGN), ligne de départ, vibreurs, dégagements, barrières, hauteur des bâtiments. Le relief n'est pas modélisé. Aucune de ces valeurs n'est une cote officielle.
+
+## Déploiement
+
+GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envoi sur `main`. Le chemin de base `/BDX-Karting-Loh-ac-/` est défini dans `astro.config.mjs`.
+
+## Crédits
+
+- Tracé et emprises : © les contributeurs d'OpenStreetMap, licence ODbL.
+- Orthophoto de la vue de contrôle : IGN, BD ORTHO, Licence Ouverte 2.0.
+- Textures : générées par le jeu.

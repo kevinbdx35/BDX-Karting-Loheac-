@@ -1,0 +1,149 @@
+/*
+ * Identité reprise du site BDX Production : un seul thème, sombre, une seule
+ * couleur d'accent (vermillon), angles presque vifs partout.
+ */
+:root {
+  --bg: #070b10;
+  --bg-raise: #0c131b;
+  --bg-sunk: #04070a;
+  --line: rgb(238 242 244 / 0.12);
+  --line-strong: rgb(238 242 244 / 0.26);
+  --text: #eef2f4;
+  --text-soft: #b9c4cc;
+  --text-muted: #8d9aa5;
+  --accent: #ff5b2e;
+  --accent-strong: #ff7a52;
+  --accent-ink: #160905;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: clamp(1.2rem, 0.6vw + 1.05rem, 1.5rem);
+  --text-2xl: clamp(2.3rem, 3.6vw + 1.1rem, 4.25rem);
+
+  --gutter: clamp(1.25rem, 5vw, 4.5rem);
+  --content: 87.5rem;
+  --radius: 2px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Plans : jeu, HUD, commandes tactiles, voiles (pause, chargement). */
+  --z-jeu: 10;
+  --z-hud: 20;
+  --z-tactile: 30;
+  --z-voile: 40;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-size: var(--text-base);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 3px;
+}
+
+.gabarit {
+  width: min(100% - 2 * var(--gutter), var(--content));
+  margin-inline: auto;
+}
+
+/* Boutons. Un seul rayon, un seul accent. */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.7rem 1.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+.bouton:active {
+  transform: scale(0.97);
+}
+.bouton--plein {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+@media (hover: hover) {
+  .bouton:hover {
+    border-color: var(--text);
+  }
+  .bouton--plein:hover {
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
+  }
+}
+
+.chiffres {
+  font-variant-numeric: tabular-nums;
+}
+
+.mention {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

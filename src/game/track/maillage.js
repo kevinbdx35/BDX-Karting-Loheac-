@@ -1,0 +1,273 @@
+// Construit les objets 3D de la piste à partir de sa géométrie (track.js) :
+// asphalte, lignes, vibreurs, barrières, ligne de départ, grille, pistes
+// annexes, bacs à gravier et sol. La piste est extrudée d'un seul tenant le
+// long de son axe : aucun raccord.
+
+import * as THREE from "three";
+import { DIMENSIONS as D } from "./dimensions.js";
+import { reechantillonner } from "./track.js";
+import { positionGrille } from "./grille.js";
+
+// Ruban horizontal entre deux lignes (bord gauche, bord droit).
+function ruban(gauche, droite, { y = 0, yDroite = y, ferme = false, pasUv = 4, largeurUv = 1 } = {}) {
+  const n = gauche.length;
+  const positions = new Float32Array(n * 6);
+  const uv = new Float32Array(n * 4);
+  let longueur = 0;
+  for (let i = 0; i < n; i++) {
+    if (i > 0) longueur += Math.hypot(gauche[i][0] - gauche[i - 1][0], gauche[i][1] - gauche[i - 1][1]);
+    positions.set([gauche[i][0], y, gauche[i][1], droite[i][0], yDroite, droite[i][1]], i * 6);
+    uv.set([0, longueur / pasUv, largeurUv, longueur / pasUv], i * 4);
+  }
+  const indices = [];
+  const segments = ferme ? n : n - 1;
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2;
+    const b = ((i + 1) % n) * 2;
+    indices.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Plages contiguës d'un tableau circulaire de drapeaux : [[debut, longueur], ...].
+function plages(drapeaux) {
+  const n = drapeaux.length;
+  const sortie = [];
+  let depart = 0;
+  while (depart < n && drapeaux[depart]) depart++;
+  if (depart === n) return [[0, n]];
+  for (let k = 0; k < n; ) {
+    const i = (depart + k) % n;
+    if (!drapeaux[i]) {
+      k++;
+      continue;
+    }
+    let l = 0;
+    while (l < n && drapeaux[(i + l) % n]) l++;
+    sortie.push([i, l]);
+    k += l;
+  }
+  return sortie;
+}
+
+// Polygone horizontal (emprise au sol) posé à la hauteur y.
+export function polygoneAuSol(points, y) {
+  const forme = new THREE.Shape(points.map((p) => new THREE.Vector2(p[0], -p[1])));
+  const g = new THREE.ShapeGeometry(forme);
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, y, 0);
+  return g;
+}
+
+export function construireMaillagePiste(piste, textures, { ombres = true } = {}) {
+  const groupe = new THREE.Group();
+  groupe.name = "piste";
+  const { n, pas, x, z, tx, tz, demiLargeur } = piste;
+  // Point de l'échantillon i décalé de d mètres vers la droite.
+  const bord = (i, d) => [x[i] - tz[i] * d, z[i] + tx[i] * d];
+  const tous = Array.from({ length: n }, (_, i) => i);
+  const dessus = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+
+  // Sol en herbe.
+  textures.herbe.repeat.set(260, 260);
+  const sol = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), new THREE.MeshLambertMaterial({ map: textures.herbe }));
+  sol.rotation.x = -Math.PI / 2;
+  sol.position.y = -0.02;
+  sol.receiveShadow = ombres;
+  groupe.add(sol);
+
+  // Champs voisins, en teintes de chaume et de terre.
+  const teintes = [0xb9a76a, 0x8c9b52, 0xa89a62, 0x7f9a4e, 0xc2b27a];
+  piste.donnees.site.champs.forEach((champ, k) => {
+    const m = new THREE.Mesh(polygoneAuSol(champ, -0.012), new THREE.MeshLambertMaterial({ color: teintes[k % teintes.length], ...dessus }));
+    groupe.add(m);
+  });
+
+  // Asphalte de la boucle.
+  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, roughness: 0.93, metalness: 0, ...dessus });
+  const asphalte = new THREE.Mesh(
+    ruban(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), { ferme: true, pasUv: 4, largeurUv: 2 }),
+    matAsphalte,
+  );
+  asphalte.receiveShadow = ombres;
+  asphalte.name = "asphalte";
+  groupe.add(asphalte);
+
+  // Pistes annexes (piste de location, accès aux stands) : décor roulable.
+  const matAnnexe = new THREE.MeshStandardMaterial({ map: textures.asphalte, color: 0xd9d9d9, roughness: 0.95, ...dessus });
+  for (const annexe of piste.donnees.autresPistes) {
+    const pts = reechantillonner(annexe.points, 1.5, false).points;
+    if (pts.length < 2) continue;
+    const g = [];
+    const d = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / l;
+      const nz = (b[0] - a[0]) / l;
+      g.push([pts[i][0] - nx * 3.2, pts[i][1] - nz * 3.2]);
+      d.push([pts[i][0] + nx * 3.2, pts[i][1] + nz * 3.2]);
+    }
+    const m = new THREE.Mesh(ruban(g, d, { y: -0.004, pasUv: 4, largeurUv: 1.6 }), matAnnexe);
+    m.receiveShadow = ombres;
+    groupe.add(m);
+  }
+
+  // Routes d'accès.
+  const matRoute = new THREE.MeshLambertMaterial({ color: 0x77797a, ...dessus });
+  for (const route of piste.donnees.site.routes) {
+    const pts = reechantillonner(route.points, 3, false).points;
+    if (pts.length < 2) continue;
+    const demi = route.type === "service" ? 2 : 2.8;
+    const g = [];
+    const d = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      g.push([pts[i][0] + ((b[1] - a[1]) / l) * demi, pts[i][1] - ((b[0] - a[0]) / l) * demi]);
+      d.push([pts[i][0] - ((b[1] - a[1]) / l) * demi, pts[i][1] + ((b[0] - a[0]) / l) * demi]);
+    }
+    groupe.add(new THREE.Mesh(ruban(g, d, { y: -0.008 }), matRoute));
+  }
+
+  // Bacs à gravier.
+  const matGravier = new THREE.MeshLambertMaterial({ color: 0xc9b98f, ...dessus });
+  for (const bac of piste.donnees.site.sable) {
+    const m = new THREE.Mesh(polygoneAuSol(bac, -0.006), matGravier);
+    m.receiveShadow = ombres;
+    groupe.add(m);
+  }
+
+  // Lignes blanches de bord de piste.
+  const matLigne = new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  for (const cote of [-1, 1]) {
+    const interieur = tous.map((i) => bord(i, cote * (demiLargeur[i] - 0.3)));
+    const exterieur = tous.map((i) => bord(i, cote * (demiLargeur[i] - 0.18)));
+    const g = cote < 0 ? ruban(exterieur, interieur, { ferme: true, y: 0.004 }) : ruban(interieur, exterieur, { ferme: true, y: 0.004 });
+    const m = new THREE.Mesh(g, matLigne);
+    m.receiveShadow = ombres;
+    groupe.add(m);
+  }
+
+  // Vibreurs rouges et blancs, légèrement relevés vers l'extérieur.
+  const positions = [];
+  const couleurs = [];
+  const rouge = new THREE.Color(0xc4302b);
+  const blanc = new THREE.Color(0xeeeeea);
+  for (const [drapeaux, cote] of [[piste.vibreurD, 1], [piste.vibreurG, -1]]) {
+    for (const [debut, longueur] of plages(drapeaux)) {
+      for (let k = 0; k < longueur - 1; k++) {
+        const i = (debut + k) % n;
+        const j = (i + 1) % n;
+        const a0 = bord(i, cote * demiLargeur[i]);
+        const a1 = bord(i, cote * (demiLargeur[i] + D.vibreurLargeur));
+        const b0 = bord(j, cote * demiLargeur[j]);
+        const b1 = bord(j, cote * (demiLargeur[j] + D.vibreurLargeur));
+        const h = D.vibreurHauteur;
+        const quad = cote > 0
+          ? [a0, 0.005, a1, h, b0, 0.005, a1, h, b1, h, b0, 0.005]
+          : [a1, h, a0, 0.005, b1, h, a0, 0.005, b0, 0.005, b1, h];
+        for (let q = 0; q < 12; q += 2) positions.push(quad[q][0], quad[q + 1], quad[q][1]);
+        const c = Math.floor((i * pas) / 1.2) % 2 ? rouge : blanc;
+        for (let q = 0; q < 6; q++) couleurs.push(c.r, c.g, c.b);
+      }
+    }
+  }
+  const geoVibreurs = new THREE.BufferGeometry();
+  geoVibreurs.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geoVibreurs.setAttribute("color", new THREE.Float32BufferAttribute(couleurs, 3));
+  geoVibreurs.computeVertexNormals();
+  const vibreurs = new THREE.Mesh(geoVibreurs, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  vibreurs.receiveShadow = ombres;
+  vibreurs.name = "vibreurs";
+  groupe.add(vibreurs);
+
+  // Barrières du pourtour : face côté piste, dessus, face arrière.
+  textures.barriere.repeat.set(1, 1);
+  const matBarriere = new THREE.MeshStandardMaterial({ map: textures.barriere, roughness: 0.6, side: THREE.DoubleSide });
+  const matDessus = new THREE.MeshStandardMaterial({ color: 0xb7b6b0, roughness: 0.7, side: THREE.DoubleSide });
+  const epaisseur = 0.4;
+  const mur = (ligne, hauteur) => {
+    const m = ligne.length;
+    const pos = new Float32Array(m * 6);
+    const uv = new Float32Array(m * 4);
+    let l = 0;
+    for (let i = 0; i < m; i++) {
+      if (i > 0) l += Math.hypot(ligne[i][0] - ligne[i - 1][0], ligne[i][1] - ligne[i - 1][1]);
+      pos.set([ligne[i][0], 0, ligne[i][1], ligne[i][0], hauteur, ligne[i][1]], i * 6);
+      uv.set([l / 2, 0, l / 2, 1], i * 4);
+    }
+    const idx = [];
+    for (let i = 0; i < m - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  for (let c = 0; c < 2; c++) {
+    const cote = c === 0 ? 1 : -1;
+    const drapeaux = Array.from(piste.barriere[c], (v) => (v < Infinity ? 1 : 0));
+    for (const [debut, longueur] of plages(drapeaux)) {
+      const avant = [];
+      const arriere = [];
+      for (let k = 0; k < longueur; k++) {
+        const i = (debut + k) % n;
+        avant.push(bord(i, cote * piste.barriere[c][i]));
+        arriere.push(bord(i, cote * (piste.barriere[c][i] + epaisseur)));
+      }
+      if (longueur === n) {
+        avant.push(avant[0]);
+        arriere.push(arriere[0]);
+      }
+      for (const ligne of [avant, arriere]) {
+        const m = new THREE.Mesh(mur(ligne, D.barriereHauteur), matBarriere);
+        m.castShadow = ombres;
+        m.receiveShadow = ombres;
+        groupe.add(m);
+      }
+      groupe.add(new THREE.Mesh(ruban(avant, arriere, { y: D.barriereHauteur }), matDessus));
+    }
+  }
+
+  // Ligne de départ en damier.
+  const hw0 = demiLargeur[0];
+  const ligneDepart = new THREE.Mesh(new THREE.PlaneGeometry(hw0 * 2 - 0.7, 0.8), new THREE.MeshLambertMaterial({ map: textures.damier, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+  textures.damier.repeat.set(Math.round((hw0 * 2 - 0.7) / 1.6), 1);
+  ligneDepart.rotation.set(-Math.PI / 2, 0, 0);
+  const pivotLigne = new THREE.Group();
+  pivotLigne.position.set(x[0], 0.006, z[0]);
+  pivotLigne.rotation.y = -Math.atan2(tz[0], tx[0]) + Math.PI / 2;
+  pivotLigne.add(ligneDepart);
+  groupe.add(pivotLigne);
+
+  // Grille de départ : deux files décalées, derrière la ligne.
+  const matGrille = new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  for (let place = 0; place < D.grillePlaces; place++) {
+    const p = positionGrille(piste, place);
+    const marque = new THREE.Group();
+    marque.position.set(p.x, 0.006, p.z);
+    marque.rotation.y = -p.cap;
+    const avant = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1.5), matGrille);
+    avant.rotation.x = -Math.PI / 2;
+    avant.position.x = 1.15;
+    marque.add(avant);
+    for (const cote of [-1, 1]) {
+      const flanc = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.1), matGrille);
+      flanc.rotation.x = -Math.PI / 2;
+      flanc.position.set(0.8, 0, cote * 0.75);
+      marque.add(flanc);
+    }
+    groupe.add(marque);
+  }
+
+  return groupe;
+}

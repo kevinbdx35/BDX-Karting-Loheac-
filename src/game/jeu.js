@@ -1,0 +1,148 @@
+// Assemble le jeu : piste, kart, caméras, commandes, session, affichage.
+// Chargé à la demande depuis la page d'accueil, au lancement d'une session.
+
+import * as THREE from "three";
+import { LOHEAC } from "./track/data/loheac.js";
+import { construirePiste } from "./track/track.js";
+import { construireMaillagePiste } from "./track/maillage.js";
+import { construireDecor } from "./track/decor.js";
+import { creerTextures } from "./render/textures.js";
+import { creerScene } from "./render/scene.js";
+import { kartParId } from "./config/karts/index.js";
+import { construireModele } from "./karts/modele-decouverte.js";
+import { creerAffichage } from "./karts/affichage.js";
+import { creerCameras } from "./camera/cameras.js";
+import { creerCommandes } from "./input/commandes.js";
+import { creerEntrainement } from "./modes/entrainement.js";
+import { creerHud, lireRecord, ecrireRecord } from "./ui/hud.js";
+import { formaterTemps } from "./timing/chrono.js";
+
+// Laisse le navigateur afficher l'écran de chargement entre deux étapes.
+const souffler = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAction, surEtape = () => {} }) {
+  surEtape("Tracé du circuit");
+  await souffler();
+  const piste = construirePiste(LOHEAC);
+  const cfg = kartParId(idKart);
+
+  surEtape("Piste et décor");
+  await souffler();
+  const textures = creerTextures(8);
+  const { rendu, scene, suivre, redimensionner, qualite: q } = creerScene(canvas, textures, qualite);
+  scene.add(construireMaillagePiste(piste, textures, { ombres: q.ombres }));
+  const decor = construireDecor(piste, { ombres: q.ombres, densite: q.densite });
+  scene.add(decor.groupe);
+
+  surEtape("Kart");
+  await souffler();
+  const modele = construireModele(cfg, { ombres: q.ombres });
+  scene.add(modele.groupe);
+  const affichage = creerAffichage(modele, cfg);
+  const cameras = creerCameras(cfg, modele, redimensionner());
+  affichage.vueCockpit(true);
+
+  const hud = creerHud(racineHud);
+  let record = lireRecord(cfg.id);
+  const session = creerEntrainement(piste, cfg, {
+    surEvenement(ev) {
+      if (ev.type === "depart") hud.message("Chrono lancé", 2);
+      else if (ev.type === "tour") {
+        const battu = record === null || ev.temps < record;
+        if (battu) {
+          record = ev.temps;
+          ecrireRecord(cfg.id, record);
+        }
+        hud.message(`${battu ? "Nouveau record" : ev.record ? "Meilleur tour" : "Tour"}  ${formaterTemps(ev.temps)}`, 4.5, battu || ev.record ? "record" : "neutre");
+      } else if (ev.type === "tour-invalide") {
+        hud.message(ev.motif === "contresens" ? "Tour non compté : ligne franchie à contresens" : "Tour non compté : tracé coupé", 4, "alerte");
+      } else if (ev.type === "remise") hud.message("Remise en piste", 2);
+    },
+  });
+
+  let enPause = true;
+  const commandes = creerCommandes({
+    actif: () => !enPause,
+    surAction(action) {
+      if (action === "remise" && !enPause) session.remettreEnPiste();
+      else if (action === "camera" && !enPause) affichage.vueCockpit(cameras.basculer() === "cockpit");
+      else if (action === "pause") surAction("pause");
+    },
+  });
+
+  const surRedimension = () => cameras.redimensionner(redimensionner());
+  window.addEventListener("resize", surRedimension);
+
+  // Mesure de la cadence, lissée, pour le contrôle des performances.
+  const perf = { ips: 0, imagesLentes: 0, images: 0 };
+  const horloge = new THREE.Timer();
+  horloge.connect(document);
+  const neutre = { direction: 0, gaz: 0, frein: 0 };
+
+  function image() {
+    horloge.update();
+    const dt = Math.min(horloge.getDelta(), 0.1);
+    if (!enPause) {
+      session.avancer(dt, commandes.lire(dt));
+      if (dt > 0) {
+        perf.ips += (1 / dt - perf.ips) * 0.05;
+        perf.images++;
+        if (dt > 1 / 40) perf.imagesLentes++;
+      }
+    }
+    const e = session.etat;
+    affichage.mettreAJour(e, session.chrono, enPause ? 0 : dt, session.duree);
+    cameras.mettreAJour(e, enPause ? 0 : dt);
+    e.choc = 0;
+    suivre(e.x, e.z);
+    hud.mettreAJour(session, record);
+    rendu.render(scene, cameras.active);
+  }
+
+  const jeu = {
+    piste,
+    session,
+    perf,
+    cfg,
+    rendu,
+    scene,
+    demarrer() {
+      rendu.setAnimationLoop(image);
+    },
+    pause(active) {
+      enPause = active;
+      if (active) commandes.relacher();
+    },
+    get enPause() {
+      return enPause;
+    },
+    recommencer() {
+      session.recommencer();
+      hud.message("Nouvelle session", 2);
+    },
+    remettreEnPiste() {
+      session.remettreEnPiste();
+    },
+    record: () => record,
+    // Libère la carte graphique au retour au menu.
+    detruire() {
+      rendu.setAnimationLoop(null);
+      window.removeEventListener("resize", surRedimension);
+      commandes.detruire();
+      horloge.dispose();
+      scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          m.map?.dispose();
+          m.dispose();
+        }
+      });
+      textures.ciel.dispose();
+      rendu.dispose();
+    },
+    // Image fixe avant le départ : le rendu tourne, la simulation attend.
+    neutre,
+  };
+  return jeu;
+}

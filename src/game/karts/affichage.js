@@ -1,0 +1,71 @@
+// Met le modèle 3D d'un kart en accord avec son état physique : position,
+// volant, roues, bras du pilote, tableau de bord. Commun à tous les karts.
+
+import * as THREE from "three";
+import { tendre } from "./modele-decouverte.js";
+import { formaterTemps } from "../timing/chrono.js";
+
+const main = new THREE.Vector3();
+
+export function creerAffichage(modele, cfg) {
+  let dernierEcran = -1;
+  const e2 = modele.ecran;
+
+  function dessinerEcran(etat, chrono) {
+    const c = e2.ctx;
+    c.fillStyle = "#070b10";
+    c.fillRect(0, 0, 256, 128);
+    c.fillStyle = "#eef2f4";
+    c.font = "700 76px system-ui, sans-serif";
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    c.fillText(String(Math.round(Math.abs(etat.vx) * 3.6)), 168, 84);
+    c.font = "500 22px system-ui, sans-serif";
+    c.textAlign = "left";
+    c.fillStyle = "#8d9aa5";
+    c.fillText("km/h", 176, 84);
+    // Barre de régime.
+    const part = Math.min(1, (etat.regime - cfg.moteur.regimeRalenti) / (cfg.moteur.regimeMax - cfg.moteur.regimeRalenti));
+    c.fillStyle = "#1b242e";
+    c.fillRect(14, 12, 228, 10);
+    c.fillStyle = part > 0.92 ? "#ff5b2e" : "#eef2f4";
+    c.fillRect(14, 12, 228 * Math.max(0, part), 10);
+    c.font = "500 20px system-ui, sans-serif";
+    c.fillStyle = "#b9c4cc";
+    c.fillText(chrono?.enCours ? formaterTemps(chrono.temps).slice(0, -2) : "lancement", 14, 116);
+    e2.texture.needsUpdate = true;
+  }
+
+  return {
+    mettreAJour(etat, chrono, dt, temps) {
+      const g = modele.groupe;
+      g.position.set(etat.x, 0, etat.z);
+      g.rotation.y = -etat.cap;
+      // Légère prise de roulis et plongée du châssis.
+      modele.chassis.rotation.x = THREE.MathUtils.clamp(-etat.ay * 0.0016, -0.03, 0.03);
+      modele.chassis.rotation.z = THREE.MathUtils.clamp(etat.ax * 0.0015, -0.02, 0.02);
+
+      modele.volant.rotation.z = -etat.braquage * modele.demultiplication;
+      for (const pivot of modele.pivotsAvant) pivot.rotation.y = -etat.braquage;
+      modele.roues.forEach((roue, i) => {
+        roue.rotation.z -= (etat.vx / modele.rayons[i]) * dt;
+      });
+
+      // Bras : de l'épaule à la main, dans le repère du châssis.
+      modele.chassis.updateMatrixWorld(true);
+      modele.mains.forEach((m, i) => {
+        m.getWorldPosition(main);
+        modele.chassis.worldToLocal(main);
+        tendre(modele.bras[i], modele.epaules[i], main);
+      });
+
+      if (temps - dernierEcran > 0.1) {
+        dernierEcran = temps;
+        dessinerEcran(etat, chrono);
+      }
+    },
+    vueCockpit(active) {
+      for (const o of modele.vueExterieure) o.visible = !active;
+    },
+  };
+}
