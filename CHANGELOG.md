@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.2 (1er janvier 2027)
+
+- Kart : pneus à épaules arrondies, jantes creuses avec moyeu et écrous, moteur à
+  ailettes avec réservoir, filtre à air et lanceur, échappement, carter de chaîne,
+  couronne, disque et étrier de frein, paliers d'arbre. Formes génériques.
+
 ## 0.4.1 (1er janvier 2027)
 
 Performances. Temps de rendu mesuré par image, cadence libérée, aux mêmes points du circuit.

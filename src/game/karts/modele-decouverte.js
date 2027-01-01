@@ -68,6 +68,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const matPneu = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 });
   const matJante = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.7 });
   const matCombi = new THREE.MeshStandardMaterial({ color: 0x2d3742, roughness: 0.85 });
+  const matMoteur = new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.55, metalness: 0.6 });
+  const matEchappement = new THREE.MeshStandardMaterial({ color: 0x6b5d50, roughness: 0.5, metalness: 0.75 });
   const matGant = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.8 });
   const matCasque = new THREE.MeshStandardMaterial({ color: 0xeef2f4, roughness: 0.3 });
 
@@ -99,22 +101,65 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const dossier = poser(boite(0.045, 0.46, 0.4, matNoir), -0.56, 0.32, 0);
   dossier.rotation.z = 0.32;
   for (const cote of [-1, 1]) poser(boite(0.4, 0.2, 0.03, matNoir), -0.32, 0.2, cote * 0.2);
-  poser(boite(0.3, 0.26, 0.24, matAcier), -0.3, 0.22, 0.4);
-  poser(boite(0.2, 0.1, 0.2, matNoir), -0.3, 0.4, 0.4);
+  // Moteur 4 temps de location, à droite du siège : carter, cylindre à
+  // ailettes, culasse, filtre à air, réservoir, lanceur. Formes génériques,
+  // sans reproduire un modèle précis.
+  const cylindre = (rayon, longueur, mat, segments = 14) => new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, longueur, segments), mat);
+  poser(boite(0.26, 0.13, 0.17, matMoteur), -0.3, 0.155, 0.38);
+  poser(boite(0.13, 0.11, 0.13, matMoteur), -0.27, 0.27, 0.38);
+  for (let k = 0; k < 5; k++) poser(boite(0.17, 0.008, 0.17, matAcier), -0.27, 0.228 + k * 0.021, 0.38);
+  poser(boite(0.15, 0.035, 0.15, matMoteur), -0.27, 0.338, 0.38);
+  poser(boite(0.1, 0.09, 0.12, matNoir), -0.16, 0.29, 0.38); // filtre à air
+  const reservoir = poser(cylindre(0.062, 0.2, matNoir), -0.34, 0.425, 0.38);
+  reservoir.rotation.z = Math.PI / 2;
+  poser(cylindre(0.014, 0.02, matCoque, 10), -0.34, 0.492, 0.38); // bouchon
+  const lanceur = poser(cylindre(0.07, 0.035, matNoir, 16), -0.3, 0.165, 0.482);
+  lanceur.rotation.x = Math.PI / 2;
+  // Échappement : coude vers l'arrière, pot, sortie.
+  chassis.add(tube(new THREE.Vector3(-0.34, 0.27, 0.38), new THREE.Vector3(-0.52, 0.3, 0.36), 0.014, matEchappement));
+  const pot = poser(cylindre(0.042, 0.2, matEchappement), -0.6, 0.3, 0.36);
+  pot.rotation.z = Math.PI / 2 - 0.08;
+  chassis.add(tube(new THREE.Vector3(-0.69, 0.293, 0.36), new THREE.Vector3(-0.76, 0.287, 0.36), 0.013, matEchappement));
+  // Transmission : carter de chaîne entre le moteur et l'arbre, couronne,
+  // disque de frein et paliers sur l'arbre arrière.
+  const carter = poser(boite(0.24, 0.1, 0.03, matNoir), -0.37, 0.15, 0.285);
+  carter.rotation.z = 0.06;
+  for (const [z, rayon, epaisseur, mat] of [[0.285, 0.085, 0.008, matAcier], [-0.2, 0.075, 0.006, matAcier], [0.45, 0.03, 0.04, matMoteur], [-0.45, 0.03, 0.04, matMoteur], [-0.2, 0.03, 0.03, matMoteur]]) {
+    const disque = poser(cylindre(rayon, epaisseur, mat, 18), -b, 0.14, z);
+    disque.rotation.x = Math.PI / 2;
+  }
+  poser(boite(0.06, 0.05, 0.035, matCoque), -b - 0.055, 0.17, -0.2); // étrier de frein
   poser(tube(new THREE.Vector3(-b, 0.14, -0.6), new THREE.Vector3(-b, 0.14, 0.6), 0.02, matAcier), 0, 0, 0).position.set(-b, 0.14, 0);
 
   // Roues. La géométrie est couchée : l'axe de rotation est z.
   const roues = [];
   const pivotsAvant = [];
-  const roue = (rayon, largeur) => {
+  // Pneu à épaules arrondies, jante creuse avec moyeu, trois écrous qui
+  // rendent la rotation lisible. Un maillage par matériau.
+  const roue = (rayon, largeur, cote) => {
     const g = new THREE.Group();
-    const pneu = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, largeur, 20), matPneu);
-    pneu.rotation.x = Math.PI / 2;
-    const jante = new THREE.Mesh(new THREE.CylinderGeometry(rayon * 0.58, rayon * 0.58, largeur * 1.02, 12), matJante);
-    jante.rotation.x = Math.PI / 2;
-    // Un rayon visible, pour que la rotation se lise.
-    const rayonVisible = boite(rayon * 1.05, rayon * 0.22, largeur * 1.04, matNoir);
-    g.add(pneu, jante, rayonVisible);
+    const R = rayon;
+    const w = largeur;
+    const tour = (profil, mat, segments) => {
+      const geo = new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), segments);
+      geo.rotateX(Math.PI / 2);
+      return new THREE.Mesh(geo, mat);
+    };
+    const pneu = tour([[0.6 * R, -0.5 * w], [0.86 * R, -0.5 * w], [0.96 * R, -0.43 * w], [R, -0.3 * w], [R, 0.3 * w], [0.96 * R, 0.43 * w], [0.86 * R, 0.5 * w], [0.6 * R, 0.5 * w]], matPneu, 22);
+    const jante = tour([[0.6 * R, -0.5 * w], [0.62 * R, 0.52 * w], [0.54 * R, 0.5 * w], [0.5 * R, 0.2 * w], [0.2 * R, 0.16 * w], [0.2 * R, 0.3 * w], [0.001, 0.3 * w]], matJante, 18);
+    const ecrous = [];
+    for (let k = 0; k < 3; k++) {
+      const angle = (k / 3) * Math.PI * 2;
+      const e = new THREE.CylinderGeometry(0.07 * R, 0.07 * R, 0.05 * w, 6);
+      e.rotateX(Math.PI / 2);
+      e.translate(Math.cos(angle) * 0.36 * R, Math.sin(angle) * 0.36 * R, 0.19 * w);
+      ecrous.push(e);
+    }
+    const interieur = new THREE.Group();
+    interieur.add(pneu, jante, new THREE.Mesh(mergeGeometries(ecrous), matNoir));
+    // La face creuse de la jante regarde vers l'extérieur du kart.
+    if (cote < 0) interieur.rotation.y = Math.PI;
+    g.add(interieur);
     g.traverse((o) => (o.castShadow = ombres));
     return g;
   };
@@ -122,14 +167,14 @@ export function construireModele(cfg, { ombres = true } = {}) {
   for (const cote of [-1, 1]) {
     const pivot = new THREE.Group();
     pivot.position.set(a, 0.125, (cote * voieAv) / 2);
-    const r = roue(0.125, 0.13);
+    const r = roue(0.125, 0.13, cote);
     pivot.add(r);
     chassis.add(pivot);
     pivotsAvant.push(pivot);
     roues.push(r);
   }
   for (const cote of [-1, 1]) {
-    const r = roue(0.14, 0.2);
+    const r = roue(0.14, 0.2, cote);
     r.position.set(-b, 0.14, (cote * cfg.chassis.voie) / 2);
     chassis.add(r);
     roues.push(r);
