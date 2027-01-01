@@ -18,6 +18,8 @@ export const DECOUVERTE = {
     hauteurCG: 0.26,
     voie: 1.15,
     inertie: 42, // moment d'inertie en lacet (kg.m²)
+    // Part du transfert de charge latéral reprise par le train avant.
+    roulisAvant: 0.45,
     longueur: 1.95,
     largeur: 1.4, // pare-chocs compris, sert aux contacts avec les barrières
   },
@@ -36,9 +38,9 @@ export const DECOUVERTE = {
     forceMax: 1050, // juste sous le blocage : freinage facile à doser
     repartitionAvant: 0, // frein sur l'essieu arrière uniquement
     // Aide au freinage en appui (0 à 1) : part de l'adhérence latérale
-    // arrière préservée quand on freine en virage. À 0, freiner fort en appui
-    // fait pivoter le kart, comme sur un vrai kart à frein arrière.
-    prioriteLaterale: 0.9,
+    // arrière préservée quand on freine en virage. À 0 (aucune aide), freiner
+    // en appui fait pivoter le kart, comme sur un vrai kart à frein arrière.
+    prioriteLaterale: 0,
   },
 
   pneus: {
@@ -50,16 +52,23 @@ export const DECOUVERTE = {
     forme: 1.35, // > 1 : l'adhérence retombe après le pic (glisse)
     // Part d'adhérence latérale conservée quand le pneu est saturé en
     // freinage ou en accélération. Élevée : kart tolérant.
-    conservationLaterale: 0.6,
+    conservationLaterale: 0.4,
+    // Baisse d'adhérence d'un pneu quand sa charge double (0 : aucune).
+    sensibiliteCharge: 0.08,
+    // Distance de roulage pour que le pneu réponde (m).
+    relaxation: 0.3,
+    // Adhérence perdue par un pneu bloqué ou qui patine.
+    perteEnGlisse: 0.1,
   },
 
   // Essieu arrière rigide, sans différentiel : il s'oppose à la rotation tant
   // que la roue arrière intérieure porte. Elle se déleste au braquage et avec
   // l'appui latéral.
   essieu: {
-    couple: 0.4,
-    braquageDelestage: 0.12,
-    accelerationDelestage: 0.8, // en g
+    couple: 0.4, // part du frottement des roues arrière qui s'oppose à la rotation
+    glissement: 0.05, // écart de vitesse relatif entre les roues à partir duquel elles frottent à plein
+    levee: 0.8, // part de la charge de la roue arrière intérieure soulevée volant en butée
+    pousseeExterieure: 0.5, // part de la poussée qui suit la roue la plus chargée
   },
 
   direction: {
@@ -69,8 +78,13 @@ export const DECOUVERTE = {
     // À haute vitesse le braquage utile est limité à ce multiple de
     // l'adhérence disponible. Proche de 1 : direction tolérante.
     margeAdherence: 1.12,
-    // Rappel de direction quand l'arrière décroche (0 : aucun, 1 : fort).
-    stabilite: 0.9,
+    // Rappel de direction : quand l'arrière glisse, la chasse ramène les
+    // roues avant dans le sens de la glissade (0 : aucun, 1 : complet). Plus
+    // la plage est haute, plus le kart pivote avant de se reprendre ; au-delà
+    // de 0,12 à 0,30 il part en tête-à-queue au freinage appuyé.
+    stabilite: 1,
+    stabiliteDebut: 0.1, // glissade de l'arrière (rad) où le rappel commence
+    stabiliteFin: 0.25, // et où il est complet
   },
 
   // Son du moteur : deux enregistrements fondus l'un dans l'autre selon le

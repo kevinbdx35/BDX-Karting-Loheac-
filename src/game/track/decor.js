@@ -6,7 +6,24 @@ import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner, dansPolygone } from "./track.js";
 import { hasard } from "../render/textures.js";
 
-export function construireDecor(piste, { ombres = true, densite = 1 } = {}) {
+// Sphère cabossée : feuillage moins régulier qu'une boule. La déformation
+// est la même pour deux sommets confondus, donc sans fissure.
+function feuillage(detail, graine) {
+  const g = new THREE.IcosahedronGeometry(1, detail);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const bosse = 1 + 0.16 * Math.sin(x * 4.1 + graine) * Math.cos(z * 3.7 + graine * 1.3) + 0.12 * Math.sin(y * 5.3 + x * 2.9 + graine * 0.7);
+    // Dessous aplati : le houppier repose sur le tronc.
+    p.setXYZ(i, x * bosse, (y < -0.45 ? -0.45 + (y + 0.45) * 0.35 : y) * bosse, z * bosse);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export function construireDecor(piste, textures, { ombres = true, densite = 1 } = {}) {
   const groupe = new THREE.Group();
   groupe.name = "decor";
   const site = piste.donnees.site;
@@ -28,7 +45,9 @@ export function construireDecor(piste, { ombres = true, densite = 1 } = {}) {
     const hauteur = D.hauteurBatiment * (0.8 + ((k * 37) % 10) / 20);
     const g = new THREE.ExtrudeGeometry(forme, { depth: hauteur, bevelEnabled: false });
     g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, [matToit, new THREE.MeshStandardMaterial({ color: murs[k % murs.length], roughness: 0.9 })]);
+    // Les coordonnées de texture d'une extrusion sont en mètres : une
+    // nervure de bardage tous les 25 cm.
+    const m = new THREE.Mesh(g, [matToit, new THREE.MeshStandardMaterial({ color: murs[k % murs.length], map: textures.bardage, roughness: 0.75, metalness: 0.15 })]);
     m.castShadow = ombres;
     m.receiveShadow = ombres;
     groupe.add(m);
@@ -79,8 +98,11 @@ export function construireDecor(piste, { ombres = true, densite = 1 } = {}) {
 
   const listeArbres = garder(arbres);
   if (listeArbres.length) {
-    const troncs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 6), new THREE.MeshLambertMaterial({ color: 0x5b4a3a }), listeArbres.length);
-    const houppiers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), listeArbres.length);
+    const troncs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.3, 1, 7), new THREE.MeshLambertMaterial({ color: 0x4f4133 }), listeArbres.length);
+    const houppiers = new THREE.InstancedMesh(feuillage(1, 1.7), new THREE.MeshLambertMaterial({ color: 0xffffff }), listeArbres.length);
+    // Second volume, décalé : la silhouette n'est plus une boule.
+    const branches = new THREE.InstancedMesh(feuillage(1, 4.2), new THREE.MeshLambertMaterial({ color: 0xffffff }), listeArbres.length);
+    const decale = new THREE.Vector3();
     listeArbres.forEach(([x, z, t], i) => {
       const hTronc = 2.6 * t;
       q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);
@@ -88,16 +110,22 @@ export function construireDecor(piste, { ombres = true, densite = 1 } = {}) {
       troncs.setMatrixAt(i, matrice);
       matrice.compose(new THREE.Vector3(x, hTronc + 2.2 * t, z), q, new THREE.Vector3(2.6 * t, 3.1 * t, 2.6 * t));
       houppiers.setMatrixAt(i, matrice);
-      houppiers.setColorAt(i, couleur.setHSL(0.27 + rnd() * 0.05, 0.42 + rnd() * 0.12, 0.2 + rnd() * 0.09));
+      houppiers.setColorAt(i, couleur.setHSL(0.25 + rnd() * 0.07, 0.34 + rnd() * 0.14, 0.17 + rnd() * 0.09));
+      const angle = rnd() * Math.PI * 2;
+      decale.set(x + Math.cos(angle) * 1.3 * t, hTronc + (1.1 + rnd() * 1.6) * t, z + Math.sin(angle) * 1.3 * t);
+      const e = (1.5 + rnd() * 0.7) * t;
+      matrice.compose(decale, q, new THREE.Vector3(e, e * 0.9, e));
+      branches.setMatrixAt(i, matrice);
+      branches.setColorAt(i, couleur.offsetHSL(0, 0, (rnd() - 0.5) * 0.05));
     });
     houppiers.castShadow = ombres;
     troncs.castShadow = ombres;
-    groupe.add(troncs, houppiers);
+    groupe.add(troncs, houppiers, branches);
   }
 
   const listeBuissons = garder(buissons);
   if (listeBuissons.length) {
-    const haie = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), listeBuissons.length);
+    const haie = new THREE.InstancedMesh(feuillage(1, 2.9), new THREE.MeshLambertMaterial({ color: 0xffffff }), listeBuissons.length);
     listeBuissons.forEach(([x, z, t], i) => {
       q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);
       matrice.compose(new THREE.Vector3(x, 0.9 * t, z), q, new THREE.Vector3(1.7 * t, 1.5 * t, 1.7 * t));
@@ -106,6 +134,96 @@ export function construireDecor(piste, { ombres = true, densite = 1 } = {}) {
     });
     haie.castShadow = ombres;
     groupe.add(haie);
+  }
+
+  // Protections du pourtour. Leur implantation suit une règle (aucun relevé
+  // du site) : piles de pneus devant les barrières à l'extérieur des virages,
+  // grillage sur poteaux derrière toutes les barrières.
+  const bord = (i, d) => [piste.x[i] - piste.tz[i] * d, piste.z[i] + piste.tx[i] * d];
+  const piles = []; // [x, z, teinte]
+  const poteaux = [];
+  const panneaux = { pos: [], uv: [], idx: [] };
+  const HAUT_GRILLE = 2.1;
+  for (let c = 0; c < 2; c++) {
+    const cote = c === 0 ? 1 : -1;
+    const ecart = piste.barriere[c];
+    let parcouru = 0;
+    for (let i = 0; i < piste.n; i++) {
+      const j = (i + 1) % piste.n;
+      if (!(ecart[i] < Infinity)) continue;
+      // Virage proche, et barrière du côté extérieur (celui où l'on sort).
+      let serre = 0;
+      for (let k = -12; k <= 6; k++) serre = Math.max(serre, -cote * piste.courbure[(i + k + piste.n) % piste.n]);
+      if (serre > 0.022) {
+        // Une pile tous les 60 cm environ : elles se touchent.
+        for (const part of i % 3 === 0 ? [0, 0.6] : i % 3 === 1 ? [0.2, 0.8] : [0.4]) {
+          const p0 = bord(i, cote * (ecart[i] - 0.36));
+          const p1 = ecart[j] < Infinity ? bord(j, cote * (ecart[j] - 0.36)) : p0;
+          piles.push([p0[0] + (p1[0] - p0[0]) * part, p0[1] + (p1[1] - p0[1]) * part, (i * 2 + (part > 0.45 ? 1 : 0)) % 7]);
+        }
+      }
+      if (i % 3 === 0) poteaux.push(bord(i, cote * (ecart[i] + 0.75)));
+      if (ecart[j] < Infinity) {
+        const a = bord(i, cote * (ecart[i] + 0.75));
+        const b = bord(j, cote * (ecart[j] + 0.75));
+        const base = panneaux.pos.length / 3;
+        panneaux.pos.push(a[0], 0, a[1], a[0], HAUT_GRILLE, a[1], b[0], 0, b[1], b[0], HAUT_GRILLE, b[1]);
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        panneaux.uv.push(parcouru / 0.16, 0, parcouru / 0.16, HAUT_GRILLE / 0.16, (parcouru + l) / 0.16, 0, (parcouru + l) / 0.16, HAUT_GRILLE / 0.16);
+        panneaux.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+        parcouru += l;
+      }
+    }
+  }
+  const listePiles = garder(piles);
+  if (listePiles.length) {
+    // Une pile de trois pneus : profil tourné autour de l'axe vertical.
+    const profil = [];
+    for (let etage = 0; etage < 3; etage++) {
+      for (let k = 0; k <= 2; k++) {
+        const angle = -Math.PI / 2 + (k / 2) * Math.PI;
+        profil.push(new THREE.Vector2(0.19 + 0.1 * Math.cos(angle), etage * 0.2 + 0.1 + 0.1 * Math.sin(angle)));
+      }
+    }
+    profil.push(new THREE.Vector2(0.14, 0.6));
+    const pneus = new THREE.InstancedMesh(new THREE.LatheGeometry(profil, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), listePiles.length);
+    listePiles.forEach(([x, z, teinte], i) => {
+      q.setFromAxisAngle(axeY, rnd() * Math.PI);
+      matrice.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(1, 0.98 + rnd() * 0.06, 1));
+      pneus.setMatrixAt(i, matrice);
+      // Quelques piles peintes en blanc ou en rouge, les autres en gomme noire.
+      pneus.setColorAt(i, couleur.set(teinte === 0 ? 0xd9d7d0 : teinte === 3 ? 0xa83a32 : 0x1c1d1f).offsetHSL(0, 0, (rnd() - 0.5) * 0.03));
+    });
+    // Pas d'ombre portée : elles sont au pied des barrières, qui en font déjà une.
+    pneus.receiveShadow = ombres;
+    pneus.name = "pneus-protection";
+    groupe.add(pneus);
+  }
+  if (poteaux.length) {
+    const fut = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, HAUT_GRILLE + 0.1, 6), new THREE.MeshStandardMaterial({ color: 0x7d858b, roughness: 0.5, metalness: 0.7 }), poteaux.length);
+    poteaux.forEach(([x, z], i) => {
+      matrice.makeTranslation(x, (HAUT_GRILLE + 0.1) / 2, z);
+      fut.setMatrixAt(i, matrice);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(panneaux.pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(panneaux.uv, 2));
+    geo.setIndex(panneaux.idx);
+    geo.computeVertexNormals();
+    const grille = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: textures.grillage, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    grille.name = "grillage";
+    groupe.add(fut, grille);
+  }
+
+  // Horizon : ligne de bocage lointaine, au-delà du brouillard de distance.
+  {
+    const geo = new THREE.CylinderGeometry(820, 820, 60, 48, 1, true);
+    textures.lointain.repeat.set(4, 1);
+    const horizon = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: textures.lointain, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    horizon.position.y = 24;
+    horizon.renderOrder = -1;
+    horizon.name = "horizon";
+    groupe.add(horizon);
   }
 
   // Portique de départ, au-dessus de la ligne. Il portera les feux de course.
@@ -130,5 +248,5 @@ export function construireDecor(piste, { ombres = true, densite = 1 } = {}) {
   portique.name = "portique";
   groupe.add(portique);
 
-  return { groupe, nombreArbres: listeArbres.length, nombreBuissons: listeBuissons.length };
+  return { groupe, nombreArbres: listeArbres.length, nombreBuissons: listeBuissons.length, nombrePiles: listePiles.length, nombrePoteaux: poteaux.length };
 }

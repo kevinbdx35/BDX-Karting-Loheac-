@@ -31,15 +31,16 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
   surEtape("Piste et décor");
   await souffler();
   const textures = creerTextures(8);
-  const { rendu, scene, suivre, redimensionner, qualite: q } = creerScene(canvas, textures, qualite);
+  const { rendu, scene, suivre, redimensionner, refleter, qualite: q } = creerScene(canvas, textures, qualite);
   scene.add(construireMaillagePiste(piste, textures, { ombres: q.ombres }));
-  const decor = construireDecor(piste, { ombres: q.ombres, densite: q.densite });
+  const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
   scene.add(decor.groupe);
 
   surEtape("Kart");
   await souffler();
   const modele = construireModele(cfg, { ombres: q.ombres });
   scene.add(modele.groupe);
+  refleter(modele.groupe);
   const affichage = creerAffichage(modele, cfg);
   const cameras = creerCameras(cfg, modele, redimensionner(), piste);
   affichage.vueCockpit(true);
@@ -119,6 +120,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
 
   const jeu = {
     piste,
+    decor,
     session,
     perf,
     cfg,

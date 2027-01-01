@@ -20,11 +20,27 @@ export function creerScene(canvas, textures, qualite) {
 
   const scene = new THREE.Scene();
   scene.background = textures.ciel;
-  scene.fog = new THREE.Fog(textures.couleurHorizon, 140, q.brouillard);
+  scene.fog = new THREE.Fog(textures.couleurHorizon, 110, q.brouillard);
+
+  // Reflet du ciel, calculé une fois au chargement. Il n'est appliqué qu'au
+  // kart (carrosserie, acier, casque) : sur toute la scène, il coûte trop
+  // cher aux cartes graphiques modestes.
+  const pmrem = new THREE.PMREMGenerator(rendu);
+  const ambiance = pmrem.fromEquirectangular(textures.ciel);
+  pmrem.dispose();
+  const refleter = (objet, intensite = 0.6) =>
+    objet.traverse((o) => {
+      for (const m of o.material ? [].concat(o.material) : []) {
+        if (!m.isMeshStandardMaterial) continue;
+        m.envMap = ambiance.texture;
+        m.envMapIntensity = intensite;
+        m.needsUpdate = true;
+      }
+    });
 
   // Lumière d'un après-midi breton : soleil voilé, ciel lumineux.
-  scene.add(new THREE.HemisphereLight(0xcfe2f3, 0x5d6e48, 1.25));
-  const soleil = new THREE.DirectionalLight(0xfff2dd, 2.7);
+  scene.add(new THREE.HemisphereLight(0xcfe2f3, 0x5d6e48, 1.2));
+  const soleil = new THREE.DirectionalLight(0xfff0d6, 2.9);
   const direction = new THREE.Vector3(-0.45, 0.72, 0.52).normalize();
   soleil.castShadow = q.ombres;
   if (q.ombres) {
@@ -58,5 +74,5 @@ export function creerScene(canvas, textures, qualite) {
     return l / h;
   }
 
-  return { rendu, scene, suivre, redimensionner, qualite: q };
+  return { rendu, scene, suivre, redimensionner, qualite: q, refleter, liberer: () => ambiance.dispose() };
 }

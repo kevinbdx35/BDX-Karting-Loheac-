@@ -44,18 +44,129 @@ function moucheter(ctx, taille, rnd, nombre, couleurs, rayonMax) {
 export function creerTextures(anisotropie) {
   const rnd = hasard(35550);
 
-  // Asphalte : gris moyen, granulats, quelques traces plus sombres.
-  const [ca, a] = toile(512, 512);
-  a.fillStyle = "#56585a";
-  a.fillRect(0, 0, 512, 512);
-  moucheter(a, 512, rnd, 9000, ["#636567", "#4b4d4f", "#6d6f70", "#444648", "#5d5f61"], 1.3);
-  a.globalAlpha = 0.05;
-  for (let i = 0; i < 40; i++) {
-    a.fillStyle = rnd() > 0.5 ? "#2c2d2e" : "#808284";
-    a.fillRect(rnd() * 512, 0, 6 + rnd() * 30, 512);
+  // Asphalte : enrobé gris, granulats fins, plaques de bitume plus sombres
+  // ou plus claires, traînées dans le sens du roulage.
+  const T = 1024;
+  const [ca, a] = toile(T, T);
+  a.fillStyle = "#505254";
+  a.fillRect(0, 0, T, T);
+  a.globalAlpha = 0.16;
+  for (let i = 0; i < 46; i++) {
+    a.fillStyle = rnd() > 0.55 ? "#3b3d3f" : "#65676a";
+    const r = 40 + rnd() * 150;
+    const px = rnd() * T;
+    const py = rnd() * T;
+    // Dessinées aussi de l'autre côté des bords, pour que la texture se répète sans couture.
+    for (const dx of [-T, 0, T]) {
+      for (const dy of [-T, 0, T]) {
+        a.beginPath();
+        a.ellipse(px + dx, py + dy, r, r * (0.5 + rnd() * 0.9), rnd() * 3, 0, Math.PI * 2);
+        a.fill();
+      }
+    }
+  }
+  a.globalAlpha = 1;
+  moucheter(a, T, rnd, 52000, ["#606264", "#47494b", "#6b6d6f", "#3f4143", "#585a5c", "#77797a", "#343638"], 1.15);
+  moucheter(a, T, rnd, 1400, ["#8a8c8d", "#2a2b2c", "#7d7a72"], 1.9);
+  a.globalAlpha = 0.045;
+  for (let i = 0; i < 90; i++) {
+    a.fillStyle = rnd() > 0.5 ? "#1f2021" : "#8a8c8e";
+    a.fillRect(rnd() * T, 0, 3 + rnd() * 26, T);
   }
   a.globalAlpha = 1;
   const asphalte = finir(ca, { anisotropie });
+
+  // Gomme déposée sur la trajectoire : deux bandes sombres (les roues) aux
+  // bords fondus, irrégulières dans la longueur. Sert de masque d'opacité.
+  const [cg, g2] = toile(128, 512);
+  g2.fillStyle = "#000";
+  g2.fillRect(0, 0, 128, 512);
+  for (let y = 0; y < 512; y += 2) {
+    const force = 0.5 + 0.5 * Math.sin(y * 0.049) * Math.sin(y * 0.0123 + 1) + (rnd() - 0.5) * 0.25;
+    for (const centre of [38, 90]) {
+      const l = 26 + rnd() * 5;
+      const d = g2.createLinearGradient(centre - l, 0, centre + l, 0);
+      const v = Math.round(255 * Math.max(0.12, Math.min(1, 0.45 + 0.5 * force)));
+      d.addColorStop(0, "rgba(0,0,0,0)");
+      d.addColorStop(0.5, `rgb(${v},${v},${v})`);
+      d.addColorStop(1, "rgba(0,0,0,0)");
+      g2.fillStyle = d;
+      g2.fillRect(centre - l, y, l * 2, 2);
+    }
+  }
+  const gomme = finir(cg, { anisotropie });
+  gomme.colorSpace = THREE.NoColorSpace;
+
+  // Vibreur : une dent par répétition (crête claire, creux sali), peinture
+  // usée et gomme. Multipliée par la couleur rouge ou blanche du bloc.
+  const [cv, v2] = toile(128, 64);
+  const dent = v2.createLinearGradient(0, 0, 0, 64);
+  dent.addColorStop(0, "#8f8f8f");
+  dent.addColorStop(0.2, "#f4f4f4");
+  dent.addColorStop(0.62, "#e9e9e9");
+  dent.addColorStop(1, "#7b7b7b");
+  v2.fillStyle = dent;
+  v2.fillRect(0, 0, 128, 64);
+  moucheter(v2, 128, rnd, 500, ["rgba(60,60,60,0.35)", "rgba(255,255,255,0.3)", "rgba(40,40,40,0.25)"], 1.6);
+  // Le passage des roues salit surtout la partie proche de la piste.
+  const usure = v2.createLinearGradient(0, 0, 128, 0);
+  usure.addColorStop(0, "rgba(35,35,35,0.42)");
+  usure.addColorStop(0.55, "rgba(35,35,35,0.12)");
+  usure.addColorStop(1, "rgba(35,35,35,0)");
+  v2.fillStyle = usure;
+  v2.fillRect(0, 0, 128, 64);
+  const vibreur = finir(cv, { anisotropie });
+
+  // Grillage : mailles en losange sur fond transparent.
+  const [cm, m2] = toile(64, 64);
+  m2.strokeStyle = "rgba(150,156,160,0.95)";
+  m2.lineWidth = 3.2;
+  for (const sens of [1, -1]) {
+    for (let k = -2; k <= 2; k++) {
+      m2.beginPath();
+      m2.moveTo(k * 32 - 32, sens > 0 ? -32 : 96);
+      m2.lineTo(k * 32 + 96, sens > 0 ? 96 : -32);
+      m2.stroke();
+    }
+  }
+  const grillage = finir(cm, { anisotropie });
+
+  // Bardage métallique des bâtiments : nervures verticales.
+  const [cr, r2] = toile(64, 64);
+  r2.fillStyle = "#e6e6e6";
+  r2.fillRect(0, 0, 64, 64);
+  for (let x = 0; x < 64; x += 16) {
+    const d = r2.createLinearGradient(x, 0, x + 16, 0);
+    d.addColorStop(0, "rgba(0,0,0,0.28)");
+    d.addColorStop(0.18, "rgba(255,255,255,0.2)");
+    d.addColorStop(0.6, "rgba(0,0,0,0)");
+    d.addColorStop(1, "rgba(0,0,0,0.2)");
+    r2.fillStyle = d;
+    r2.fillRect(x, 0, 16, 64);
+  }
+  moucheter(r2, 64, rnd, 60, ["rgba(90,80,70,0.12)"], 2.5);
+  const bardage = finir(cr, { anisotropie });
+
+  // Horizon lointain : ligne de bocage aux cimes irrégulières, transparente au-dessus.
+  const [cl, l2] = toile(2048, 128);
+  for (const [base, teinte, amplitude] of [[70, "#7d9490", 30], [88, "#5f7c66", 24], [104, "#4a6a4a", 16]]) {
+    l2.fillStyle = teinte;
+    l2.beginPath();
+    l2.moveTo(0, 128);
+    const depart = base - rnd() * amplitude;
+    let y = depart;
+    for (let x = 0; x <= 2048; x += 6) {
+      y += (rnd() - 0.5) * 7;
+      y = Math.max(base - amplitude, Math.min(base, y));
+      // Raccord : les derniers pas reviennent à la hauteur de départ.
+      const fin = x > 1900 ? (x - 1900) / 148 : 0;
+      l2.lineTo(x, y * (1 - fin) + depart * fin);
+    }
+    l2.lineTo(2048, 128);
+    l2.fill();
+  }
+  const lointain = finir(cl, { anisotropie: 2 });
+  lointain.wrapT = THREE.ClampToEdgeWrapping;
 
   // Herbe : deux tons de vert, brins clairs.
   const [ch, h] = toile(512, 512);
@@ -132,5 +243,5 @@ export function creerTextures(anisotropie) {
   const ciel = finir(cc, { repeter: false, anisotropie: 1 });
   ciel.mapping = THREE.EquirectangularReflectionMapping;
 
-  return { asphalte, herbe, barriere, damier, ciel, couleurHorizon: 0xd3dfe6 };
+  return { asphalte, herbe, barriere, damier, ciel, gomme, vibreur, grillage, bardage, lointain, couleurHorizon: 0xd3dfe6 };
 }

@@ -3,6 +3,36 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.0 (1er janvier 2027)
+
+Physique revue roue par roue. Mesures comparées par `npm run mesures`.
+
+- Charge calculée sous chaque roue : transfert vers l'arrière à l'accélération, vers
+  l'avant au freinage, vers l'extérieur en virage ; la roue arrière intérieure se soulève
+  avec le braquage.
+- Adhérence de chaque roue selon sa charge et son sol ; réponse progressive des pneus.
+- Essieu arrière rigide : les deux roues frottent en virage tant que l'intérieure porte ;
+  la poussée passe par la roue la plus chargée.
+- Réponse au volant proportionnelle (demi-volant : environ 60 % de l'appui maximal).
+- Freinage : l'aide qui réservait l'adhérence au virage est supprimée. Freiner en appui
+  fait pivoter le kart (environ 8 degrés à mi-frein, 13 à fond), sans tête-à-queue.
+- Surfaces : chaque roue freine selon son sol (deux roues dans l'herbe tirent le kart de
+  ce côté) ; les dents des vibreurs font osciller la charge des roues.
+- Son : crissement selon la glisse réelle de chaque train, frottement des roues bloquées.
+- Pilote : bras articulés au coude, plus fins.
+- Tests : 11 vérifications de physique ajoutées.
+
+Graphismes. Tout est généré par le code, sans image ni modèle de tiers.
+
+- Asphalte : texture plus fine avec plaques de bitume, gomme déposée sur la trajectoire (tracé estimé d'après la courbure).
+- Vibreurs en volume (rampe, plat, retombée) avec dents, peinture usée et traces de gomme.
+- Bas-côtés en terre entre la piste et l'herbe ; herbe nuancée par grandes plages.
+- Piles de pneus devant les barrières à l'extérieur des virages, grillage sur poteaux
+  derrière les barrières (implantation par règle, sans relevé du site).
+- Arbres et haies à feuillage irrégulier, en deux volumes ; ligne de bocage à l'horizon.
+- Bâtiments en bardage nervuré.
+- Le ciel se reflète sur la carrosserie, l'acier et le casque du kart.
+
 ## 0.3.2 (1er janvier 2027)
 
 - Fichier `LICENSE` (tous droits réservés, éléments de tiers sous leur propre licence),

@@ -13,7 +13,7 @@
 // catégorie aura le sien.
 
 import { SONS } from "./sons.js";
-import { PAS_VIBREUR } from "../camera/sensations.js";
+import { VIBREUR } from "../physics/surfaces.js";
 
 const CLE = "bdx-karting-loheac:son";
 const CLE_VOLUME = "bdx-karting-loheac:volume";
@@ -183,8 +183,14 @@ export async function creerAudio(ctx, cfg, base) {
       vers(filtreMoteur.frequency, 1100 + 5500 * gaz + 1500 * part, 0.08);
 
       // Pneus : ils chantent du côté extérieur au virage, celui qui porte.
-      vers(pneus.gain.gain, v > 4 ? 0.5 * etat.glisse : 0, 0.05);
-      vers(pneus.source.playbackRate, 0.85 + 0.3 * part);
+      // Le crissement suit la glisse réelle de chaque train : aigu quand
+      // l'arrière glisse, plus sourd quand l'avant pousse (sous-virage), et
+      // un frottement grave quand les roues arrière sont bloquées.
+      const arriere = etat.glisseAr ?? etat.glisse;
+      const avant = etat.glisseAv ?? 0;
+      const bloque = etat.blocage ?? 0;
+      vers(pneus.gain.gain, v > 4 ? 0.5 * Math.max(arriere, 0.65 * avant, 0.8 * bloque) : 0, 0.04);
+      vers(pneus.source.playbackRate, 0.85 + 0.3 * part - 0.12 * (avant > arriere ? avant : 0) - 0.25 * bloque, 0.05);
       vers(panPneus.pan, Math.max(-0.6, Math.min(0.6, -etat.ay / 12)), 0.1);
 
       const rudesse = sol ? sol.rudesse : 0;
@@ -196,7 +202,7 @@ export async function creerAudio(ctx, cfg, base) {
 
       vers(vibreur.gain.gain, etat.rouesSurVibreur > 0 && !etat.horsPiste ? Math.min(1, v / 6) * (0.6 + 0.2 * etat.rouesSurVibreur) : 0, 0.04);
       // Le rythme est celui des dents du vibreur : il monte avec la vitesse.
-      vers(rythme.frequency, Math.max(2, v / PAS_VIBREUR));
+      vers(rythme.frequency, Math.max(2, v / VIBREUR.pas));
       const aGauche = (etat.solRoues[0] === 1) + (etat.solRoues[2] === 1);
       const aDroite = (etat.solRoues[1] === 1) + (etat.solRoues[3] === 1);
       vers(panVibreur.pan, aGauche + aDroite ? (0.7 * (aDroite - aGauche)) / (aGauche + aDroite) : 0, 0.05);

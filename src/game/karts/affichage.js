@@ -6,6 +6,9 @@ import { tendre } from "./modele-decouverte.js";
 import { formaterTemps } from "../timing/chrono.js";
 
 const main = new THREE.Vector3();
+const coude = new THREE.Vector3();
+const axe = new THREE.Vector3();
+const pli = new THREE.Vector3();
 
 export function creerAffichage(modele, cfg) {
   let dernierEcran = -1;
@@ -59,7 +62,20 @@ export function creerAffichage(modele, cfg) {
       modele.mains.forEach((m, i) => {
         m.getWorldPosition(main);
         modele.chassis.worldToLocal(main);
-        tendre(modele.bras[i], modele.epaules[i], main);
+        // Le coude se place pour que bras et avant-bras gardent leur
+        // longueur : il plie vers le bas et l'extérieur.
+        const epaule = modele.epaules[i];
+        axe.subVectors(main, epaule);
+        const d = axe.length();
+        axe.divideScalar(d);
+        const demi = Math.max(modele.longueurBras / 2, d / 2);
+        const fleche = Math.sqrt(Math.max(0, demi * demi - (d / 2) * (d / 2)));
+        pli.set(0, -0.55, i === 0 ? -0.85 : 0.85);
+        pli.addScaledVector(axe, -pli.dot(axe)).normalize();
+        coude.copy(epaule).addScaledVector(axe, d / 2).addScaledVector(pli, fleche);
+        tendre(modele.bras[i], epaule, coude);
+        tendre(modele.avantBras[i], coude, main);
+        modele.coudes[i].position.copy(coude);
       });
 
       if (temps - dernierEcran > 0.1) {

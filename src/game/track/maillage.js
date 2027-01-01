@@ -75,7 +75,17 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
 
   // Sol en herbe.
   textures.herbe.repeat.set(260, 260);
-  const sol = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), new THREE.MeshLambertMaterial({ map: textures.herbe }));
+  // De grandes plages plus claires ou plus sombres cassent l'uniformité.
+  const geoSol = new THREE.PlaneGeometry(1800, 1800, 72, 72);
+  const teinteSol = new Float32Array(geoSol.attributes.position.count * 3);
+  for (let i = 0; i < geoSol.attributes.position.count; i++) {
+    const px = geoSol.attributes.position.getX(i);
+    const py = geoSol.attributes.position.getY(i);
+    const ton = 0.86 + 0.14 * Math.sin(px * 0.021 + Math.sin(py * 0.017) * 2.1) * Math.cos(py * 0.024 + Math.sin(px * 0.013) * 1.7) + 0.06 * Math.sin(px * 0.09 + py * 0.071);
+    teinteSol.set([ton * 1.02, ton, ton * 0.9], i * 3);
+  }
+  geoSol.setAttribute("color", new THREE.BufferAttribute(teinteSol, 3));
+  const sol = new THREE.Mesh(geoSol, new THREE.MeshLambertMaterial({ map: textures.herbe, vertexColors: true }));
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = -0.02;
   sol.receiveShadow = ombres;
@@ -89,14 +99,95 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   });
 
   // Asphalte de la boucle.
-  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, roughness: 0.93, metalness: 0, ...dessus });
+  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, roughness: 0.9, metalness: 0, ...dessus });
   const asphalte = new THREE.Mesh(
-    ruban(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), { ferme: true, pasUv: 4, largeurUv: 2 }),
+    ruban(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), { ferme: true, pasUv: 6, largeurUv: 1.5 }),
     matAsphalte,
   );
   asphalte.receiveShadow = ombres;
   asphalte.name = "asphalte";
   groupe.add(asphalte);
+
+  // Gomme sur la trajectoire. Le tracé de la trajectoire est une estimation
+  // (extérieur, corde, extérieur, d'après la courbure) : aucun relevé.
+  {
+    const lisser = (t, demi) => {
+      const s = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        let somme = 0;
+        for (let k = -demi; k <= demi; k++) somme += t[(i + k + n) % n];
+        s[i] = somme / (2 * demi + 1);
+      }
+      return s;
+    };
+    const brut = Float32Array.from(piste.courbure, (c) => Math.max(-1, Math.min(1, c * 38)));
+    const corde = lisser(lisser(brut, 9), 9);
+    const force = lisser(Float32Array.from(piste.courbure, (c) => Math.min(1, Math.abs(c) * 22)), 14);
+    const demiGomme = 1.25;
+    const pos = new Float32Array(n * 6);
+    const uv = new Float32Array(n * 4);
+    const teinte = new Float32Array(n * 8);
+    for (let i = 0; i < n; i++) {
+      const centre = corde[i] * (demiLargeur[i] - demiGomme - 0.5);
+      const g = bord(i, centre - demiGomme);
+      const d = bord(i, centre + demiGomme);
+      pos.set([g[0], 0.003, g[1], d[0], 0.003, d[1]], i * 6);
+      uv.set([0, (i * pas) / 9, 1, (i * pas) / 9], i * 4);
+      const opacite = 0.16 + 0.5 * force[i];
+      teinte.set([1, 1, 1, opacite, 1, 1, 1, opacite], i * 8);
+    }
+    const idx = [];
+    for (let i = 0; i < n; i++) {
+      const a = i * 2;
+      const b = ((i + 1) % n) * 2;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute("color", new THREE.BufferAttribute(teinte, 4));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const gomme = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({ color: 0x16171a, alphaMap: textures.gomme, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    );
+    gomme.receiveShadow = ombres;
+    gomme.name = "gomme";
+    groupe.add(gomme);
+  }
+
+  // Bas-côtés : bande de terre qui se fond dans l'herbe, au bord de
+  // l'asphalte ou derrière les vibreurs.
+  {
+    const pos = [];
+    const teinte = [];
+    const idx = [];
+    for (const [cote, drapeaux] of [[1, piste.vibreurD], [-1, piste.vibreurG]]) {
+      const base = pos.length / 3;
+      for (let i = 0; i < n; i++) {
+        const depart = demiLargeur[i] + (drapeaux[i] ? D.vibreurLargeur : 0) - 0.05;
+        const a = bord(i, cote * depart);
+        const b = bord(i, cote * (depart + 0.9));
+        pos.push(a[0], -0.001, a[1], b[0], -0.001, b[1]);
+        teinte.push(0.42, 0.39, 0.27, 0.85, 0.36, 0.4, 0.22, 0);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = base + i * 2;
+        const b = base + ((i + 1) % n) * 2;
+        if (cote > 0) idx.push(a, a + 1, b, a + 1, b + 1, b);
+        else idx.push(a + 1, a, b + 1, a, b, b + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(teinte, 4));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const basCote = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    basCote.receiveShadow = ombres;
+    groupe.add(basCote);
+  }
 
   // Pistes annexes (piste de location, accès aux stands) : décor roulable.
   const matAnnexe = new THREE.MeshStandardMaterial({ map: textures.asphalte, color: 0xd9d9d9, roughness: 0.95, ...dessus });
@@ -156,35 +247,53 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     groupe.add(m);
   }
 
-  // Vibreurs rouges et blancs, légèrement relevés vers l'extérieur.
+  // Vibreurs rouges et blancs, en volume : rampe côté piste, plat, retombée
+  // vers l'herbe. La texture dessine les dents et l'usure.
   const positions = [];
   const couleurs = [];
-  const rouge = new THREE.Color(0xc4302b);
-  const blanc = new THREE.Color(0xeeeeea);
+  const uvs = [];
+  const rouge = new THREE.Color(0xb8322c);
+  const blanc = new THREE.Color(0xe6e5df);
+  // Profil en travers : [part de la largeur, hauteur].
+  const h = D.vibreurHauteur;
+  const profil = [[0, 0.004], [0.5, h * 0.8], [0.86, h], [1, 0]];
   for (const [drapeaux, cote] of [[piste.vibreurD, 1], [piste.vibreurG, -1]]) {
     for (const [debut, longueur] of plages(drapeaux)) {
       for (let k = 0; k < longueur - 1; k++) {
         const i = (debut + k) % n;
         const j = (i + 1) % n;
-        const a0 = bord(i, cote * demiLargeur[i]);
-        const a1 = bord(i, cote * (demiLargeur[i] + D.vibreurLargeur));
-        const b0 = bord(j, cote * demiLargeur[j]);
-        const b1 = bord(j, cote * (demiLargeur[j] + D.vibreurLargeur));
-        const h = D.vibreurHauteur;
-        const quad = cote > 0
-          ? [a0, 0.005, a1, h, b0, 0.005, a1, h, b1, h, b0, 0.005]
-          : [a1, h, a0, 0.005, b1, h, a0, 0.005, b0, 0.005, b1, h];
-        for (let q = 0; q < 12; q += 2) positions.push(quad[q][0], quad[q + 1], quad[q][1]);
         const c = Math.floor((i * pas) / 1.2) % 2 ? rouge : blanc;
-        for (let q = 0; q < 6; q++) couleurs.push(c.r, c.g, c.b);
+        for (let p = 0; p < profil.length - 1; p++) {
+          const [t0, y0] = profil[p];
+          const [t1, y1] = profil[p + 1];
+          const a0 = bord(i, cote * (demiLargeur[i] + t0 * D.vibreurLargeur));
+          const a1 = bord(i, cote * (demiLargeur[i] + t1 * D.vibreurLargeur));
+          const b0 = bord(j, cote * (demiLargeur[j] + t0 * D.vibreurLargeur));
+          const b1 = bord(j, cote * (demiLargeur[j] + t1 * D.vibreurLargeur));
+          const vi = (i * pas) / 0.42;
+          const vj = vi + pas / 0.42;
+          // [point, hauteur, u, v] ; l'ordre des sommets dépend du côté.
+          const quad = cote > 0
+            ? [[a0, y0, t0, vi], [a1, y1, t1, vi], [b0, y0, t0, vj], [a1, y1, t1, vi], [b1, y1, t1, vj], [b0, y0, t0, vj]]
+            : [[a1, y1, t1, vi], [a0, y0, t0, vi], [b1, y1, t1, vj], [a0, y0, t0, vi], [b0, y0, t0, vj], [b1, y1, t1, vj]];
+          for (const [pt, y, u, v] of quad) {
+            positions.push(pt[0], y, pt[1]);
+            uvs.push(u, v);
+            couleurs.push(c.r, c.g, c.b);
+          }
+        }
       }
     }
   }
   const geoVibreurs = new THREE.BufferGeometry();
   geoVibreurs.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geoVibreurs.setAttribute("color", new THREE.Float32BufferAttribute(couleurs, 3));
+  geoVibreurs.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geoVibreurs.computeVertexNormals();
-  const vibreurs = new THREE.Mesh(geoVibreurs, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const vibreurs = new THREE.Mesh(
+    geoVibreurs,
+    new THREE.MeshStandardMaterial({ vertexColors: true, map: textures.vibreur, roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+  );
   vibreurs.receiveShadow = ombres;
   vibreurs.name = "vibreurs";
   groupe.add(vibreurs);

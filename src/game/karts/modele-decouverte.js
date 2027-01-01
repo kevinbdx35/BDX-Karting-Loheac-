@@ -152,17 +152,28 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Pilote. Les mains suivent le volant ; les bras sont retendus à chaque image.
   const mains = [];
   for (const cote of [-1, 1]) {
-    const main = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), matGant);
-    main.scale.set(1, 1.25, 1.1);
+    const main = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), matGant);
+    main.scale.set(1, 1.3, 1.05);
     main.position.set(cote * 0.15, 0.01, 0.012);
     volant.add(main);
     mains.push(main);
   }
-  const epaules = [new THREE.Vector3(-0.5, 0.56, -0.25), new THREE.Vector3(-0.5, 0.56, 0.25)];
-  const bras = mains.map(() => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1, 10), matCombi);
+  // Bras en deux segments articulés au coude (épaule, coude, poignet) : vus
+  // du siège, seuls les avant-bras entrent dans le champ, comme en vrai.
+  const epaules = [new THREE.Vector3(-0.52, 0.57, -0.24), new THREE.Vector3(-0.52, 0.57, 0.24)];
+  const membre = (rayonHaut, rayonBas) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rayonHaut, rayonBas, 1, 12), matCombi);
     chassis.add(m);
     return m;
+  };
+  // CylinderGeometry(rayon du haut, rayon du bas) : le « haut » est du côté
+  // du point d'arrivée (coude pour le bras, poignet pour l'avant-bras).
+  const bras = mains.map(() => membre(0.034, 0.04));
+  const avantBras = mains.map(() => membre(0.024, 0.033));
+  const coudes = mains.map(() => {
+    const c = new THREE.Mesh(new THREE.SphereGeometry(0.037, 10, 8), matCombi);
+    chassis.add(c);
+    return c;
   });
   // Jambes : cuisses puis tibias jusqu'aux pédales.
   for (const cote of [-1, 1]) {
@@ -199,7 +210,10 @@ export function construireModele(cfg, { ombres = true } = {}) {
     vueExterieure: [buste, casque, visiere],
     mains,
     bras,
+    avantBras,
+    coudes,
     epaules,
+    longueurBras: 0.76, // épaule au poignet, bras tendu
     // Angle du volant pour un radian de braquage des roues.
     demultiplication: 2.6,
   };

@@ -7,6 +7,8 @@
 // Le module ne touche pas à la physique : il nourrit le modèle 3D, la caméra
 // et le son.
 
+import { VIBREUR } from "../physics/surfaces.js";
+
 const TAU = Math.PI * 2;
 
 // Relief par type de sol : [hauteur (m), longueur d'onde (m)].
@@ -16,8 +18,8 @@ const RELIEF = {
   2: [0.02, 0.8], // herbe : bosses molles
   3: [0.013, 0.32], // gravier : serré et sec
 };
-export const PAS_VIBREUR = 0.42; // m entre deux dents (estimation)
-const HAUTEUR_VIBREUR = 0.011;
+const PAS_VIBREUR = VIBREUR.pas;
+const HAUTEUR_VIBREUR = VIBREUR.hauteur;
 
 // Bruit lisse à une dimension, reproductible.
 function hasard(n) {
@@ -48,7 +50,9 @@ export function creerSensations(cfg) {
   return {
     mettreAJour(etat, dt) {
       const v = Math.abs(etat.vx);
-      distance += etat.vx * dt;
+      // Même distance que la physique : les dents vues, entendues et subies
+      // par les pneus sont les mêmes.
+      distance = etat.distance;
       sortie.distance = distance;
       // Les pneus filtrent les chocs les plus secs.
       const k = 1 - Math.exp(-dt * 70);

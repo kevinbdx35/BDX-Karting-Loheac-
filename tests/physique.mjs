@@ -83,6 +83,68 @@ simuler(appui, { direction: 1, gaz: 0, frein: 1 }, 2, null, (k) => {
 console.log(`  freinage en appui : dérive maximale ${((deriveMax * 180) / Math.PI).toFixed(1)} degrés`);
 verifier(deriveMax < 0.35, "freinage en appui sans tête-à-queue");
 
+// Freiner en appui fait pivoter le kart davantage qu'en ligne, de façon
+// progressive, sans tête-à-queue : 18 situations (3 vitesses, 3 angles de
+// volant, demi-frein et frein à fond), volant tenu pendant tout le freinage.
+const derivesFrein = { demi: [], fond: [] };
+for (const v of [8, 12.5, 17]) {
+  for (const volant of [0.4, 0.7, 1]) {
+    for (const [nom, frein] of [["demi", 0.5], ["fond", 1]]) {
+      const k = creerEtat();
+      k.vx = v;
+      simuler(k, (q) => ({ direction: volant, gaz: q.vx < v ? 1 : 0.2, frein: 0 }), 5);
+      let max = 0;
+      simuler(k, { direction: volant, gaz: 0, frein }, 3, null, (q) => {
+        if (q.vx > 3) max = Math.max(max, Math.abs(Math.atan2(q.vy, q.vx)));
+      });
+      derivesFrein[nom].push(max);
+    }
+  }
+}
+const pire = Math.max(...derivesFrein.fond, ...derivesFrein.demi);
+const moyenne = (t) => t.reduce((x, y) => x + y, 0) / t.length;
+console.log(`  freinage en virage, 18 situations : dérive moyenne ${((moyenne(derivesFrein.demi) * 180) / Math.PI).toFixed(1)} degrés à mi-frein, ${((moyenne(derivesFrein.fond) * 180) / Math.PI).toFixed(1)} à fond, pire cas ${((pire * 180) / Math.PI).toFixed(1)}`);
+verifier(pire < 0.4, "aucun tête-à-queue au freinage en virage, quels que soient la vitesse et le volant");
+verifier(moyenne(derivesFrein.fond) > 1.15 * moyenne(derivesFrein.demi), "freiner à fond en appui fait pivoter le kart plus qu'à mi-frein");
+
+// Freinage en ligne : le kart reste droit.
+const enLigne = creerEtat();
+enLigne.vx = 17;
+simuler(enLigne, { direction: 0, gaz: 0, frein: 1 }, 5);
+verifier(Math.abs(enLigne.cap) < 1e-6 && Math.abs(enLigne.z) < 1e-6, "freinage en ligne droite sans déviation");
+
+// Coup de frein bref en appui puis reprise des gaz : le kart se reprend.
+const repris = virage(1);
+let deriveReprise = 0;
+simuler(repris, (q, t) => ({ direction: 0.8, gaz: t > 0.3 ? 0.6 : 0, frein: t < 0.3 ? 1 : 0 }), 3, null, (q, t) => {
+  if (t > 2) deriveReprise = Math.max(deriveReprise, Math.abs(Math.atan2(q.vy, q.vx)));
+});
+verifier(deriveReprise < 0.12, "après un coup de frein bref en appui, le kart retrouve sa trajectoire");
+
+// Réponse au volant proportionnelle : demi-volant, environ moitié d'appui.
+const demiVolant = creerEtat();
+demiVolant.vx = 12.5;
+simuler(demiVolant, (q) => ({ direction: 0.5, gaz: q.vx < 12.5 ? 1 : 0.2, frein: 0 }), 6);
+const rapport = (demiVolant.vx * demiVolant.lacet) / (droite.vx * droite.lacet);
+verifier(rapport > 0.5 && rapport < 0.8, `réponse au volant progressive (demi-volant : ${(rapport * 100).toFixed(0)} % de l'appui maximal)`);
+
+// Charges sous les roues en virage à droite : le poids est conservé, les
+// roues gauches (extérieures) portent plus, la roue arrière intérieure se
+// soulève presque.
+const [avG, avD, arG, arD] = droite.chargeRoues;
+verifier(Math.abs(avG + avD + arG + arD - cfg.chassis.masse * G) < 1, "la somme des charges des quatre roues égale le poids du kart");
+verifier(avG > avD && arG > arD, "en virage, les roues extérieures portent plus que les roues intérieures");
+verifier(arD < arG / 3, `roue arrière intérieure délestée en virage (moins du tiers de l'extérieure : ${arD.toFixed(0)} N contre ${arG.toFixed(0)} N)`);
+
+// Stabilité à la vitesse de pointe après un coup de volant.
+const coup = creerEtat();
+coup.vx = 18;
+let calme = 0;
+simuler(coup, (q, t) => ({ direction: t < 0.25 ? 1 : 0, gaz: 1, frein: 0 }), 3, null, (q, t) => {
+  if (Math.abs(q.lacet) > 0.02) calme = t;
+});
+verifier(calme < 1.5, `stable à haute vitesse : calme revenu ${calme.toFixed(2)} s après un coup de volant à 65 km/h`);
+
 // À basse vitesse, le rayon de braquage suit la géométrie de la direction.
 e = creerEtat();
 simuler(e, (k) => ({ direction: 1, gaz: k.vx < 1 ? 0.5 : 0, frein: 0 }), 6);
@@ -107,6 +169,27 @@ const iVib = piste.vibreurD.indexOf(1) + 3;
 const surVibreur = placer(creerEtat(), piste, iVib * piste.pas, piste.demiLargeur[iVib] + 0.2);
 simuler(surVibreur, { direction: 0, gaz: 0, frein: 0 }, 0.05, piste);
 verifier(surVibreur.rouesSurVibreur >= 1, `vibreur détecté sous ${surVibreur.rouesSurVibreur} roue(s)`);
+
+// Les dents du vibreur font osciller la charge de la roue qui roule dessus.
+const dents = placer(creerEtat(), piste, iVib * piste.pas, piste.demiLargeur[iVib] + 0.2);
+dents.vx = 12.5;
+let chargeMin = Infinity;
+let chargeMax = 0;
+simuler(dents, { direction: 0, gaz: 0, frein: 0 }, 0.25, piste, (q) => {
+  const k = q.solRoues.indexOf(1);
+  if (k < 0) return;
+  chargeMin = Math.min(chargeMin, q.chargeRoues[k]);
+  chargeMax = Math.max(chargeMax, q.chargeRoues[k]);
+});
+verifier(chargeMax > 1.5 * chargeMin, `sur un vibreur à 45 km/h, la charge de la roue oscille (${chargeMin.toFixed(0)} à ${chargeMax.toFixed(0)} N)`);
+
+// Deux roues dans l'herbe : le kart est tiré du côté de l'herbe.
+const iHerbe = piste.n - 90;
+const mordu = placer(creerEtat(), piste, iHerbe * piste.pas, -(piste.demiLargeur[iHerbe] + 0.15));
+mordu.vx = 12.5;
+const capMordu = mordu.cap;
+simuler(mordu, { direction: 0, gaz: 0.5, frein: 0 }, 0.6, piste);
+verifier(mordu.cap - capMordu < -0.01, `deux roues gauches dans l'herbe tirent le kart vers la gauche (${(((mordu.cap - capMordu) * 180) / Math.PI).toFixed(1)} degrés en 0,6 s)`);
 
 // Barrière : le kart lancé droit dessus ne la traverse jamais.
 let iBar = -1;

@@ -4,16 +4,19 @@
 // Modèle : « bicyclette » dynamique à deux essieux, avec
 //   - pneus à courbe de dérive (adhérence qui plafonne puis retombe),
 //   - cercle de friction (freiner ou accélérer consomme l'adhérence latérale),
-//   - transfert de charge longitudinal,
-//   - essieu arrière rigide qui s'oppose à la rotation tant que la roue
-//     intérieure porte,
-//   - sol évalué sous chaque roue (asphalte, vibreur, herbe, gravier),
+//   - charge calculée sous chaque roue : transferts longitudinal et latéral,
+//     roue arrière intérieure soulevée par le braquage, dents des vibreurs,
+//   - adhérence de chaque roue selon sa charge et son sol,
+//   - réponse progressive des pneus (longueur de relaxation),
+//   - essieu arrière rigide : les deux roues frottent en virage tant que
+//     l'intérieure porte, et la poussée passe par la plus chargée,
+//   - résistance de chaque roue selon son sol (l'herbe tire le kart de son côté),
 //   - rebond sur les barrières.
 //
 // Conventions : cap en radians, avant = (cos cap, sin cap) dans le plan
 // (x, z) ; vy, vitesse de lacet et braquage sont positifs vers la DROITE.
 
-import { SOLS } from "./surfaces.js";
+import { SOLS, VIBREUR } from "./surfaces.js";
 
 const G = 9.81;
 const RHO = 1.2;
@@ -35,7 +38,12 @@ export function creerEtat() {
     solRoues: [0, 0, 0, 0], // avant gauche, avant droite, arrière gauche, arrière droite
     rouesSurVibreur: 0,
     horsPiste: false,
-    glisse: 0, // 0 à 1 : part d'adhérence dépassée (futurs sons de pneus)
+    glisse: 0, // 0 à 1 : le plus glissant des deux trains
+    glisseAv: 0, glisseAr: 0, // glisse du train avant (sous-virage) et arrière
+    blocage: 0, // 0 à 1 : roues arrière bloquées au freinage
+    latAv: 0, latAr: 0, // efforts latéraux en cours (réponse progressive des pneus)
+    chargeRoues: [0, 0, 0, 0], // N sous chaque roue
+    distance: 0, // m parcourus, pour le pas des vibreurs
     choc: 0, // vitesse du dernier contact avec une barrière ; remis à zéro par qui le lit
     tempsArret: 0,
   };
@@ -60,6 +68,7 @@ export function braquageMaxA(cfg, vitesse) {
 }
 
 const loc = {};
+const CAPACITE = [0, 0, 0, 0]; // adhérence disponible sous chaque roue (N), recalculée à chaque pas
 
 // Avance la simulation de dt secondes.
 // commandes : { direction: -1 à 1 (droite positive), gaz: 0 à 1, frein: 0 à 1 }.
@@ -80,7 +89,7 @@ export function avancer(e, commandes, cfg, piste, dt) {
   if (direction.stabilite > 0 && e.vx > 3) {
     const glissade = Math.abs(Math.atan2(e.vy - b * e.lacet, e.vx));
     const neutre = borner(Math.atan2(e.vy + a * e.lacet, e.vx), -direction.braquageMax, direction.braquageMax);
-    cible += (neutre - cible) * direction.stabilite * lissage(0.08, 0.2, glissade);
+    cible += (neutre - cible) * direction.stabilite * lissage(direction.stabiliteDebut, direction.stabiliteFin, glissade);
   }
   const revient = Math.abs(cible) < Math.abs(e.braquage) || cible * e.braquage < 0;
   const pasBraquage = (revient ? direction.retour : direction.vitesse) * dt;
@@ -89,49 +98,78 @@ export function avancer(e, commandes, cfg, piste, dt) {
   const cosD = Math.cos(delta);
   const sinD = Math.sin(delta);
 
-  // 2. Sol sous chaque roue.
+  // 2. Sol et charge sous chaque roue.
+  // La charge d'une roue dépend du poids, de l'accélération (transfert vers
+  // l'arrière), du virage (transfert vers l'extérieur), du braquage (la
+  // chasse soulève la roue arrière intérieure) et, sur un vibreur, des dents.
   const cosC = Math.cos(e.cap);
   const sinC = Math.sin(e.cap);
-  let adhAvant = 1, adhArriere = 1, roulement = cfg.roulement;
+  e.distance += e.vx * dt;
+  const voie = chassis.voie;
+  const versArriere = (m * e.ax * chassis.hauteurCG) / L;
+  const versGauche = (m * e.ay * chassis.hauteurCG) / voie;
+  const essieuAv = Math.max(0, (m * G * b) / L - versArriere);
+  const essieuAr = Math.max(0, (m * G * a) / L + versArriere);
+  const levee = essieu.levee * (Math.sin(delta) / Math.sin(direction.braquageMax)) * essieuAr * 0.5;
+  const charge = e.chargeRoues;
+  charge[0] = essieuAv / 2 + versGauche * chassis.roulisAvant;
+  charge[1] = essieuAv / 2 - versGauche * chassis.roulisAvant;
+  charge[2] = essieuAr / 2 + versGauche * (1 - chassis.roulisAvant) + levee;
+  charge[3] = essieuAr / 2 - versGauche * (1 - chassis.roulisAvant) - levee;
+  // Une roue ne peut pas tirer le sol : ce qu'elle ne porte plus passe sur
+  // l'autre roue du même essieu.
+  for (let k = 0; k < 4; k += 2) {
+    if (charge[k] < 0) {
+      charge[k + 1] += charge[k];
+      charge[k] = 0;
+    } else if (charge[k + 1] < 0) {
+      charge[k] += charge[k + 1];
+      charge[k + 1] = 0;
+    }
+  }
   e.rouesSurVibreur = 0;
-  if (piste && e.indice >= 0) {
-    const i = e.indice;
-    const nx = -piste.tz[i];
-    const nz = piste.tx[i];
-    let sommeAv = 0, sommeAr = 0, sommeRoul = 0;
-    for (let k = 0; k < 4; k++) {
+  const secousse = Math.min(VIBREUR.delestageMax, VIBREUR.delestage * Math.abs(e.vx));
+  const chargeRepos = (m * G) / 4;
+  const capacite = CAPACITE;
+  let trainee = 0;
+  let momentTrainee = 0;
+  const surPiste = piste && e.indice >= 0;
+  for (let k = 0; k < 4; k++) {
+    let sol = 0;
+    if (surPiste) {
+      const i = e.indice;
       const lx = k < 2 ? a : -b;
-      const ly = (k % 2 === 0 ? -1 : 1) * chassis.voie * 0.5;
+      const ly = (k % 2 === 0 ? -1 : 1) * voie * 0.5;
       const ox = lx * cosC - ly * sinC;
       const oz = lx * sinC + ly * cosC;
-      const sol = piste.surface(i, e.d + ox * nx + oz * nz, e.x + ox, e.z + oz);
-      e.solRoues[k] = sol;
-      if (sol === 1) e.rouesSurVibreur++;
-      if (k < 2) sommeAv += SOLS[sol].adherence;
-      else sommeAr += SOLS[sol].adherence;
-      sommeRoul += SOLS[sol].roulement;
+      sol = piste.surface(i, e.d + ox * -piste.tz[i] + oz * piste.tx[i], e.x + ox, e.z + oz);
     }
-    adhAvant = sommeAv / 2;
-    adhArriere = sommeAr / 2;
-    roulement += sommeRoul / 4;
+    e.solRoues[k] = sol;
+    if (sol === 1) {
+      e.rouesSurVibreur++;
+      // Les dents font rebondir la roue : sa charge oscille, d'autant plus
+      // que l'on va vite. Les roues avant y passent avant les roues arrière.
+      charge[k] *= 1 + secousse * Math.sin(((e.distance + (k < 2 ? L : 0)) / VIBREUR.pas) * 2 * Math.PI);
+    }
+    // Un pneu très chargé adhère un peu moins bien, un pneu délesté un peu mieux.
+    const mu = pneus.adherence * SOLS[sol].adherence * borner(1 - pneus.sensibiliteCharge * (charge[k] / chargeRepos - 1), 0.75, 1.1);
+    capacite[k] = mu * charge[k];
+    // Chaque roue freine le kart de son côté : deux roues dans l'herbe tirent
+    // le kart vers l'herbe.
+    const frottement = (cfg.roulement + SOLS[sol].roulement) * charge[k];
+    trainee += frottement;
+    momentTrainee += (k % 2 === 0 ? -1 : 1) * frottement * voie * 0.5;
   }
-  const muAv = pneus.adherence * pneus.equilibreAvant * adhAvant;
-  const muAr = pneus.adherence * adhArriere;
+  const maxAv = Math.max(30, (capacite[0] + capacite[1]) * pneus.equilibreAvant);
+  const maxAr = Math.max(30, capacite[2] + capacite[3]);
 
-  // 3. Charges sur les essieux (transfert de charge longitudinal).
-  const transfert = (m * e.ax * chassis.hauteurCG) / L;
-  const chargeAv = Math.max(40, (m * G * b) / L - transfert);
-  const chargeAr = Math.max(40, (m * G * a) / L + transfert);
-
-  // 4. Dérive de chaque essieu.
+  // 3. Dérive de chaque essieu.
   const vRef = Math.max(e.vx, 1.5);
   const deriveAv = Math.atan2(e.vy + a * e.lacet, vRef) - delta;
   const deriveAr = Math.atan2(e.vy - b * e.lacet, vRef);
   const courbe = (derive) => Math.sin(pneus.forme * Math.atan(pneus.raideur * derive));
-  const maxAr = muAr * chargeAr;
-  const maxAv = muAv * chargeAv;
 
-  // 5. Efforts longitudinaux.
+  // 4. Efforts longitudinaux.
   let forceAr = 0;
   let forceAv = 0;
   const vMax = moteur.vitesseRegimeMax;
@@ -147,8 +185,8 @@ export function avancer(e, commandes, cfg, piste, dt) {
     if (e.vx > 0.4) {
       freine = true;
       forceAv -= frein * freins.forceMax * freins.repartitionAvant;
-      // Aide au freinage en appui : le pneu arrière sert d'abord à tenir le
-      // virage, le frein ne dispose que de l'adhérence restante.
+      // Aide au freinage en appui (réglable, 0 = aucune) : une part de
+      // l'adhérence arrière reste réservée au virage.
       const lateral = freins.prioriteLaterale * maxAr * Math.abs(courbe(deriveAr));
       const disponible = Math.sqrt(Math.max(0, maxAr * maxAr - lateral * lateral));
       forceAr -= Math.min(frein * freins.forceMax * (1 - freins.repartitionAvant), freins.prioriteLaterale > 0 ? disponible : Infinity);
@@ -161,40 +199,61 @@ export function avancer(e, commandes, cfg, piste, dt) {
   else if (e.vx > 0.4 || gaz > 0.05 || frein < 0.02) e.tempsArret = 0;
 
   const demandeAr = Math.abs(forceAr) / maxAr;
-  forceAr = borner(forceAr, -maxAr, maxAr);
+  // Roues bloquées ou qui patinent : un pneu qui glisse tient un peu moins
+  // qu'un pneu à la limite. Doser paie.
+  const depassement = lissage(1, 1.3, demandeAr);
+  const plafondAr = maxAr * (1 - pneus.perteEnGlisse * depassement);
+  forceAr = borner(forceAr, -plafondAr, plafondAr);
   forceAv = borner(forceAv, -maxAv, maxAv);
+  e.blocage = freine ? depassement : 0;
 
-  // 6. Efforts latéraux, réduits par le cercle de friction. Ils s'effacent
-  // près de l'arrêt, où le kart suit la géométrie de sa direction (étape 10).
+  // 5. Efforts latéraux, réduits par le cercle de friction : ce qu'un pneu
+  // donne pour freiner ou accélérer, il ne l'a plus pour tenir le virage.
+  // Ils s'effacent près de l'arrêt, où le kart suit la géométrie de sa
+  // direction (étape 9).
   const dyn = e.vx < 0 ? 0 : lissage(1.5, 4, e.vx);
   const reste = (force, max) => {
-    const r = Math.sqrt(Math.max(0, 1 - (force / max) ** 2));
+    const r = Math.sqrt(Math.max(0, 1 - Math.min(1, (force / max) ** 2)));
     return pneus.conservationLaterale + (1 - pneus.conservationLaterale) * r;
   };
-  const latAv = -maxAv * courbe(deriveAv) * reste(forceAv, maxAv) * dyn;
-  const latAr = -maxAr * courbe(deriveAr) * reste(forceAr, maxAr) * dyn;
+  const cibleAv = -maxAv * courbe(deriveAv) * reste(forceAv, maxAv) * dyn;
+  const cibleAr = -maxAr * courbe(deriveAr) * reste(forceAr, maxAr) * dyn;
+  // Un pneu ne répond pas instantanément : il lui faut rouler une certaine
+  // distance pour se déformer. La réponse est donc plus vive à haute vitesse.
+  const reponse = Math.min(1, (dt * Math.max(Math.abs(e.vx), 2)) / pneus.relaxation);
+  e.latAv += (cibleAv - e.latAv) * reponse;
+  e.latAr += (cibleAr - e.latAr) * reponse;
+  const latAv = e.latAv;
+  const latAr = e.latAr;
 
-  // 7. Essieu rigide : couple qui s'oppose au lacet, tant que la roue
-  // arrière intérieure n'est pas délestée.
-  const appui = borner(1 - Math.abs(delta) / essieu.braquageDelestage - Math.abs(e.ay) / (essieu.accelerationDelestage * G), 0, 1);
-  const coupleEssieu = -essieu.couple * muAr * chargeAr * 0.5 * chassis.voie * appui * Math.tanh(e.lacet / 0.15);
+  // 6. Essieu arrière rigide. Les deux roues tournent à la même vitesse
+  // alors qu'en virage elles parcourent des distances différentes : elles
+  // frottent et s'opposent à la rotation, dans la limite de ce que tient la
+  // moins chargée. Quand la roue intérieure se soulève, le kart pivote.
+  const frottementEssieu = Math.tanh((e.lacet * voie * 0.5) / Math.max(Math.abs(e.vx), 2) / essieu.glissement);
+  const coupleEssieu = -essieu.couple * Math.min(capacite[2], capacite[3]) * voie * frottementEssieu;
+  // La poussée et le freinage passent surtout par la roue arrière la plus
+  // chargée : accélérer en appui aide le kart à tourner, freiner le redresse.
+  const desequilibre = (capacite[2] - capacite[3]) / Math.max(1, capacite[2] + capacite[3]);
+  const coupleMoteur = essieu.pousseeExterieure * forceAr * desequilibre * voie * 0.5 * dyn;
 
-  // 8. Résistances.
-  const resistance = roulement * m * G * Math.tanh(e.vx / 0.3) + 0.5 * RHO * cfg.aero.scx * e.vx * Math.abs(e.vx);
+  // 7. Résistances.
+  const sens = Math.tanh(e.vx / 0.3);
+  const resistance = trainee * sens + 0.5 * RHO * cfg.aero.scx * e.vx * Math.abs(e.vx);
 
-  // 9. Intégration (repère du kart).
+  // 8. Intégration (repère du kart).
   const ax = (forceAr + forceAv * cosD - latAv * sinD - resistance) / m;
   const ay = (latAr + latAv * cosD + forceAv * sinD) / m;
   const vxAvant = e.vx;
   e.vx += (ax + e.lacet * e.vy) * dt;
   e.vy += (ay - e.lacet * e.vx) * dt;
-  e.lacet += ((a * (latAv * cosD + forceAv * sinD) - b * latAr + coupleEssieu) / chassis.inertie) * dt;
+  e.lacet += ((a * (latAv * cosD + forceAv * sinD) - b * latAr + coupleEssieu + coupleMoteur + momentTrainee * sens) / chassis.inertie) * dt;
 
   // Le frein arrête le kart, il ne le fait pas repartir en arrière.
   if (freine && vxAvant > 0 && e.vx < 0) e.vx = 0;
   e.vx = Math.max(e.vx, -4);
 
-  // 10. À très basse vitesse (et en marche arrière) le kart suit la géométrie
+  // 9. À très basse vitesse (et en marche arrière) le kart suit la géométrie
   // de sa direction : le modèle de dérive n'a plus de sens près de l'arrêt.
   const lacetGeo = (e.vx * Math.tan(delta)) / L;
   e.lacet = lacetGeo + (e.lacet - lacetGeo) * dyn;
@@ -209,15 +268,19 @@ export function avancer(e, commandes, cfg, piste, dt) {
   const filtre = Math.min(1, dt * 12);
   e.ax += (ax - e.ax) * filtre;
   e.ay += (ay - e.ay) * filtre;
-  const saturation = Math.max(Math.abs(courbe(deriveAv)), Math.abs(courbe(deriveAr)), Math.min(1, demandeAr));
-  e.glisse = e.vx > 3 ? lissage(0.9, 1, saturation) : 0;
+  // Glisse de chaque train, pour le son et le cockpit : 0 tant que le pneu
+  // tient, 1 quand il a tout donné.
+  const roule = e.vx > 3 ? 1 : 0;
+  e.glisseAv = roule * lissage(0.88, 1, Math.abs(courbe(deriveAv)));
+  e.glisseAr = roule * lissage(0.92, 1.15, Math.hypot(demandeAr, courbe(deriveAr)));
+  e.glisse = Math.max(e.glisseAv, e.glisseAr);
 
-  // 11. Déplacement.
+  // 10. Déplacement.
   e.x += (e.vx * cosC - e.vy * sinC) * dt;
   e.z += (e.vx * sinC + e.vy * cosC) * dt;
   e.cap += e.lacet * dt;
 
-  // 12. Situation sur la piste et barrières.
+  // 11. Situation sur la piste et barrières.
   if (piste) {
     piste.localiser(e.x, e.z, e.indice, loc);
     const limite = piste.limite(loc.i, loc.d) - chassis.largeur * 0.5;
@@ -252,7 +315,7 @@ export function avancer(e, commandes, cfg, piste, dt) {
     e.horsPiste = piste.surface(loc.i, loc.d, e.x, e.z) >= 2;
   }
 
-  // 13. Régime moteur (tableau de bord, futurs sons).
+  // 12. Régime moteur (tableau de bord, futurs sons).
   const parVitesse = moteur.regimeRalenti + (Math.abs(e.vx) / vMax) * (moteur.regimeMax - moteur.regimeRalenti);
   const parEmbrayage = moteur.regimeRalenti + gaz * (moteur.regimeEmbrayage - moteur.regimeRalenti);
   const regime = Math.max(parVitesse, parEmbrayage);
