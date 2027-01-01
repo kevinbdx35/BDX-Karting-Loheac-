@@ -16,11 +16,12 @@ import { creerCommandes } from "./input/commandes.js";
 import { creerEntrainement } from "./modes/entrainement.js";
 import { creerHud, lireRecord, ecrireRecord } from "./ui/hud.js";
 import { formaterTemps } from "./timing/chrono.js";
+import { creerAudio } from "./audio/audio.js";
 
 // Laisse le navigateur afficher l'écran de chargement entre deux étapes.
 const souffler = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAction, surEtape = () => {} }) {
+export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contexteAudio, base, surAction, surEtape = () => {} }) {
   surEtape("Tracé du circuit");
   await souffler();
   const piste = construirePiste(LOHEAC);
@@ -42,10 +43,22 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAct
   const cameras = creerCameras(cfg, modele, redimensionner());
   affichage.vueCockpit(true);
 
+  // Le son n'est jamais bloquant : sans lui, le jeu démarre quand même.
+  surEtape("Sons");
+  let audio = null;
+  if (contexteAudio) {
+    try {
+      audio = await creerAudio(contexteAudio, cfg, base);
+    } catch (erreur) {
+      console.warn("Son indisponible :", erreur);
+    }
+  }
+
   const hud = creerHud(racineHud);
   let record = lireRecord(cfg.id);
   const session = creerEntrainement(piste, cfg, {
     surEvenement(ev) {
+      audio?.evenement(ev.type, ev.record);
       if (ev.type === "depart") hud.message("Chrono lancé", 2);
       else if (ev.type === "tour") {
         const battu = record === null || ev.temps < record;
@@ -66,7 +79,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAct
     surAction(action) {
       if (action === "remise" && !enPause) session.remettreEnPiste();
       else if (action === "camera" && !enPause) affichage.vueCockpit(cameras.basculer() === "cockpit");
-      else if (action === "pause") surAction("pause");
+      else if (action === "pause" || action === "son" || action === "ecran") surAction(action);
     },
   });
 
@@ -83,7 +96,9 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAct
     horloge.update();
     const dt = Math.min(horloge.getDelta(), 0.1);
     if (!enPause) {
-      session.avancer(dt, commandes.lire(dt));
+      const c = commandes.lire(dt);
+      session.avancer(dt, c);
+      audio?.mettreAJour(session.etat, c.gaz);
       if (dt > 0) {
         perf.ips += (1 / dt - perf.ips) * 0.05;
         perf.images++;
@@ -111,6 +126,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAct
     },
     pause(active) {
       enPause = active;
+      audio?.pause(active);
       if (active) commandes.relacher();
     },
     get enPause() {
@@ -124,11 +140,14 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, surAct
       session.remettreEnPiste();
     },
     record: () => record,
+    basculerSon: () => audio?.basculer() ?? false,
+    aDuSon: () => audio !== null,
     // Libère la carte graphique au retour au menu.
     detruire() {
       rendu.setAnimationLoop(null);
       window.removeEventListener("resize", surRedimension);
       commandes.detruire();
+      audio?.detruire();
       horloge.dispose();
       scene.traverse((o) => {
         if (!o.isMesh) return;

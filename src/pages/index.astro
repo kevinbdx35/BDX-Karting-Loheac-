@@ -33,6 +33,8 @@ const commandes = [
   ["Tourner", "Flèches gauche et droite, ou Q et D"],
   ["Remettre le kart en piste", "R"],
   ["Changer de vue", "C"],
+  ["Couper ou remettre le son", "M"],
+  ["Plein écran", "F"],
   ["Pause", "Échap ou P"],
 ];
 ---
@@ -102,7 +104,7 @@ const commandes = [
     <footer class="pied gabarit mention">
       <p>
         Tracé : © les contributeurs d'OpenStreetMap, licence ODbL. Largeurs et ligne de départ estimées sur l'orthophoto de l'IGN,
-        Licence Ouverte 2.0. Simulation indépendante, sans lien officiel avec le circuit.
+        Licence Ouverte 2.0. Sons : Joseph Sardin, BigSoundBank.com, licence CC0. Simulation indépendante, sans lien officiel avec le circuit.
       </p>
     </footer>
   </main>
@@ -123,6 +125,7 @@ const commandes = [
       <div class="hud__centre" aria-live="polite">
         <p class="hud__message" data-hud="message" data-visible="non"></p>
         <p class="hud__alerte" data-hud="alerte"></p>
+        <p class="hud__paysage">Tournez l'appareil pour une vue plus large</p>
       </div>
       <div class="hud__droite">
         <button class="hud__pause" type="button" data-action="pause">Pause</button>
@@ -159,6 +162,8 @@ const commandes = [
           <button class="bouton bouton--plein" type="button" data-action="reprendre">Reprendre</button>
           <button class="bouton" type="button" data-action="remise">Remettre en piste</button>
           <button class="bouton" type="button" data-action="recommencer">Recommencer la session</button>
+          <button class="bouton" type="button" data-action="son" aria-pressed="true">Son activé</button>
+          <button class="bouton" type="button" data-action="ecran">Plein écran</button>
           <button class="bouton" type="button" data-action="menu">Retour au menu</button>
         </div>
         <p class="mention">Z ou flèche haut : accélérer. S, flèche bas ou Espace : freiner. R : remise en piste. C : changer de vue.</p>
@@ -169,6 +174,7 @@ const commandes = [
 
 <script>
   import { lireRecord } from "../game/ui/hud.js";
+  import { sonActive } from "../game/audio/audio.js";
   import { formaterTemps } from "../game/timing/chrono.js";
   import { KARTS } from "../game/config/karts/index.js";
 
@@ -184,6 +190,54 @@ const commandes = [
   const diagnostic = new URLSearchParams(location.search).has("diag");
   let jeu: Jeu | null = null;
   let minuterieDiag = 0;
+  let veille: any = null;
+  const tactile = window.matchMedia("(pointer: coarse)").matches;
+  const boutonSon = document.querySelector<HTMLElement>('[data-action="son"]')!;
+  const boutonEcran = document.querySelector<HTMLElement>('[data-action="ecran"]')!;
+
+  // Plein écran : sur mobile, le jeu le demande dès le lancement et bascule
+  // en paysage quand le navigateur le permet (Android). Sur iPhone, Safari
+  // ne l'autorise pas pour une page : le jeu s'installe alors sur l'écran
+  // d'accueil (voir le manifeste) pour s'ouvrir sans barres.
+  const pleinEcranPossible = typeof zoneJeu.requestFullscreen === "function";
+  boutonEcran.hidden = !pleinEcranPossible;
+  async function pleinEcran(actif: boolean) {
+    try {
+      if (actif && !document.fullscreenElement) {
+        await zoneJeu.requestFullscreen({ navigationUI: "hide" });
+        await (screen.orientation as any)?.lock?.("landscape").catch(() => {});
+      } else if (!actif && document.fullscreenElement) {
+        (screen.orientation as any)?.unlock?.();
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Refusé par le navigateur : le jeu reste jouable dans la page.
+    }
+  }
+  document.addEventListener("fullscreenchange", () => {
+    boutonEcran.textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
+    // Sortie du plein écran en cours de route sur mobile : on met en pause.
+    if (!document.fullscreenElement && tactile && jeu && !jeu.enPause) pause(true);
+  });
+
+  // Empêche l'écran de s'éteindre pendant le pilotage.
+  async function garderEveille(actif: boolean) {
+    try {
+      if (actif && !veille) veille = await (navigator as any).wakeLock?.request("screen");
+      else if (!actif && veille) {
+        await veille.release();
+        veille = null;
+      }
+    } catch {
+      veille = null;
+    }
+  }
+
+  function afficherSon(actif: boolean) {
+    boutonSon.textContent = actif ? "Son activé" : "Son coupé";
+    boutonSon.setAttribute("aria-pressed", String(actif));
+  }
+  afficherSon(sonActive());
 
   function afficherRecord() {
     const record = lireRecord(idKart);
@@ -195,6 +249,7 @@ const commandes = [
   function pause(active: boolean) {
     if (!jeu) return;
     jeu.pause(active);
+    garderEveille(!active);
     voilePause.hidden = !active;
     if (active) voilePause.querySelector<HTMLElement>('[data-action="reprendre"]')!.focus();
   }
@@ -202,6 +257,15 @@ const commandes = [
   async function lancer() {
     accueil.hidden = true;
     zoneJeu.hidden = false;
+    // À faire tout de suite, pendant que le navigateur considère encore le
+    // clic : contexte audio et plein écran exigent un geste du joueur.
+    let contexteAudio: AudioContext | null = null;
+    try {
+      contexteAudio = new AudioContext();
+    } catch {
+      contexteAudio = null;
+    }
+    if (tactile) pleinEcran(true);
     voileChargement.hidden = false;
     boutonErreur.hidden = true;
     etape.textContent = "Préparation";
@@ -213,13 +277,19 @@ const commandes = [
         hud: document.getElementById("hud")!,
         idKart,
         qualite,
+        contexteAudio,
+        base: import.meta.env.BASE_URL,
         surEtape: (texte: string) => (etape.textContent = texte),
         surAction: (action: string) => {
           if (action === "pause" && jeu && voileChargement.hidden) pause(!jeu.enPause);
+          else if (action === "son" && jeu) afficherSon(jeu.basculerSon());
+          else if (action === "ecran") pleinEcran(!document.fullscreenElement);
         },
       });
       jeu.demarrer();
       jeu.pause(false);
+      garderEveille(true);
+      boutonSon.hidden = !jeu.aDuSon();
       voileChargement.hidden = true;
       if (diagnostic || import.meta.env.DEV) (window as any).__bdxKarting = jeu;
       if (diagnostic) {
@@ -240,6 +310,8 @@ const commandes = [
 
   function retourMenu() {
     window.clearInterval(minuterieDiag);
+    garderEveille(false);
+    pleinEcran(false);
     jeu?.detruire();
     jeu = null;
     voilePause.hidden = true;
@@ -258,6 +330,8 @@ const commandes = [
     else if (action === "pause") pause(true);
     else if (action === "reprendre") pause(false);
     else if (action === "menu") retourMenu();
+    else if (action === "son" && jeu) afficherSon(jeu.basculerSon());
+    else if (action === "ecran") pleinEcran(!document.fullscreenElement);
     else if (action === "recommencer") {
       jeu?.recommencer();
       pause(false);
@@ -269,6 +343,9 @@ const commandes = [
   });
 
   // Le jeu se met en pause quand l'onglet passe en arrière-plan.
+  // Pas de menu contextuel ni de sélection sur un appui long en jeu.
+  zoneJeu.addEventListener("contextmenu", (e) => e.preventDefault());
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && jeu && !jeu.enPause) pause(true);
   });
@@ -474,6 +551,35 @@ const commandes = [
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* En plein écran, l'élément occupe tout l'écran, encoche comprise. */
+  .jeu:fullscreen {
+    width: 100%;
+    height: 100%;
+  }
+  .voile__boite [hidden] {
+    display: none;
+  }
+  .hud__paysage {
+    display: none;
+    padding: 0.3rem 0.8rem;
+    border-radius: var(--radius);
+    background: rgb(7 11 16 / 0.72);
+    color: var(--text-soft);
+    font-size: var(--text-xs);
+  }
+  /* Les rappels de touches du clavier n'ont pas de sens au doigt. */
+  @media (pointer: coarse) {
+    .voile .mention {
+      display: none;
+    }
+  }
+  @media (pointer: coarse) and (orientation: portrait) {
+    .hud__paysage {
+      display: block;
+    }
   }
   .jeu[hidden],
   .accueil[hidden],
@@ -619,6 +725,49 @@ const commandes = [
     font-weight: 700;
   }
 
+  /* Téléphone tenu en paysage : peu de hauteur, HUD resserré. */
+  @media (max-height: 480px) {
+    .hud {
+      gap: 0.4rem;
+      padding-block: 0.5rem;
+    }
+    .hud__chrono,
+    .hud__tours,
+    .hud__vitesse {
+      padding: 0.3rem 0.55rem;
+    }
+    .hud__temps {
+      font-size: 1.1rem;
+    }
+    .hud__liste {
+      font-size: var(--text-xs);
+      margin-top: 0.15rem;
+    }
+    .hud__vitesse strong {
+      font-size: 2rem;
+    }
+    .voile__boite {
+      gap: 0.6rem;
+      width: min(100%, 34rem);
+    }
+    .voile__boite h2 {
+      font-size: 1.5rem;
+    }
+    .voile__actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem;
+    }
+    .voile__actions .bouton {
+      min-height: 2.6rem;
+      padding: 0.3rem 0.5rem;
+      font-size: var(--text-sm, 0.875rem);
+      white-space: nowrap;
+    }
+    .voile .mention {
+      display: none;
+    }
+  }
+
   /* Écrans étroits : HUD compact, messages sur leur propre ligne. */
   @media (max-width: 600px) {
     .hud {
@@ -674,8 +823,8 @@ const commandes = [
     gap: 0.5rem;
   }
   .tactile button {
-    width: 4.6rem;
-    height: 4.6rem;
+    width: clamp(4.4rem, 11vw, 6rem);
+    height: clamp(4.4rem, 11vw, 6rem);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
     background: rgb(7 11 16 / 0.5);
@@ -701,6 +850,7 @@ const commandes = [
   .voile {
     position: absolute;
     inset: 0;
+    overflow-y: auto;
     z-index: var(--z-voile);
     display: grid;
     place-items: center;

@@ -12,7 +12,7 @@ const TOUCHES = {
   ArrowLeft: "gauche", KeyA: "gauche",
   ArrowRight: "droite", KeyD: "droite",
 };
-const ACTIONS = { Escape: "pause", KeyP: "pause", KeyR: "remise", KeyC: "camera" };
+const ACTIONS = { Escape: "pause", KeyP: "pause", KeyR: "remise", KeyC: "camera", KeyM: "son", KeyF: "ecran" };
 
 export function creerCommandes({ surAction, actif }) {
   const appuis = { gaz: false, frein: false, gauche: false, droite: false };
@@ -46,13 +46,15 @@ export function creerCommandes({ surAction, actif }) {
     const role = bouton.dataset.commande;
     const on = (e) => {
       e.preventDefault();
+      // Le bouton garde le doigt même s'il glisse en dehors.
+      bouton.setPointerCapture?.(e.pointerId);
       appuis[role] = true;
     };
     const off = () => {
       appuis[role] = false;
     };
     bouton.addEventListener("pointerdown", on);
-    for (const type of ["pointerup", "pointercancel", "pointerleave"]) bouton.addEventListener(type, off);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) bouton.addEventListener(type, off);
     ecouteurs.push([bouton, on, off]);
   }
 
@@ -74,7 +76,7 @@ export function creerCommandes({ surAction, actif }) {
       window.removeEventListener("blur", relacher);
       for (const [bouton, on, off] of ecouteurs) {
         bouton.removeEventListener("pointerdown", on);
-        for (const type of ["pointerup", "pointercancel", "pointerleave"]) bouton.removeEventListener(type, off);
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) bouton.removeEventListener(type, off);
       }
     },
   };

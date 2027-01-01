@@ -9,6 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "piste": "node tools/generer-piste.mjs",
+    "sons": "node tools/preparer-sons.mjs",
     "test": "node tests/piste.mjs && node tests/physique.mjs && node tests/chrono.mjs && node tests/tour.mjs"
   },
   "dependencies": {

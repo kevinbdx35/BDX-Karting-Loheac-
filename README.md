@@ -68,3 +68,17 @@ GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envo
 - Tracé et emprises : © les contributeurs d'OpenStreetMap, licence ODbL.
 - Orthophoto de la vue de contrôle : IGN, BD ORTHO, Licence Ouverte 2.0.
 - Textures : générées par le jeu.
+
+## Sons
+
+Les sons viennent de BigSoundBank.com (Joseph Sardin), sous licence CC0. `npm run sons`
+les télécharge et n'en garde que le passage utile dans `public/sons/` ; la liste des
+sons retenus est dans `tools/preparer-sons.mjs`, les boucles dans `src/game/audio/sons.js`.
+Le moteur est un monocylindre 4 temps (groupe électrogène) dont la hauteur suit le régime :
+ce n'est pas un enregistrement de kart. Le vent est généré, sans fichier.
+
+## Mobile
+
+Sur téléphone, le jeu passe en plein écran au lancement et se verrouille en paysage
+quand le navigateur le permet (Android). Safari sur iPhone ne permet pas le plein écran
+d'une page : ajouter le jeu à l'écran d'accueil l'ouvre sans barres de navigation.

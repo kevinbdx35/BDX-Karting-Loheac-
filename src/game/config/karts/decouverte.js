@@ -73,6 +73,10 @@ export const DECOUVERTE = {
     stabilite: 0.9,
   },
 
+  // Son du moteur : fichier de public/sons/, et régime auquel il a été
+  // enregistré (sa hauteur suit ensuite le régime du kart).
+  son: { moteur: "moteur-4t", regimeEchantillon: 3120, volume: 0.5 },
+
   aero: { scx: 0.62 },
   roulement: 0.028,
 
