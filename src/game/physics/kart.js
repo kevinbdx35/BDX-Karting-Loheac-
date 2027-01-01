@@ -164,8 +164,13 @@ export function avancer(e, commandes, cfg, piste, dt) {
   const maxAr = Math.max(30, capacite[2] + capacite[3]);
 
   // 3. Dérive de chaque essieu.
-  const vRef = Math.max(e.vx, 1.5);
-  const deriveAv = Math.atan2(e.vy + a * e.lacet, vRef) - delta;
+  // En glissade, le kart peut aller de travers ou à reculons : `vitesse` est
+  // celle du centre de gravité, quelle que soit sa direction, et `marche` vaut
+  // 1 en marche avant, -1 à reculons.
+  const vitesse = Math.hypot(e.vx, e.vy);
+  const marche = borner(e.vx / 1.5, -1, 1);
+  const vRef = Math.max(Math.abs(e.vx), 1.5);
+  const deriveAv = Math.atan2(e.vy + a * e.lacet, vRef) - delta * marche;
   const deriveAr = Math.atan2(e.vy - b * e.lacet, vRef);
   const courbe = (derive) => Math.sin(pneus.forme * Math.atan(pneus.raideur * derive));
 
@@ -182,20 +187,24 @@ export function avancer(e, commandes, cfg, piste, dt) {
   }
   let freine = false;
   if (frein > 0.02) {
-    if (e.vx > 0.4) {
+    // À reculons après un tête-à-queue, le frein ralentit aussi le kart ; en
+    // marche arrière voulue (frein maintenu depuis l'arrêt), il l'entretient.
+    const recule = e.vx < -0.4 && e.tempsArret === 0;
+    if (e.vx > 0.4 || recule) {
       freine = true;
-      forceAv -= frein * freins.forceMax * freins.repartitionAvant;
+      const sensFrein = recule ? -1 : 1;
+      forceAv -= sensFrein * frein * freins.forceMax * freins.repartitionAvant;
       // Aide au freinage en appui (réglable, 0 = aucune) : une part de
       // l'adhérence arrière reste réservée au virage.
       const lateral = freins.prioriteLaterale * maxAr * Math.abs(courbe(deriveAr));
       const disponible = Math.sqrt(Math.max(0, maxAr * maxAr - lateral * lateral));
-      forceAr -= Math.min(frein * freins.forceMax * (1 - freins.repartitionAvant), freins.prioriteLaterale > 0 ? disponible : Infinity);
+      forceAr -= sensFrein * Math.min(frein * freins.forceMax * (1 - freins.repartitionAvant), freins.prioriteLaterale > 0 ? disponible : Infinity);
     } else if (gaz < 0.05 && e.tempsArret > 0.35) {
       // Marche arrière : frein maintenu à l'arrêt.
       forceAr -= frein * moteur.forceMax * 0.5 * borner(3.5 + e.vx, 0, 1);
     }
   }
-  if (Math.abs(e.vx) < 0.4 && frein > 0.02 && gaz < 0.05) e.tempsArret += dt;
+  if (vitesse < 0.4 && frein > 0.02 && gaz < 0.05) e.tempsArret += dt;
   else if (e.vx > 0.4 || gaz > 0.05 || frein < 0.02) e.tempsArret = 0;
 
   const demandeAr = Math.abs(forceAr) / maxAr;
@@ -211,7 +220,11 @@ export function avancer(e, commandes, cfg, piste, dt) {
   // donne pour freiner ou accélérer, il ne l'a plus pour tenir le virage.
   // Ils s'effacent près de l'arrêt, où le kart suit la géométrie de sa
   // direction (étape 9).
-  const dyn = e.vx < 0 ? 0 : lissage(1.5, 4, e.vx);
+  // La vitesse compte dans toutes les directions : un kart en travers va vite
+  // même si sa vitesse vers l'avant est nulle. À reculons, la géométrie
+  // commande jusqu'à une vitesse plus haute (marche arrière).
+  const arriere = lissage(0, 2, -e.vx);
+  const dyn = lissage(1.5 + 2.5 * arriere, 4 + 2 * arriere, vitesse);
   const reste = (force, max) => {
     const r = Math.sqrt(Math.max(0, 1 - Math.min(1, (force / max) ** 2)));
     return pneus.conservationLaterale + (1 - pneus.conservationLaterale) * r;
@@ -220,7 +233,7 @@ export function avancer(e, commandes, cfg, piste, dt) {
   const cibleAr = -maxAr * courbe(deriveAr) * reste(forceAr, maxAr) * dyn;
   // Un pneu ne répond pas instantanément : il lui faut rouler une certaine
   // distance pour se déformer. La réponse est donc plus vive à haute vitesse.
-  const reponse = Math.min(1, (dt * Math.max(Math.abs(e.vx), 2)) / pneus.relaxation);
+  const reponse = Math.min(1, (dt * Math.max(vitesse, 2)) / pneus.relaxation);
   e.latAv += (cibleAv - e.latAv) * reponse;
   e.latAr += (cibleAr - e.latAr) * reponse;
   const latAv = e.latAv;
@@ -244,25 +257,29 @@ export function avancer(e, commandes, cfg, piste, dt) {
   // 8. Intégration (repère du kart).
   const ax = (forceAr + forceAv * cosD - latAv * sinD - resistance) / m;
   const ay = (latAr + latAv * cosD + forceAv * sinD) / m;
-  const vxAvant = e.vx;
   e.vx += (ax + e.lacet * e.vy) * dt;
   e.vy += (ay - e.lacet * e.vx) * dt;
   e.lacet += ((a * (latAv * cosD + forceAv * sinD) - b * latAr + coupleEssieu + coupleMoteur + momentTrainee * sens) / chassis.inertie) * dt;
 
-  // Le frein arrête le kart, il ne le fait pas repartir en arrière.
-  if (freine && vxAvant > 0 && e.vx < 0) e.vx = 0;
-  e.vx = Math.max(e.vx, -4);
-
   // 9. À très basse vitesse (et en marche arrière) le kart suit la géométrie
   // de sa direction : le modèle de dérive n'a plus de sens près de l'arrêt.
+  // Ce rappel remplace l'effort des pneus : il ne dispose que de l'adhérence
+  // qu'ils n'utilisent pas déjà, sinon une fin de glissade s'arrêterait net.
+  const adherence = maxAv + maxAr;
+  const libre = Math.max(0, Math.sqrt(Math.max(0, adherence ** 2 - (forceAv + forceAr) ** 2)) - Math.abs(latAv + latAr));
   const lacetGeo = (e.vx * Math.tan(delta)) / L;
-  e.lacet = lacetGeo + (e.lacet - lacetGeo) * dyn;
-  e.vy = lacetGeo * b + (e.vy - lacetGeo * b) * dyn;
+  const rappelLacet = (((1 - dyn) * (a * maxAv + b * maxAr)) / chassis.inertie) * dt;
+  const rappelVy = (((1 - dyn) * libre) / m) * dt;
+  e.lacet += borner((lacetGeo - e.lacet) * (1 - dyn), -rappelLacet, rappelLacet);
+  e.vy += borner((lacetGeo * b - e.vy) * (1 - dyn), -rappelVy, rappelVy);
 
-  if (gaz < 0.02 && frein < 0.02 && Math.abs(e.vx) < 0.12) {
-    e.vx = 0;
-    e.vy = 0;
-    e.lacet = 0;
+  // Derniers centimètres en roue libre : le kart s'immobilise en douceur.
+  const restante = Math.hypot(e.vx, e.vy);
+  if (gaz < 0.02 && frein < 0.02 && restante < 0.12) {
+    const garde = restante < 0.01 ? 0 : 1 - (0.3 * G * dt) / restante;
+    e.vx *= Math.max(0, garde);
+    e.vy *= Math.max(0, garde);
+    e.lacet *= Math.max(0, garde);
   }
 
   const filtre = Math.min(1, dt * 12);
