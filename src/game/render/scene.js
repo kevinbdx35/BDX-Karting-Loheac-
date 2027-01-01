@@ -57,9 +57,18 @@ export function creerScene(canvas, textures, qualite) {
 
   // L'ombre suit le kart par bonds : entre deux bonds elle est parfaitement
   // stable, sans scintillement.
+  //
+  // La carte d'ombre n'est redessinée qu'une image sur deux : le décor est
+  // immobile et l'ombre du kart ne prend qu'une image de retard, invisible.
+  // C'est le poste le plus coûteux du rendu.
   const centreOmbre = new THREE.Vector3(1e9, 0, 0);
+  rendu.shadowMap.autoUpdate = false;
+  let parite = false;
   function suivre(x, z) {
+    parite = !parite;
+    if (parite) rendu.shadowMap.needsUpdate = true;
     if (Math.abs(x - centreOmbre.x) < 12 && Math.abs(z - centreOmbre.z) < 12) return;
+    rendu.shadowMap.needsUpdate = true;
     centreOmbre.set(Math.round(x / 4) * 4, 0, Math.round(z / 4) * 4);
     soleil.target.position.copy(centreOmbre);
     soleil.position.copy(centreOmbre).addScaledVector(direction, 130);

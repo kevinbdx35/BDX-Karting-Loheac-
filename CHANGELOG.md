@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.1 (1er janvier 2027)
+
+Performances. Temps de rendu mesuré par image, cadence libérée, aux mêmes points du circuit.
+
+- Ombres redessinées une image sur deux : le décor est immobile, l'ombre du kart ne prend
+  qu'une image de retard.
+
 ## 0.4.0 (1er janvier 2027)
 
 Physique revue roue par roue. Mesures comparées par `npm run mesures`.
