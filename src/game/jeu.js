@@ -11,6 +11,7 @@ import { creerScene } from "./render/scene.js";
 import { kartParId } from "./config/karts/index.js";
 import { construireModele } from "./karts/modele-decouverte.js";
 import { creerAffichage } from "./karts/affichage.js";
+import { REGLAGES, BORNES } from "./render/reglages.js";
 import { creerCameras } from "./camera/cameras.js";
 import { creerCommandes } from "./input/commandes.js";
 import { creerEntrainement } from "./modes/entrainement.js";
@@ -31,7 +32,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
   surEtape("Piste et décor");
   await souffler();
   const textures = creerTextures(8);
-  const { rendu, scene, suivre, redimensionner, refleter, qualite: q } = creerScene(canvas, textures, qualite);
+  const { rendu, scene, suivre, redimensionner, refleter, appliquer, qualite: q } = creerScene(canvas, textures, qualite);
   scene.add(construireMaillagePiste(piste, textures, { ombres: q.ombres }));
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
   scene.add(decor.groupe);
@@ -126,6 +127,10 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
     cfg,
     rendu,
     scene,
+    reglages: REGLAGES,
+    bornes: BORNES,
+    // Après une modification de `reglages` : applique exposition et matériaux.
+    appliquerReglages: () => appliquer(modele.groupe),
     demarrer() {
       rendu.setAnimationLoop(image);
     },

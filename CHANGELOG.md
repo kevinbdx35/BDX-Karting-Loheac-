@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.7 (1er janvier 2027)
+
+- Matériaux du kart en rendu physique, nommés et regroupés dans `render/materiaux.js` :
+  carrosserie et casque avec couche de vernis, gomme gris très foncé et rugueuse.
+- Réglages du rendu centralisés dans `render/reglages.js` (exposition, reflets, vernis,
+  ouverture du champ de vision avec la vitesse).
+
 ## 0.4.6 (1er janvier 2027)
 
 - Ombre de contact sous le kart : tache sombre et floue qui l'ancre au sol, portée par la

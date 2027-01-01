@@ -10,6 +10,7 @@
 // Les amplitudes restent faibles pour ne jamais gêner la lecture de la piste.
 
 import * as THREE from "three";
+import { REGLAGES } from "../render/reglages.js";
 
 const borner = THREE.MathUtils.clamp;
 
@@ -111,7 +112,7 @@ export function creerCameras(cfg, modele, aspect, piste = null) {
       cockpit.rotation.set(f.tangage + tangageSol + moteur * 0.3, -Math.PI / 2 - f.regard, f.roulis + roulisSol);
 
       // Sensation de vitesse : le champ s'ouvre, surtout en fin de ligne droite.
-      const champ = champBase + 9 * part * part;
+      const champ = champBase + REGLAGES.champVitesse * part * part;
       if (Math.abs(champ - f.champ) > 0.02) {
         f.champ += (champ - f.champ) * k;
         cockpit.fov = f.champ;

@@ -1,0 +1,19 @@
+// Réglages du rendu, centralisés. Le jeu les lit ici ; le panneau de
+// diagnostic (?diag) les modifie en direct puis appelle `appliquer`.
+
+export const REGLAGES = {
+  exposition: 1.16, // exposition du tone mapping ACES
+  reflets: 0.6, // intensité du reflet du ciel sur le kart
+  vernis: 0.45, // couche de vernis de la carrosserie et du casque (0 à 1)
+  vernisRugosite: 0.06,
+  champVitesse: 9, // ouverture du champ de vision à pleine vitesse (degrés)
+};
+
+// Bornes proposées par le panneau : [minimum, maximum, pas].
+export const BORNES = {
+  exposition: [0.6, 1.8, 0.02],
+  reflets: [0, 1.5, 0.05],
+  vernis: [0, 1, 0.05],
+  vernisRugosite: [0, 0.5, 0.01],
+  champVitesse: [0, 20, 0.5],
+};

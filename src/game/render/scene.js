@@ -3,6 +3,8 @@
 //   "basse" : pas d'ombres, résolution 1x, végétation allégée.
 
 import * as THREE from "three";
+import { REGLAGES } from "./reglages.js";
+import { reglerMateriaux } from "./materiaux.js";
 
 export const QUALITES = {
   haute: { ombres: true, pixels: 2, densite: 1, brouillard: 900 },
@@ -14,7 +16,7 @@ export function creerScene(canvas, textures, qualite) {
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   rendu.setPixelRatio(Math.min(window.devicePixelRatio, q.pixels));
   rendu.toneMapping = THREE.ACESFilmicToneMapping;
-  rendu.toneMappingExposure = 1.16;
+  rendu.toneMappingExposure = REGLAGES.exposition;
   rendu.shadowMap.enabled = q.ombres;
   rendu.shadowMap.type = THREE.PCFShadowMap;
 
@@ -28,15 +30,12 @@ export function creerScene(canvas, textures, qualite) {
   const pmrem = new THREE.PMREMGenerator(rendu);
   const ambiance = pmrem.fromEquirectangular(textures.ciel);
   pmrem.dispose();
-  const refleter = (objet, intensite = 0.6) =>
-    objet.traverse((o) => {
-      for (const m of o.material ? [].concat(o.material) : []) {
-        if (!m.isMeshStandardMaterial || m.userData.mat) continue;
-        m.envMap = ambiance.texture;
-        m.envMapIntensity = intensite;
-        m.needsUpdate = true;
-      }
-    });
+  const refleter = (objet) => reglerMateriaux(objet, REGLAGES, ambiance.texture);
+  // À rappeler quand un réglage change (panneau de diagnostic).
+  const appliquer = (objet) => {
+    rendu.toneMappingExposure = REGLAGES.exposition;
+    if (objet) reglerMateriaux(objet, REGLAGES, ambiance.texture);
+  };
 
   // Lumière d'un après-midi breton : soleil voilé, ciel lumineux.
   scene.add(new THREE.HemisphereLight(0xd6e6f5, 0x6f7d58, 1.4));
@@ -83,5 +82,5 @@ export function creerScene(canvas, textures, qualite) {
     return l / h;
   }
 
-  return { rendu, scene, suivre, redimensionner, qualite: q, refleter, liberer: () => ambiance.dispose() };
+  return { rendu, scene, suivre, redimensionner, qualite: q, refleter, appliquer, liberer: () => ambiance.dispose() };
 }

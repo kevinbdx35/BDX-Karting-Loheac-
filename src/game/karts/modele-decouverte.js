@@ -15,6 +15,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { materiauxKart } from "../render/materiaux.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
@@ -94,16 +95,17 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const a = cfg.chassis.avantCG;
   const b = cfg.chassis.empattement - a;
 
-  const matCoque = new THREE.MeshStandardMaterial({ color: 0xff5b2e, roughness: 0.32, metalness: 0.05 });
-  const matNoir = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.7 });
-  const matAcier = new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.35, metalness: 0.8 });
-  const matPneu = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 });
-  const matJante = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.7 });
-  const matCombi = new THREE.MeshStandardMaterial({ color: 0x2d3742, roughness: 0.85 });
-  const matMoteur = new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.55, metalness: 0.6 });
-  const matEchappement = new THREE.MeshStandardMaterial({ color: 0x6b5d50, roughness: 0.5, metalness: 0.75 });
-  const matGant = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.8 });
-  const matCasque = new THREE.MeshStandardMaterial({ color: 0xeef2f4, roughness: 0.3 });
+  const M = materiauxKart();
+  const matCoque = M.carrosserie;
+  const matNoir = M.plastique;
+  const matAcier = M.acier;
+  const matPneu = M.pneu;
+  const matJante = M.jante;
+  const matCombi = M.combinaison;
+  const matMoteur = M.moteur;
+  const matEchappement = M.echappement;
+  const matGant = M.gant;
+  const matCasque = M.casque;
 
   // Ombre de contact : tache sombre et floue sous le châssis, qui ancre le
   // kart au sol (l'ombre du soleil seule le laisse flotter). Le dégradé est
@@ -143,11 +145,6 @@ export function construireModele(cfg, { ombres = true } = {}) {
     ombre.name = "ombre-contact";
     groupe.add(ombre);
   }
-
-  // Matières noires et mates (plastique, gomme) : pas de reflet du ciel,
-  // invisible sur elles et coûteux à calculer sur de grandes surfaces. La
-  // combinaison le garde : sans lui elle s'assombrit nettement.
-  for (const m of [matNoir, matPneu]) m.userData.mat = true;
 
   const chassis = new THREE.Group();
   groupe.add(chassis);
@@ -416,7 +413,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const casque = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 16), matCasque);
   casque.scale.set(1.08, 1, 0.95);
   casque.position.set(-0.45, 0.83, 0);
-  const matVisiere = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 });
+  const matVisiere = M.visiere;
   // Bande de sphère tournée vers l'avant (+x correspond à phi = pi).
   const visiere = new THREE.Mesh(new THREE.SphereGeometry(0.138, 18, 6, Math.PI - 1.05, 2.1, 1.12, 0.5), matVisiere);
   visiere.scale.set(1.08, 1, 0.95);
