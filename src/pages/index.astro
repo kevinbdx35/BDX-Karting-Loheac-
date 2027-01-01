@@ -104,7 +104,7 @@ const commandes = [
     <footer class="pied gabarit mention">
       <p>
         Tracé : © les contributeurs d'OpenStreetMap, licence ODbL. Largeurs et ligne de départ estimées sur l'orthophoto de l'IGN,
-        Licence Ouverte 2.0. Sons : Joseph Sardin, BigSoundBank.com, licence CC0. Simulation indépendante, sans lien officiel avec le circuit.
+        Licence Ouverte 2.0. Sons sous licence CC0 : Joseph Sardin (BigSoundBank.com), Hanbaal (Freesound.org). Simulation indépendante, sans lien officiel avec le circuit.
       </p>
     </footer>
   </main>
@@ -136,9 +136,10 @@ const commandes = [
     </div>
 
     <div class="tactile" aria-hidden="true">
-      <div class="tactile__groupe">
-        <button type="button" data-commande="gauche">Gauche</button>
-        <button type="button" data-commande="droite">Droite</button>
+      <div class="barre" data-barre="direction">
+        <span class="barre__rail"></span>
+        <span class="barre__curseur" data-curseur></span>
+        <span class="barre__nom">Direction</span>
       </div>
       <div class="tactile__groupe">
         <button type="button" data-commande="frein">Frein</button>
@@ -834,6 +835,58 @@ const commandes = [
     font-weight: 600;
     pointer-events: auto;
     touch-action: none;
+  }
+  /* Barre de direction : on pose le pouce et on le glisse. */
+  .barre {
+    position: relative;
+    width: clamp(11rem, 40vw, 20rem);
+    height: clamp(4.4rem, 11vw, 6rem);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: rgb(7 11 16 / 0.5);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .barre__rail {
+    position: absolute;
+    inset: 50% 1rem auto;
+    height: 2px;
+    background: var(--line-strong);
+  }
+  .barre__rail::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -0.45rem;
+    width: 2px;
+    height: calc(0.9rem + 2px);
+    margin-left: -1px;
+    background: var(--line-strong);
+  }
+  .barre__curseur {
+    position: absolute;
+    top: 0.4rem;
+    bottom: 0.4rem;
+    left: calc(50% - 1.6rem);
+    width: 3.2rem;
+    border-radius: var(--radius);
+    background: rgb(240 244 248 / 0.85);
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    will-change: transform;
+  }
+  /* Sous le doigt, le curseur suit sans délai ; il ne glisse qu'au retour. */
+  .barre[data-tenue] .barre__curseur {
+    background: var(--accent);
+    transition: none;
+  }
+  .barre__nom {
+    position: absolute;
+    left: 0.6rem;
+    top: 0.3rem;
+    color: var(--text-soft);
+    font-size: 0.65rem;
+    font-weight: 600;
+    pointer-events: none;
   }
   .tactile button:active {
     background: rgb(255 91 46 / 0.6);

@@ -1,5 +1,8 @@
-// Télécharge les sons retenus sur BigSoundBank.com (Joseph Sardin, licence
-// CC0) et n'en garde que le passage utile, dans public/sons/.
+// Télécharge les sons retenus et n'en garde que le passage utile, dans
+// public/sons/. Tous sont sous licence CC0 :
+//   - BigSoundBank.com (Joseph Sardin), repérés par leur numéro ;
+//   - Freesound.org, repérés par l'adresse de leur aperçu MP3
+//     (le fichier d'origine demande un compte Freesound).
 // À relancer avec `npm run sons`. Aucune dépendance : le découpage se fait
 // sur les trames MP3, sans réencodage, donc sans perte de qualité.
 //
@@ -7,8 +10,10 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
-// [fichier produit, identifiant BigSoundBank, début (s), fin (s), ce que c'est]
+// [fichier produit, numéro BigSoundBank ou adresse, début (s), fin (s), ce que c'est]
 const SONS = [
+  // « Go kart start » par Hanbaal, https://freesound.org/people/Hanbaal/sounds/178666/
+  ["kart-ralenti", "https://cdn.freesound.org/previews/178/178666_717950-hq.mp3", 9, 17, "Vrai kart 6,5 ch 4 temps au ralenti (environ 1 430 tr/min)"],
   ["moteur-4t", "0115", 5.5, 12.5, "Groupe électrogène 1 kW : monocylindre 4 temps à régime stable"],
   ["pneus", "2371", 4.2, 6.9, "Crissement de pneus, partie tenue"],
   ["choc", "1084", 16.8, 18.0, "Coup de pelle sur un objet dur"],
@@ -60,9 +65,9 @@ function decouper(octets, debut, fin) {
 const dossier = new URL("../public/sons/", import.meta.url);
 mkdirSync(dossier, { recursive: true });
 for (const [nom, id, debut, fin, description] of SONS) {
-  const reponse = await fetch(`https://bigsoundbank.com/UPLOAD/mp3/${id}.mp3`);
+  const reponse = await fetch(id.startsWith("https://") ? id : `https://bigsoundbank.com/UPLOAD/mp3/${id}.mp3`);
   if (!reponse.ok) throw new Error(`Téléchargement impossible : son ${id} (${reponse.status})`);
   const coupe = decouper(new Uint8Array(await reponse.arrayBuffer()), debut, fin);
   writeFileSync(new URL(`${nom}.mp3`, dossier), coupe);
-  console.log(`${nom}.mp3  ${(coupe.length / 1024).toFixed(0)} Ko  (son ${id}, ${debut} à ${fin} s) ${description}`);
+  console.log(`${nom}.mp3  ${(coupe.length / 1024).toFixed(0)} Ko  (${id.startsWith("https://") ? "Freesound" : `son ${id}`}, ${debut} à ${fin} s) ${description}`);
 }

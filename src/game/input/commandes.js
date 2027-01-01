@@ -34,7 +34,9 @@ export function creerCommandes({ surAction, actif }) {
   const haut = (e) => surTouche(e, false);
   const relacher = () => {
     for (const k in appuis) appuis[k] = false;
+    relacherBarre();
   };
+  let relacherBarre = () => {};
   window.addEventListener("keydown", bas);
   window.addEventListener("keyup", haut);
   window.addEventListener("blur", relacher);
@@ -58,6 +60,49 @@ export function creerCommandes({ surAction, actif }) {
     ecouteurs.push([bouton, on, off]);
   }
 
+  // Barre de direction tactile (data-barre="direction") : le doigt glisse de
+  // gauche à droite, le curseur le suit et revient au centre au relâcher.
+  const barre = document.querySelector('[data-barre="direction"]');
+  const curseur = barre?.querySelector("[data-curseur]");
+  let doigt = null;
+  let barreValeur = 0;
+  const poserCurseur = (valeur, decalage) => {
+    barreValeur = valeur;
+    if (curseur) curseur.style.transform = `translateX(${decalage.toFixed(1)}px)`;
+  };
+  const suivre = (e) => {
+    const cadre = barre.getBoundingClientRect();
+    const course = (cadre.width - curseur.offsetWidth) / 2;
+    const brut = Math.max(-1, Math.min(1, (e.clientX - cadre.left - cadre.width / 2) / course));
+    // Petite zone neutre au centre, pour tenir la ligne droite sans effort.
+    const neutre = 0.06;
+    const valeur = Math.abs(brut) < neutre ? 0 : (Math.sign(brut) * (Math.abs(brut) - neutre)) / (1 - neutre);
+    poserCurseur(valeur, brut * course);
+  };
+  const barreBas = (e) => {
+    e.preventDefault();
+    if (doigt !== null) return;
+    doigt = e.pointerId;
+    barre.setPointerCapture?.(e.pointerId);
+    barre.dataset.tenue = "";
+    suivre(e);
+  };
+  const barreBouge = (e) => {
+    if (e.pointerId === doigt) suivre(e);
+  };
+  const barreHaut = (e) => {
+    if (e && e.pointerId !== doigt) return;
+    doigt = null;
+    if (barre) delete barre.dataset.tenue;
+    poserCurseur(0, 0);
+  };
+  relacherBarre = () => barreHaut();
+  if (barre && curseur) {
+    barre.addEventListener("pointerdown", barreBas);
+    barre.addEventListener("pointermove", barreBouge);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) barre.addEventListener(type, barreHaut);
+  }
+
   return {
     lire(dt) {
       const vers = (actuel, cible, duree) => {
@@ -66,7 +111,7 @@ export function creerCommandes({ surAction, actif }) {
       };
       valeurs.gaz = vers(valeurs.gaz, appuis.gaz ? 1 : 0, appuis.gaz ? 0.18 : 0.1);
       valeurs.frein = vers(valeurs.frein, appuis.frein ? 1 : 0, appuis.frein ? 0.14 : 0.08);
-      valeurs.direction = (appuis.droite ? 1 : 0) - (appuis.gauche ? 1 : 0);
+      valeurs.direction = doigt !== null ? barreValeur : (appuis.droite ? 1 : 0) - (appuis.gauche ? 1 : 0);
       return valeurs;
     },
     relacher,
@@ -74,6 +119,12 @@ export function creerCommandes({ surAction, actif }) {
       window.removeEventListener("keydown", bas);
       window.removeEventListener("keyup", haut);
       window.removeEventListener("blur", relacher);
+      if (barre && curseur) {
+        barre.removeEventListener("pointerdown", barreBas);
+        barre.removeEventListener("pointermove", barreBouge);
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) barre.removeEventListener(type, barreHaut);
+        barreHaut();
+      }
       for (const [bouton, on, off] of ecouteurs) {
         bouton.removeEventListener("pointerdown", on);
         for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) bouton.removeEventListener(type, off);

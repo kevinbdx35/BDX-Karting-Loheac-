@@ -74,8 +74,10 @@ GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envo
 Les sons viennent de BigSoundBank.com (Joseph Sardin), sous licence CC0. `npm run sons`
 les télécharge et n'en garde que le passage utile dans `public/sons/` ; la liste des
 sons retenus est dans `tools/preparer-sons.mjs`, les boucles dans `src/game/audio/sons.js`.
-Le moteur est un monocylindre 4 temps (groupe électrogène) dont la hauteur suit le régime :
-ce n'est pas un enregistrement de kart. Le vent est généré, sans fichier.
+Le moteur mêle deux enregistrements selon le régime : à bas régime un vrai kart 6,5 ch
+4 temps au ralenti (« Go kart start » par Hanbaal, Freesound.org, CC0), à haut régime un
+monocylindre 4 temps en charge (groupe électrogène), faute d'enregistrement libre d'un
+kart à haut régime. Le vent est généré, sans fichier.
 
 ## Mobile
 

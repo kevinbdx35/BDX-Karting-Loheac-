@@ -1,7 +1,8 @@
 // Ambiance sonore. Indépendante du rendu : elle lit l'état physique du kart
 // et règle des sources Web Audio.
 //
-//   moteur    boucle dont la hauteur suit le régime, le timbre suit les gaz
+//   moteur    deux boucles (bas et haut régime) fondues selon le régime ;
+//             leur hauteur suit le régime, le timbre suit les gaz
 //   pneus     crissement dosé par la glisse
 //   hors piste et vibreurs : roulement sur gravier, haché sur les vibreurs
 //   vent      bruit filtré, croît avec la vitesse (généré, pas un fichier)
@@ -44,7 +45,7 @@ function tamponBoucle(ctx, source, [debut, fin, fondu]) {
 }
 
 export async function creerAudio(ctx, cfg, base) {
-  const noms = [cfg.son.moteur, "pneus", "gravier", "campagne", "choc", "bip"];
+  const noms = [...cfg.son.couches.map((c) => c.fichier), "pneus", "gravier", "campagne", "choc", "bip"];
   const tampons = {};
   await Promise.all(
     noms.map(async (nom) => {
@@ -85,7 +86,7 @@ export async function creerAudio(ctx, cfg, base) {
   const vers = (parametre, valeur, duree = 0.06) => parametre.setTargetAtTime(valeur, ctx.currentTime, duree);
 
   const filtreMoteur = filtre("lowpass", 2500);
-  const moteur = boucle(tampons[cfg.son.moteur], filtreMoteur);
+  const couches = cfg.son.couches.map((c) => ({ ...c, ...boucle(tampons[c.fichier], filtreMoteur) }));
   const pneus = boucle(tampons.pneus);
   const gravier = boucle(tampons.gravier);
 
@@ -137,8 +138,15 @@ export async function creerAudio(ctx, cfg, base) {
       const v = Math.abs(etat.vx);
       const part = Math.min(1, v / vMax);
 
-      vers(moteur.source.playbackRate, Math.max(0.35, etat.regime / cfg.son.regimeEchantillon), 0.05);
-      vers(moteur.gain.gain, cfg.son.volume * (0.45 + 0.55 * gaz));
+      // Fondu à puissance constante entre la couche basse et la couche haute.
+      const [bas, haut] = cfg.son.fondu;
+      const k = Math.max(0, Math.min(1, (etat.regime - bas) / (haut - bas)));
+      const niveau = cfg.son.volume * (0.45 + 0.55 * gaz);
+      couches.forEach((c, i) => {
+        const part = couches.length === 1 ? 1 : i === 0 ? Math.cos((k * Math.PI) / 2) : Math.sin((k * Math.PI) / 2);
+        vers(c.source.playbackRate, Math.max(0.5, Math.min(2.4, etat.regime / c.regime)), 0.05);
+        vers(c.gain.gain, niveau * part);
+      });
       vers(filtreMoteur.frequency, 1400 + 5200 * gaz + 1500 * part, 0.08);
 
       vers(pneus.gain.gain, v > 4 ? 0.5 * etat.glisse : 0, 0.05);

@@ -73,9 +73,19 @@ export const DECOUVERTE = {
     stabilite: 0.9,
   },
 
-  // Son du moteur : fichier de public/sons/, et régime auquel il a été
-  // enregistré (sa hauteur suit ensuite le régime du kart).
-  son: { moteur: "moteur-4t", regimeEchantillon: 3120, volume: 0.5 },
+  // Son du moteur : deux enregistrements fondus l'un dans l'autre selon le
+  // régime. Chacun est joué plus ou moins vite autour du régime auquel il a
+  // été enregistré. Bas régime : un vrai kart 4 temps au ralenti. Haut
+  // régime : un monocylindre 4 temps en charge (faute de kart enregistré
+  // à haut régime sous licence libre).
+  son: {
+    couches: [
+      { fichier: "kart-ralenti", regime: 1430 },
+      { fichier: "moteur-4t", regime: 3120 },
+    ],
+    fondu: [2000, 3300],
+    volume: 0.5,
+  },
 
   aero: { scx: 0.62 },
   roulement: 0.028,
