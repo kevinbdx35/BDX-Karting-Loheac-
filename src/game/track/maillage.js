@@ -316,12 +316,15 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     groupe.add(m);
   }
 
-  // Lignes blanches de bord de piste.
-  const matLigne = new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  // Lignes blanches de bord de piste, à la peinture écaillée : l'asphalte
+  // transparaît là où elle manque.
+  const PAS_PEINTURE = 7; // longueur couverte par la texture, en mètres
+  const peinture = (decalage) => new THREE.MeshLambertMaterial({ color: 0xdedcd3, alphaMap: textures.peinture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: decalage, polygonOffsetUnits: decalage });
+  const matLigne = peinture(-4);
   for (const cote of [-1, 1]) {
     const interieur = tous.map((i) => bord(i, cote * (demiLargeur[i] - 0.3)));
     const exterieur = tous.map((i) => bord(i, cote * (demiLargeur[i] - 0.18)));
-    const g = cote < 0 ? ruban(exterieur, interieur, { ferme: true, y: 0.004 }) : ruban(interieur, exterieur, { ferme: true, y: 0.004 });
+    const g = cote < 0 ? ruban(exterieur, interieur, { ferme: true, y: 0.004, pasUv: PAS_PEINTURE }) : ruban(interieur, exterieur, { ferme: true, y: 0.004, pasUv: PAS_PEINTURE });
     const m = new THREE.Mesh(g, matLigne);
     m.receiveShadow = ombres;
     groupe.add(m);
@@ -332,8 +335,12 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   const positions = [];
   const couleurs = [];
   const uvs = [];
-  const rouge = new THREE.Color(0xb8322c);
-  const blanc = new THREE.Color(0xe6e5df);
+  const rouge = new THREE.Color(0xa83a30);
+  const blanc = new THREE.Color(0xd9d6cb);
+  // Chaque bloc a vieilli à sa façon : plus ou moins passé, plus ou moins sale.
+  const age = (bloc, graine) => { const v = Math.sin(bloc * 12.9898 + graine) * 43758.5453; return v - Math.floor(v); };
+  const teinteBloc = new THREE.Color();
+  const passe = new THREE.Color(0x9d8f84);
   // Profil en travers : [part de la largeur, hauteur].
   const h = D.vibreurHauteur;
   const profil = [[0, 0.004], [0.5, h * 0.8], [0.86, h], [1, 0]];
@@ -342,7 +349,8 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
       for (let k = 0; k < longueur - 1; k++) {
         const i = (debut + k) % n;
         const j = (i + 1) % n;
-        const c = Math.floor((i * pas) / 1.2) % 2 ? rouge : blanc;
+        const bloc = Math.floor((i * pas) / 1.2);
+        const c = teinteBloc.copy(bloc % 2 ? rouge : blanc).lerp(passe, 0.32 * age(bloc, 1.7)).multiplyScalar(0.84 + 0.2 * age(bloc, 4.1));
         for (let p = 0; p < profil.length - 1; p++) {
           const [t0, y0] = profil[p];
           const [t1, y1] = profil[p + 1];
@@ -350,8 +358,8 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
           const a1 = bord(i, cote * (demiLargeur[i] + t1 * D.vibreurLargeur));
           const b0 = bord(j, cote * (demiLargeur[j] + t0 * D.vibreurLargeur));
           const b1 = bord(j, cote * (demiLargeur[j] + t1 * D.vibreurLargeur));
-          const vi = (i * pas) / 0.42;
-          const vj = vi + pas / 0.42;
+          const vi = (i * pas) / 1.68; // quatre dents de 42 cm
+          const vj = vi + pas / 1.68;
           // [point, hauteur, u, v] ; l'ordre des sommets dépend du côté.
           const quad = cote > 0
             ? [[a0, y0, t0, vi], [a1, y1, t1, vi], [b0, y0, t0, vj], [a1, y1, t1, vi], [b1, y1, t1, vj], [b0, y0, t0, vj]]
@@ -438,24 +446,40 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   pivotLigne.add(ligneDepart);
   groupe.add(pivotLigne);
 
-  // Grille de départ : deux files décalées, derrière la ligne.
-  const matGrille = new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  for (let place = 0; place < D.grillePlaces; place++) {
-    const p = positionGrille(piste, place);
-    const marque = new THREE.Group();
-    marque.position.set(p.x, 0.006, p.z);
-    marque.rotation.y = -p.cap;
-    const avant = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1.5), matGrille);
-    avant.rotation.x = -Math.PI / 2;
-    avant.position.x = 1.15;
-    marque.add(avant);
-    for (const cote of [-1, 1]) {
-      const flanc = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.1), matGrille);
-      flanc.rotation.x = -Math.PI / 2;
-      flanc.position.set(0.8, 0, cote * 0.75);
-      marque.add(flanc);
+  // Grille de départ : deux files décalées, derrière la ligne. Toutes les
+  // marques tiennent dans un seul maillage.
+  {
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    for (let place = 0; place < D.grillePlaces; place++) {
+      const p = positionGrille(piste, place);
+      const c = Math.cos(p.cap);
+      const s = Math.sin(p.cap);
+      // Rectangles [centre avant, centre droite, longueur, largeur] dans le repère de la place.
+      for (const [cx, cz, lx, lz] of [[1.15, 0, 0.12, 1.5], [0.8, -0.75, 0.7, 0.1], [0.8, 0.75, 0.7, 0.1]]) {
+        const base = pos.length / 3;
+        const long = Math.max(lx, lz) / PAS_PEINTURE;
+        const v0 = (place * 0.37 + cz * 0.21 + cx) % 1;
+        for (const [fx, fz] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
+          const lxp = cx + fx * lx;
+          const lzp = cz + fz * lz;
+          pos.push(p.x + lxp * c - lzp * s, 0.006, p.z + lxp * s + lzp * c);
+          if (lx > lz) uv.push(fz + 0.5, v0 + (fx + 0.5) * long);
+          else uv.push(fx + 0.5, v0 + (fz + 0.5) * long);
+        }
+        idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      }
     }
-    groupe.add(marque);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const grille = new THREE.Mesh(geo, peinture(-5));
+    grille.receiveShadow = ombres;
+    grille.name = "grille";
+    groupe.add(grille);
   }
 
   return groupe;

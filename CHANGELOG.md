@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.8 (1er janvier 2027)
+
+- Marquages au sol : peinture écaillée (lignes de bord et emplacements de grille), l'asphalte
+  transparaît là où elle manque. La grille tient dans un seul maillage.
+- Vibreurs vieillis : blocs plus ou moins passés et sales, éclats de peinture, gomme côté piste.
+
 ## 0.5.7 (1er janvier 2027)
 
 - Bord de piste : la bande vert clair floue est remplacée par une bande de terre et d'herbe

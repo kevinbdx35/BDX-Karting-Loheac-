@@ -97,24 +97,64 @@ export function creerTextures(anisotropie) {
   const gomme = finir(cg, { anisotropie });
   gomme.colorSpace = THREE.NoColorSpace;
 
-  // Vibreur : une dent par répétition (crête claire, creux sali), peinture
-  // usée et gomme. Multipliée par la couleur rouge ou blanche du bloc.
-  const [cv, v2] = toile(128, 64);
-  const dent = v2.createLinearGradient(0, 0, 0, 64);
-  dent.addColorStop(0, "#8f8f8f");
-  dent.addColorStop(0.2, "#f4f4f4");
-  dent.addColorStop(0.62, "#e9e9e9");
-  dent.addColorStop(1, "#7b7b7b");
-  v2.fillStyle = dent;
-  v2.fillRect(0, 0, 128, 64);
-  moucheter(v2, 128, rnd, 500, ["rgba(60,60,60,0.35)", "rgba(255,255,255,0.3)", "rgba(40,40,40,0.25)"], 1.6);
+  // Peinture routière usée : masque d'opacité (blanc = peinture, noir =
+  // asphalte à nu). Écaillures, bords mangés, passages de roues en travers.
+  const [cp, p2] = toile(64, 1024);
+  p2.fillStyle = "#e2e2e2";
+  p2.fillRect(0, 0, 64, 1024);
+  for (let i = 0; i < 2600; i++) {
+    const v = Math.floor(rnd() * 130);
+    p2.fillStyle = `rgba(${v},${v},${v},${0.25 + rnd() * 0.5})`;
+    p2.fillRect(rnd() * 64, rnd() * 1024, 1 + rnd() * 3, 1 + rnd() * 4);
+  }
+  for (let i = 0; i < 16; i++) {
+    const y = rnd() * 1024;
+    const l = 14 + rnd() * 50;
+    const usee = p2.createLinearGradient(0, y - l, 0, y + l);
+    usee.addColorStop(0, "rgba(40,40,40,0)");
+    usee.addColorStop(0.5, `rgba(40,40,40,${0.25 + rnd() * 0.35})`);
+    usee.addColorStop(1, "rgba(40,40,40,0)");
+    p2.fillStyle = usee;
+    p2.fillRect(0, y - l, 64, l * 2);
+  }
+  for (let y = 0; y < 1024; y += 3) {
+    p2.fillStyle = "rgba(0,0,0,0.85)";
+    p2.fillRect(0, y, 1 + rnd() * 5, 3);
+    p2.fillRect(63 - rnd() * 5, y, 6, 3);
+  }
+  const peinture = finir(cp, { anisotropie });
+  peinture.colorSpace = THREE.NoColorSpace;
+
+  // Vibreur : quatre dents par répétition (crête claire, creux sali), chacune
+  // usée différemment. Multipliée par la couleur rouge ou blanche du bloc.
+  const [cv, v2] = toile(128, 256);
+  for (let k = 0; k < 4; k++) {
+    const dent = v2.createLinearGradient(0, k * 64, 0, k * 64 + 64);
+    dent.addColorStop(0, "#8f8f8f");
+    dent.addColorStop(0.2, "#f4f4f4");
+    dent.addColorStop(0.62, "#e9e9e9");
+    dent.addColorStop(1, "#7b7b7b");
+    v2.fillStyle = dent;
+    v2.fillRect(0, k * 64, 128, 64);
+  }
+  for (let i = 0; i < 1500; i++) {
+    v2.fillStyle = ["rgba(60,60,60,0.35)", "rgba(255,255,255,0.3)", "rgba(40,40,40,0.25)"][Math.floor(rnd() * 3)];
+    v2.fillRect(rnd() * 128, rnd() * 256, 0.6 + rnd() * 2.2, 0.6 + rnd() * 2.2);
+  }
+  // Éclats de peinture : plaques irrégulières où le béton sali apparaît.
+  for (let i = 0; i < 26; i++) {
+    const cx = Math.pow(rnd(), 1.5) * 128;
+    const cy = rnd() * 256;
+    v2.fillStyle = `rgba(95,92,88,${0.3 + rnd() * 0.35})`;
+    for (let k = 0; k < 9; k++) v2.fillRect(cx + (rnd() - 0.5) * 16, cy + (rnd() - 0.5) * 11, 2 + rnd() * 6, 1 + rnd() * 4);
+  }
   // Le passage des roues salit surtout la partie proche de la piste.
   const usure = v2.createLinearGradient(0, 0, 128, 0);
-  usure.addColorStop(0, "rgba(35,35,35,0.42)");
-  usure.addColorStop(0.55, "rgba(35,35,35,0.12)");
+  usure.addColorStop(0, "rgba(35,35,35,0.5)");
+  usure.addColorStop(0.55, "rgba(35,35,35,0.16)");
   usure.addColorStop(1, "rgba(35,35,35,0)");
   v2.fillStyle = usure;
-  v2.fillRect(0, 0, 128, 64);
+  v2.fillRect(0, 0, 128, 256);
   const vibreur = finir(cv, { anisotropie });
 
   // Grillage : mailles en losange sur fond transparent.
@@ -243,5 +283,5 @@ export function creerTextures(anisotropie) {
   const ciel = finir(cc, { repeter: false, anisotropie: 1 });
   ciel.mapping = THREE.EquirectangularReflectionMapping;
 
-  return { asphalte, herbe, barriere, damier, ciel, gomme, vibreur, grillage, bardage, lointain, couleurHorizon: 0xd3dfe6, photos: {} };
+  return { asphalte, herbe, barriere, damier, ciel, gomme, peinture, vibreur, grillage, bardage, lointain, couleurHorizon: 0xd3dfe6, photos: {} };
 }
