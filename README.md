@@ -69,6 +69,7 @@ GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envo
 - Orthophoto de la vue de contrôle : IGN, BD ORTHO, Licence Ouverte 2.0.
 - Ciel : « Kloofendal 48d Partly Cloudy (Pure Sky) », Greg Zaal et Jarod Guest, Poly Haven, CC0.
 - Asphalte : « Asphalt Pit Lane », Dimitrios Savva, Poly Haven, CC0.
+- Herbe : « Sparse Grass », Amal Kumar, Poly Haven, CC0.
 - Autres textures : générées par le jeu.
 
 ## Licence

@@ -75,7 +75,8 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   const dessus = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
   // Sol en herbe.
-  textures.herbe.repeat.set(260, 260);
+  const pasHerbe = textures.photos?.herbe ? 1800 / MOTIF.herbe : 260;
+  textures.herbe.repeat.set(pasHerbe, pasHerbe);
   // De grandes plages plus claires ou plus sombres cassent l'uniformité.
   const geoSol = new THREE.PlaneGeometry(1800, 1800, 72, 72);
   const teinteSol = new Float32Array(geoSol.attributes.position.count * 3);

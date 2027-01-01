@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.4 (1er janvier 2027)
+
+- Herbe photographiée : « Sparse Grass », Amal Kumar, Poly Haven, licence CC0, reverdie et
+  éclaircie. Repli sur l'herbe dessinée par le code si l'image ne se charge pas.
+
 ## 0.5.3 (1er janvier 2027)
 
 - Extérieur du kart rapproché d'un kart de location, d'après photos : ceinture de protection

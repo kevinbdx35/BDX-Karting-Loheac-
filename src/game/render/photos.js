@@ -3,13 +3,15 @@
 //
 //   asphalte : « Asphalt Pit Lane », Dimitrios Savva. Image de 2 m de côté,
 //              teinte neutralisée et éclaircie pour un enrobé usé.
+//   herbe    : « Sparse Grass », Amal Kumar. Image de 2 m de côté, reverdie
+//              et éclaircie (l'original est une herbe sèche sur terre).
 
 import * as THREE from "three";
 
 // Taille réelle du motif, en mètres : le maillage règle ses UV dessus.
-export const MOTIF = { asphalte: 3 };
+export const MOTIF = { asphalte: 3, herbe: 4 };
 
-const FICHIERS = { asphalte: "textures/asphalte.jpg" };
+const FICHIERS = { asphalte: "textures/asphalte.jpg", herbe: "textures/herbe.jpg" };
 
 export async function chargerPhotos(base, textures, anisotropie = 8) {
   const chargeur = new THREE.TextureLoader();
