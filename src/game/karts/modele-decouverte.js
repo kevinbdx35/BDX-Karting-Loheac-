@@ -34,7 +34,7 @@ function fusionner(parent, garder = []) {
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
     // Sans texture, les coordonnées de texture ne servent pas ; les retirer
     // rend toutes les pièces compatibles entre elles.
-    if (!o.material.map) g.deleteAttribute("uv");
+    if (!o.material.map && !o.material.normalMap) g.deleteAttribute("uv");
     if (!parMateriau.has(o.material)) parMateriau.set(o.material, []);
     parMateriau.get(o.material).push(g);
     parent.remove(o);
@@ -348,6 +348,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // en Y percée, écran au centre (il tourne avec le volant, comme en vrai).
   const arcJante = (debut, fin, mat) => {
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.0215, 14, Math.max(6, Math.round((fin - debut) * 14)), fin - debut), mat);
+    // Grain du cuir à la même échelle sur tous les arcs (motif de 3 cm).
+    const uv = arc.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (fin - debut) * 0.15) / 0.03, Math.round(uv.getY(i) * 14) * (5 / 14));
     arc.rotation.z = debut;
     volant.add(arc);
   };
@@ -356,7 +359,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const rouges = [[0.105 * T, 0.165 * T], [0.335 * T, 0.395 * T], [0.58 * T, 0.92 * T]];
   let curseur = rouges[rouges.length - 1][1] - T;
   for (const [debut, fin] of rouges) {
-    arcJante(curseur, debut, matNoir);
+    arcJante(curseur, debut, M.cuir);
     arcJante(debut, fin, M.grip);
     curseur = fin;
   }

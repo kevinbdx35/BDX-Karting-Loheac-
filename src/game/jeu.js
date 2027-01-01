@@ -211,6 +211,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           m.map?.dispose();
           m.alphaMap?.dispose();
+          m.normalMap?.dispose();
           m.dispose();
         }
       });

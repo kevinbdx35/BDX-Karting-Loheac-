@@ -6,8 +6,14 @@
 // une peinture métallisée : peu de métal, mais une couche de vernis.
 
 import * as THREE from "three";
+import { reliefCuir, reliefTissu, texturePneu } from "./grain.js";
 
 export function materiauxKart() {
+  const cuir = reliefCuir();
+  const cuirGant = cuir.clone();
+  cuirGant.repeat.set(2, 2);
+  const tissu = reliefTissu();
+  const pente = (v) => new THREE.Vector2(v, v);
   const m = {
     carrosserie: new THREE.MeshPhysicalMaterial({ color: 0xff5b2e, roughness: 0.34, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06 }),
     casque: new THREE.MeshPhysicalMaterial({ color: 0xeef2f4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
@@ -17,18 +23,20 @@ export function materiauxKart() {
     jante: new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.7 }),
     moteur: new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.55, metalness: 0.6 }),
     echappement: new THREE.MeshStandardMaterial({ color: 0x6b5d50, roughness: 0.5, metalness: 0.75 }),
-    // Gomme : gris très foncé, jamais noir pur, et très rugueuse.
-    pneu: new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.85 }),
-    combinaison: new THREE.MeshStandardMaterial({ color: 0x2d3742, roughness: 0.85 }),
+    // Gomme : gris très foncé, jamais noir pur, et très rugueuse. La texture
+    // éclaircit la bande de roulement, usée et poussiéreuse.
+    pneu: new THREE.MeshStandardMaterial({ color: 0x454546, map: texturePneu(), roughness: 0.88 }),
+    combinaison: new THREE.MeshStandardMaterial({ color: 0x2d3742, normalMap: tissu, normalScale: pente(0.9), roughness: 0.9 }),
+    // Revêtement noir de la jante du volant.
+    cuir: new THREE.MeshStandardMaterial({ color: 0x1d1e21, normalMap: cuir, normalScale: pente(0.7), roughness: 0.58 }),
     // Revêtement rouge de la jante du volant.
-    grip: new THREE.MeshStandardMaterial({ color: 0xa82015, roughness: 0.62 }),
-    gant: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.72 }),
+    grip: new THREE.MeshStandardMaterial({ color: 0x9c1f16, normalMap: cuir, normalScale: pente(0.6), roughness: 0.66 }),
+    gant: new THREE.MeshStandardMaterial({ color: 0x24272c, normalMap: cuirGant, normalScale: pente(0.5), roughness: 0.78 }),
   };
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
-  m.plastique.userData.mat = true;
-  m.pneu.userData.mat = true;
+  for (const mat of [m.plastique, m.pneu, m.combinaison, m.cuir, m.grip, m.gant]) mat.userData.mat = true;
   return m;
 }
 

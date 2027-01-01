@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.14 (1er janvier 2027)
+
+- Cockpit : cuir grainé sur le volant et les gants, toile plissée sur la combinaison, pneus à la
+  bande de roulement usée et aux flancs nervurés. Reliefs calculés par le code (+0,2 ms).
+- Les matières mates ne reflètent plus le ciel : noirs et rouges plus justes.
+
 ## 0.5.13 (1er janvier 2027)
 
 - Résolution adaptative : si la cadence baisse, l'image 3D passe à 90, 80 ou 70 % de sa finesse,
