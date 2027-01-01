@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.3 (1er janvier 2027)
+
+- Kart : carrosserie, pare-chocs, siège et chaussures aux arêtes arrondies, plaque de
+  numéro sur la plaque de direction.
+- Pilote : buste arrondi, épaules et cou, casque intégral avec visière sombre et mentonnière.
+
 ## 0.4.2 (1er janvier 2027)
 
 - Kart : pneus à épaules arrondies, jantes creuses avec moyeu et écrous, moteur à

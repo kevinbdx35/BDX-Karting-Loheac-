@@ -15,8 +15,11 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
+// Pièce moulée (carrosserie, pare-chocs, siège) : arêtes arrondies.
+const moulee = (l, h, p, rayon, mat) => new THREE.Mesh(new RoundedBoxGeometry(l, h, p, 2, rayon), mat);
 
 // Réunit en un seul maillage par matériau les pièces fixes posées directement
 // dans `parent` : le kart est dessiné deux fois par image (rendu et ombres),
@@ -27,7 +30,7 @@ function fusionner(parent, garder = []) {
   for (const o of [...parent.children]) {
     if (!o.isMesh || garder.includes(o) || Array.isArray(o.material)) continue;
     o.updateMatrix();
-    const g = o.geometry.clone().applyMatrix4(o.matrix);
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
     if (!parMateriau.has(o.material)) parMateriau.set(o.material, []);
     parMateriau.get(o.material).push(g);
     parent.remove(o);
@@ -84,23 +87,25 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Châssis : longerons, plancher, pare-chocs enveloppants.
   for (const cote of [-1, 1]) poser(boite(1.5, 0.035, 0.035, matAcier), 0.08, 0.075, cote * 0.27);
   poser(boite(0.95, 0.012, 0.5, matNoir), 0.22, 0.062, 0);
-  poser(boite(0.1, 0.1, 1.24, matNoir), a + 0.42, 0.13, 0);
-  poser(boite(0.1, 0.1, 1.3, matNoir), -b - 0.32, 0.14, 0);
+  poser(moulee(0.11, 0.11, 1.24, 0.045, matNoir), a + 0.42, 0.13, 0);
+  poser(moulee(0.11, 0.11, 1.3, 0.045, matNoir), -b - 0.32, 0.14, 0);
   for (const cote of [-1, 1]) {
-    poser(boite(0.86, 0.1, 0.09, matNoir), 0.05, 0.13, cote * 0.68);
-    poser(boite(0.8, 0.13, 0.22, matCoque), 0.05, 0.14, cote * 0.53);
+    poser(moulee(0.86, 0.11, 0.1, 0.045, matNoir), 0.05, 0.13, cote * 0.68);
+    poser(moulee(0.8, 0.13, 0.22, 0.05, matCoque), 0.05, 0.14, cote * 0.53);
   }
-  // Carénage avant et plaque de direction.
-  const nez = poser(boite(0.34, 0.14, 0.62, matCoque), a + 0.2, 0.16, 0);
+  // Carénage avant et plaque de direction, avec sa plaque de numéro.
+  const nez = poser(moulee(0.36, 0.14, 0.62, 0.06, matCoque), a + 0.2, 0.16, 0);
   nez.rotation.z = 0.12;
-  const plaque = poser(boite(0.035, 0.26, 0.3, matCoque), 0.47, 0.4, 0);
+  const plaque = poser(moulee(0.04, 0.27, 0.3, 0.018, matCoque), 0.47, 0.4, 0);
   plaque.rotation.z = 0.5;
+  const numero = poser(moulee(0.006, 0.15, 0.19, 0.002, matCasque), 0.49, 0.412, 0);
+  numero.rotation.z = 0.5;
 
   // Siège, moteur, réservoir.
-  poser(boite(0.4, 0.04, 0.4, matNoir), -0.3, 0.11, 0);
-  const dossier = poser(boite(0.045, 0.46, 0.4, matNoir), -0.56, 0.32, 0);
+  poser(moulee(0.42, 0.05, 0.4, 0.02, matNoir), -0.3, 0.11, 0);
+  const dossier = poser(moulee(0.05, 0.48, 0.4, 0.022, matNoir), -0.56, 0.32, 0);
   dossier.rotation.z = 0.32;
-  for (const cote of [-1, 1]) poser(boite(0.4, 0.2, 0.03, matNoir), -0.32, 0.2, cote * 0.2);
+  for (const cote of [-1, 1]) poser(moulee(0.42, 0.21, 0.035, 0.016, matNoir), -0.32, 0.2, cote * 0.2);
   // Moteur 4 temps de location, à droite du siège : carter, cylindre à
   // ailettes, culasse, filtre à air, réservoir, lanceur. Formes génériques,
   // sans reproduire un modèle précis.
@@ -249,20 +254,39 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const genou = new THREE.Vector3(0.12, 0.34, cote * 0.23);
     const pied = new THREE.Vector3(0.62, 0.13, cote * 0.2);
     chassis.add(tube(hanche, genou, 0.062, matCombi), tube(genou, pied, 0.05, matCombi));
-    const chaussure = boite(0.2, 0.07, 0.09, matGant);
+    const chaussure = moulee(0.2, 0.075, 0.09, 0.03, matGant);
     chaussure.position.set(0.68, 0.14, cote * 0.2);
     chaussure.rotation.z = 0.7;
     chassis.add(chaussure);
   }
-  const buste = boite(0.24, 0.48, 0.36, matCombi);
+  const buste = moulee(0.24, 0.5, 0.38, 0.1, matCombi);
   buste.position.set(-0.47, 0.44, 0);
   buste.rotation.z = 0.28;
-  const casque = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), matCasque);
+  // Épaules et cou : le buste se raccorde aux bras et au casque.
+  const hautDuCorps = new THREE.Group();
+  for (const epaule of epaules) {
+    const rond = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), matCombi);
+    rond.position.copy(epaule);
+    hautDuCorps.add(rond);
+  }
+  const cou = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.1, 12), matCombi);
+  cou.position.set(-0.46, 0.7, 0);
+  hautDuCorps.add(cou);
+  // Casque intégral : calotte légèrement allongée, visière sombre, mentonnière.
+  const casque = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 16), matCasque);
+  casque.scale.set(1.08, 1, 0.95);
   casque.position.set(-0.45, 0.83, 0);
-  const visiere = boite(0.05, 0.07, 0.2, matNoir);
-  visiere.position.set(-0.335, 0.84, 0);
-  chassis.add(buste, casque, visiere);
+  const matVisiere = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 });
+  // Bande de sphère tournée vers l'avant (+x correspond à phi = pi).
+  const visiere = new THREE.Mesh(new THREE.SphereGeometry(0.138, 18, 6, Math.PI - 1.05, 2.1, 1.12, 0.5), matVisiere);
+  visiere.scale.set(1.08, 1, 0.95);
+  visiere.position.copy(casque.position);
+  const menton = moulee(0.07, 0.06, 0.17, 0.028, matCasque);
+  menton.position.set(-0.335, 0.755, 0);
+  hautDuCorps.add(menton);
+  chassis.add(buste, casque, visiere, hautDuCorps);
 
+  fusionner(hautDuCorps);
   fusionner(chassis, [...bras, ...avantBras, ...coudes, buste, casque, visiere]);
   fusionner(volant, mains);
 
@@ -278,7 +302,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     roues,
     rayons: [0.125, 0.125, 0.14, 0.14],
     ecran: { canvas, ctx: canvas.getContext("2d"), texture },
-    vueExterieure: [buste, casque, visiere],
+    vueExterieure: [buste, casque, visiere, hautDuCorps],
     mains,
     bras,
     avantBras,
