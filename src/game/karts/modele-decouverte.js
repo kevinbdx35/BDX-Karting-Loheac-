@@ -105,9 +105,49 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const matGant = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.8 });
   const matCasque = new THREE.MeshStandardMaterial({ color: 0xeef2f4, roughness: 0.3 });
 
-  // Matières mates (plastique noir, gomme, tissu) : pas de reflet du ciel,
-  // invisible sur elles et coûteux à calculer sur de grandes surfaces.
-  for (const m of [matNoir, matPneu, matCombi, matGant]) m.userData.mat = true;
+  // Ombre de contact : tache sombre et floue sous le châssis, qui ancre le
+  // kart au sol (l'ombre du soleil seule le laisse flotter). Le dégradé est
+  // porté par les sommets d'un disque étiré : ni texture ni calcul par image.
+  {
+    const anneaux = [[0, 0.64], [0.6, 0.52], [0.8, 0.22], [1, 0]]; // [rayon, opacité]
+    const secteurs = 28;
+    const positions = [];
+    const couleurs = [];
+    const indices = [];
+    const demiL = (cfg.chassis.longueur * 1.42) / 2;
+    const demiP = (cfg.chassis.largeur * 1.5) / 2;
+    anneaux.forEach(([rayon, opacite]) => {
+      for (let k = 0; k < secteurs; k++) {
+        const angle = (k / secteurs) * Math.PI * 2;
+        positions.push(Math.cos(angle) * rayon * demiL, 0, Math.sin(angle) * rayon * demiP);
+        couleurs.push(0, 0, 0, opacite);
+      }
+    });
+    for (let r = 0; r < anneaux.length - 1; r++) {
+      for (let k = 0; k < secteurs; k++) {
+        const i0 = r * secteurs + k;
+        const i1 = r * secteurs + ((k + 1) % secteurs);
+        indices.push(i0, i0 + secteurs, i1, i1, i0 + secteurs, i1 + secteurs);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(couleurs, 4));
+    geo.setIndex(indices);
+    const ombre = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
+    );
+    ombre.position.set((a - b) / 2 + 0.02, 0.012, 0);
+    ombre.renderOrder = 2;
+    ombre.name = "ombre-contact";
+    groupe.add(ombre);
+  }
+
+  // Matières noires et mates (plastique, gomme) : pas de reflet du ciel,
+  // invisible sur elles et coûteux à calculer sur de grandes surfaces. La
+  // combinaison le garde : sans lui elle s'assombrit nettement.
+  for (const m of [matNoir, matPneu]) m.userData.mat = true;
 
   const chassis = new THREE.Group();
   groupe.add(chassis);

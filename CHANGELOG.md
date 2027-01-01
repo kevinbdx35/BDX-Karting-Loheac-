@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.6 (1er janvier 2027)
+
+- Ombre de contact sous le kart : tache sombre et floue qui l'ancre au sol, portée par la
+  géométrie (ni texture ni calcul par image).
+
 ## 0.4.5 (1er janvier 2027)
 
 - Kart plus réaliste : pare-chocs enveloppant d'un seul tenant, châssis tubulaire avec
