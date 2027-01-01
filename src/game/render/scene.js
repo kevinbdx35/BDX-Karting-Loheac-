@@ -31,7 +31,7 @@ export function creerScene(canvas, textures, qualite) {
   const refleter = (objet, intensite = 0.6) =>
     objet.traverse((o) => {
       for (const m of o.material ? [].concat(o.material) : []) {
-        if (!m.isMeshStandardMaterial) continue;
+        if (!m.isMeshStandardMaterial || m.userData.mat) continue;
         m.envMap = ambiance.texture;
         m.envMapIntensity = intensite;
         m.needsUpdate = true;

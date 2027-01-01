@@ -14,7 +14,7 @@
 //   mains, epaules  pour tendre les bras du pilote vers le volant
 
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
@@ -31,6 +31,9 @@ function fusionner(parent, garder = []) {
     if (!o.isMesh || garder.includes(o) || Array.isArray(o.material)) continue;
     o.updateMatrix();
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
+    // Sans texture, les coordonnées de texture ne servent pas ; les retirer
+    // rend toutes les pièces compatibles entre elles.
+    if (!o.material.map) g.deleteAttribute("uv");
     if (!parMateriau.has(o.material)) parMateriau.set(o.material, []);
     parMateriau.get(o.material).push(g);
     parent.remove(o);
@@ -41,6 +44,32 @@ function fusionner(parent, garder = []) {
     geometries.forEach((g) => g.dispose());
     parent.add(bloc);
   }
+}
+
+// Pièce moulée profilée : `profil(t, x, y, z)` déplace chaque sommet, t allant
+// de 0 (arrière) à 1 (avant) le long de la pièce.
+function profilee(l, h, p, rayon, mat, profil) {
+  // Sommets soudés avant le calcul des normales : surface lisse, sans facettes.
+  const brut = new RoundedBoxGeometry(l, h, p, 3, rayon);
+  brut.deleteAttribute("normal");
+  brut.deleteAttribute("uv");
+  const g = mergeVertices(brut, 1e-5);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    profil(v.x / l + 0.5, v);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+
+// Membre galbé entre deux points : rayon différent à chaque bout.
+function fuseau(a, b, rayonA, rayonB, mat) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayonB, rayonA, 1, 12), mat);
+  tendre(m, a, b);
+  return m;
 }
 
 // Cylindre tendu entre deux points (tubes du châssis, membres du pilote).
@@ -65,7 +94,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const a = cfg.chassis.avantCG;
   const b = cfg.chassis.empattement - a;
 
-  const matCoque = new THREE.MeshStandardMaterial({ color: 0xff5b2e, roughness: 0.45, metalness: 0.05 });
+  const matCoque = new THREE.MeshStandardMaterial({ color: 0xff5b2e, roughness: 0.32, metalness: 0.05 });
   const matNoir = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.7 });
   const matAcier = new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.35, metalness: 0.8 });
   const matPneu = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 });
@@ -76,6 +105,10 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const matGant = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.8 });
   const matCasque = new THREE.MeshStandardMaterial({ color: 0xeef2f4, roughness: 0.3 });
 
+  // Matières mates (plastique noir, gomme, tissu) : pas de reflet du ciel,
+  // invisible sur elles et coûteux à calculer sur de grandes surfaces.
+  for (const m of [matNoir, matPneu, matCombi, matGant]) m.userData.mat = true;
+
   const chassis = new THREE.Group();
   groupe.add(chassis);
   const poser = (maillage, x, y, z) => {
@@ -84,22 +117,82 @@ export function construireModele(cfg, { ombres = true } = {}) {
     return maillage;
   };
 
-  // Châssis : longerons, plancher, pare-chocs enveloppants.
-  for (const cote of [-1, 1]) poser(boite(1.5, 0.035, 0.035, matAcier), 0.08, 0.075, cote * 0.27);
+  // Châssis tubulaire : longerons, traverses, plancher.
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const cote of [-1, 1]) chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(0.83, 0.075, cote * 0.27), 0.017, matAcier));
+  for (const x of [-0.12, 0.52, 0.83]) chassis.add(tube(V(x, 0.075, -0.27), V(x, 0.075, 0.27), 0.015, matAcier));
   poser(boite(0.95, 0.012, 0.5, matNoir), 0.22, 0.062, 0);
-  poser(moulee(0.11, 0.11, 1.24, 0.045, matNoir), a + 0.42, 0.13, 0);
-  poser(moulee(0.11, 0.11, 1.3, 0.045, matNoir), -b - 0.32, 0.14, 0);
+  // Train avant : traverse, axes de pivot, biellettes de direction, pédales.
+  chassis.add(tube(V(a - 0.02, 0.1, -0.44), V(a - 0.02, 0.1, 0.44), 0.016, matAcier));
   for (const cote of [-1, 1]) {
-    poser(moulee(0.86, 0.11, 0.1, 0.045, matNoir), 0.05, 0.13, cote * 0.68);
-    poser(moulee(0.8, 0.13, 0.22, 0.05, matCoque), 0.05, 0.14, cote * 0.53);
+    chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier));
+    chassis.add(tube(V(a - 0.06, 0.1, 0), V(a - 0.09, 0.125, cote * 0.43), 0.007, matAcier));
+    chassis.add(tube(V(0.8, 0.075, cote * 0.2), V(0.755, 0.2, cote * 0.2), 0.008, matAcier));
+    const pedale = poser(moulee(0.012, 0.09, 0.06, 0.005, matNoir), 0.75, 0.2, cote * 0.2);
+    pedale.rotation.z = -0.35;
+    // Haubans du siège, du haut du dossier aux paliers de l'arbre arrière.
+    chassis.add(tube(V(-0.63, 0.44, cote * 0.18), V(-b, 0.16, cote * 0.3), 0.009, matAcier));
   }
-  // Carénage avant et plaque de direction, avec sa plaque de numéro.
-  const nez = poser(moulee(0.36, 0.14, 0.62, 0.06, matCoque), a + 0.2, 0.16, 0);
+  // Pare-chocs enveloppant d'un seul tenant, comme sur un kart de location,
+  // et ses pattes de fixation au châssis.
+  {
+    const xAv = a + 0.42;
+    const xAr = -b - 0.32;
+    const demi = 0.68;
+    const r = 0.17;
+    const points = [];
+    for (const [cx, cz, depart] of [[xAv - r, demi - r, 0], [xAr + r, demi - r, 1], [xAr + r, -demi + r, 2], [xAv - r, -demi + r, 3]]) {
+      for (let k = 0; k <= 4; k++) {
+        const angle = (depart + k / 4) * (Math.PI / 2);
+        points.push(V(cx + r * Math.cos(angle), 0.135, cz + r * Math.sin(angle)));
+      }
+    }
+    const courbe = new THREE.CatmullRomCurve3(points, true, "catmullrom", 0.1);
+    chassis.add(new THREE.Mesh(new THREE.TubeGeometry(courbe, 88, 0.055, 8, true), matNoir));
+    for (const cote of [-1, 1]) {
+      chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv - 0.03, 0.13, cote * 0.3), 0.012, matAcier));
+      chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr + 0.03, 0.135, cote * 0.3), 0.012, matAcier));
+      chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.03)), 0.012, matAcier));
+      // Ponton latéral profilé : plus étroit et plus bas aux deux bouts.
+      const ponton = profilee(0.82, 0.14, 0.23, 0.055, matCoque, (t, v) => {
+        const bout = Math.pow(Math.abs(2 * t - 1), 2.4);
+        v.z *= 1 - 0.45 * bout;
+        v.y = v.y * (1 - 0.35 * bout) - 0.02 * bout;
+      });
+      poser(ponton, 0.05, 0.145, cote * 0.53);
+    }
+  }
+  // Carénage avant profilé (il s'affine et plonge vers l'avant) et plaque de
+  // direction, avec sa plaque de numéro.
+  const nez = poser(
+    profilee(0.31, 0.15, 0.64, 0.06, matCoque, (t, v) => {
+      v.z *= 1 - 0.38 * t * t;
+      v.y = v.y * (1 - 0.3 * t) - 0.035 * t * t;
+    }),
+    a + 0.285,
+    0.16,
+    0,
+  );
   nez.rotation.z = 0.12;
   const plaque = poser(moulee(0.04, 0.27, 0.3, 0.018, matCoque), 0.47, 0.4, 0);
   plaque.rotation.z = 0.5;
-  const numero = poser(moulee(0.006, 0.15, 0.19, 0.002, matCasque), 0.49, 0.412, 0);
-  numero.rotation.z = 0.5;
+  // Numéro de course : choisi pour le jeu, sans rapport avec un kart réel.
+  const toileNumero = document.createElement("canvas");
+  toileNumero.width = 128;
+  toileNumero.height = 96;
+  const dessin = toileNumero.getContext("2d");
+  dessin.fillStyle = "#f2f2ee";
+  dessin.fillRect(0, 0, 128, 96);
+  dessin.fillStyle = "#15171a";
+  dessin.font = "bold 76px system-ui, sans-serif";
+  dessin.textAlign = "center";
+  dessin.textBaseline = "middle";
+  dessin.fillText("35", 64, 52);
+  const textureNumero = new THREE.CanvasTexture(toileNumero);
+  textureNumero.colorSpace = THREE.SRGBColorSpace;
+  const numero = poser(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: textureNumero, roughness: 0.5 })), 0.492, 0.414, 0);
+  numero.rotation.order = "ZYX";
+  numero.rotation.set(0, Math.PI / 2, 0.5);
 
   // Siège, moteur, réservoir.
   poser(moulee(0.42, 0.05, 0.4, 0.02, matNoir), -0.3, 0.11, 0);
@@ -196,7 +289,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   chassis.add(supportVolant);
   const volant = new THREE.Group();
   supportVolant.add(volant);
-  const jante = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.017, 10, 32), matNoir);
+  const jante = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.019, 12, 36), matNoir);
   volant.add(jante);
   for (const angle of [0, Math.PI, -Math.PI / 2]) {
     const branche = boite(0.14, 0.03, 0.008, matAcier);
@@ -204,9 +297,13 @@ export function construireModele(cfg, { ombres = true } = {}) {
     branche.rotation.z = angle;
     volant.add(branche);
   }
-  const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 20), matNoir);
+  const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.024, 20), matNoir);
   moyeu.rotation.x = Math.PI / 2;
   volant.add(moyeu);
+  const ecrouVolant = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 6), matAcier);
+  ecrouVolant.rotation.x = Math.PI / 2;
+  ecrouVolant.position.z = 0.016;
+  volant.add(ecrouVolant);
 
   // Tableau de bord : petit écran fixé sur la colonne, juste au-dessus de la
   // jante du volant pour rester lisible depuis le siège.
@@ -253,9 +350,12 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const hanche = new THREE.Vector3(-0.32, 0.2, cote * 0.12);
     const genou = new THREE.Vector3(0.12, 0.34, cote * 0.23);
     const pied = new THREE.Vector3(0.62, 0.13, cote * 0.2);
-    chassis.add(tube(hanche, genou, 0.062, matCombi), tube(genou, pied, 0.05, matCombi));
+    chassis.add(fuseau(hanche, genou, 0.075, 0.058, matCombi), fuseau(genou, pied, 0.055, 0.04, matCombi));
+    const rotule = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), matCombi);
+    rotule.position.copy(genou);
+    chassis.add(rotule);
     const chaussure = moulee(0.2, 0.075, 0.09, 0.03, matGant);
-    chaussure.position.set(0.68, 0.14, cote * 0.2);
+    chaussure.position.set(0.665, 0.15, cote * 0.2);
     chaussure.rotation.z = 0.7;
     chassis.add(chaussure);
   }

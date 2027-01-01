@@ -3,6 +3,14 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.5 (1er janvier 2027)
+
+- Kart plus réaliste : pare-chocs enveloppant d'un seul tenant, châssis tubulaire avec
+  traverses, train avant (traverse, axes de pivot, biellettes), pédales, haubans du siège,
+  carénage avant et pontons profilés et lisses, jambes galbées avec genoux, écrou de volant,
+  plaque de numéro (numéro choisi pour le jeu).
+- Reflets du ciel réservés aux matières brillantes du kart.
+
 ## 0.4.4 (1er janvier 2027)
 
 - Luminosité : scène plus claire (exposition, lumière du ciel et soleil relevés), sans
