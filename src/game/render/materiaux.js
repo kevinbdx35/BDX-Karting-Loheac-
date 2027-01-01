@@ -29,6 +29,8 @@ export function materiauxKart() {
     // éclaircit la bande de roulement, usée et poussiéreuse.
     pneu: new THREE.MeshStandardMaterial({ color: 0x454546, map: texturePneu(), roughness: 0.88 }),
     combinaison: new THREE.MeshStandardMaterial({ color: 0x2d3742, normalMap: tissu, normalScale: pente(0.9), roughness: 0.9 }),
+    // Empiècements de couleur de la combinaison.
+    combiVive: new THREE.MeshStandardMaterial({ color: 0xd24a22, normalMap: tissu, normalScale: pente(0.7), roughness: 0.88 }),
     // Revêtement noir de la jante du volant.
     cuir: new THREE.MeshStandardMaterial({ color: 0x1d1e21, normalMap: cuir, normalScale: pente(0.7), roughness: 0.58 }),
     // Revêtement rouge de la jante du volant.
@@ -40,7 +42,7 @@ export function materiauxKart() {
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
-  for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
+  for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.combiVive, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
   return m;
 }
 

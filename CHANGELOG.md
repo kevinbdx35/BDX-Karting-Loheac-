@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.26 (1er janvier 2027)
+
+- Pilote (vue extérieure) : casque intégral avec visière, aérations et décor, buste et épaules
+  modelés, combinaison à empiècements orange.
+
 ## 0.5.25 (1er janvier 2027)
 
 - Arbres : trois silhouettes différentes au lieu d'une seule, et de vrais buissons pour les haies

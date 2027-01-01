@@ -16,6 +16,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { materiauxKart } from "../render/materiaux.js";
+import { construireBuste, construireCasque } from "./pilote.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
@@ -561,7 +562,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   };
   // CylinderGeometry(rayon du haut, rayon du bas) : le « haut » est du côté
   // du point d'arrivée (coude pour le bras, poignet pour l'avant-bras).
-  const bras = mains.map(() => membre(0.034, 0.04));
+  const bras = mains.map(() => membre(0.036, 0.05));
   const avantBras = mains.map(() => membre(0.024, 0.033));
   // Manchette du gant, par-dessus la manche : évasée, avec un ourlet.
   const manchettes = mains.map(() => {
@@ -591,35 +592,14 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chaussure.rotation.z = 0.7;
     chassis.add(chaussure);
   }
-  const buste = moulee(0.24, 0.5, 0.38, 0.1, matCombi);
-  buste.position.set(-0.47, 0.44, 0);
-  buste.rotation.z = 0.28;
-  // Épaules et cou : le buste se raccorde aux bras et au casque.
-  const hautDuCorps = new THREE.Group();
-  for (const epaule of epaules) {
-    const rond = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), matCombi);
-    rond.position.copy(epaule);
-    hautDuCorps.add(rond);
-  }
-  const cou = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.1, 12), matCombi);
-  cou.position.set(-0.46, 0.7, 0);
-  hautDuCorps.add(cou);
-  // Casque intégral : calotte légèrement allongée, visière sombre, mentonnière.
-  const casque = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 16), matCasque);
-  casque.scale.set(1.08, 1, 0.95);
+  const hautDuCorps = construireBuste(M, epaules);
+  const casque = construireCasque(M);
   casque.position.set(-0.45, 0.83, 0);
-  const matVisiere = M.visiere;
-  // Bande de sphère tournée vers l'avant (+x correspond à phi = pi).
-  const visiere = new THREE.Mesh(new THREE.SphereGeometry(0.138, 18, 6, Math.PI - 1.05, 2.1, 1.12, 0.5), matVisiere);
-  visiere.scale.set(1.08, 1, 0.95);
-  visiere.position.copy(casque.position);
-  const menton = moulee(0.07, 0.06, 0.17, 0.028, matCasque);
-  menton.position.set(-0.335, 0.755, 0);
-  hautDuCorps.add(menton);
-  chassis.add(buste, casque, visiere, hautDuCorps);
+  chassis.add(hautDuCorps, casque);
 
+  fusionner(casque);
   fusionner(hautDuCorps);
-  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes, buste, casque, visiere]);
+  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes]);
   fusionner(volant, [...mains, dalle]);
 
   chassis.traverse((o) => {
@@ -636,7 +616,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     roues,
     rayons: [0.125, 0.125, 0.14, 0.14],
     ecran: { canvas, ctx: canvas.getContext("2d"), texture },
-    vueExterieure: [buste, casque, visiere, hautDuCorps],
+    vueExterieure: [casque, hautDuCorps],
     mains,
     poignets,
     manchettes,
