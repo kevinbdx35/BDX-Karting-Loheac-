@@ -39,6 +39,30 @@ function feuillage(detail, graine) {
   return g;
 }
 
+// Deux panneaux verticaux croisés, de côté 1, posés au sol. Chaque panneau
+// montre une région [u0, u1, v0, v1] de l'image ; `axe` est la position du
+// tronc dans cette région (0 à 1), placée sur l'axe vertical commun.
+function panneauxCroises(...regions) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  regions.forEach(([u0, u1, v0, v1, axe], k) => {
+    const c = Math.cos((k * Math.PI) / regions.length);
+    const s = Math.sin((k * Math.PI) / regions.length);
+    const g = -axe;
+    const d = 1 - axe;
+    pos.push(g * c, 0, g * s, d * c, 0, d * s, d * c, 1, d * s, g * c, 1, g * s);
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function construireDecor(piste, textures, { ombres = true, densite = 1 } = {}) {
   const groupe = new THREE.Group();
   groupe.name = "decor";
@@ -113,7 +137,28 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
   const couleur = new THREE.Color();
 
   const listeArbres = garder(arbres);
-  if (listeArbres.length) {
+  const photoArbre = textures.photos?.arbre ? textures.arbre : null;
+  // Arbres et haies photographiés : deux panneaux croisés par plante, portant
+  // les deux vues d'un vrai arbre. Le bord des feuilles est découpé par la
+  // transparence de l'image ; la lumière est déjà dans la photo.
+  const matPlante = photoArbre && new THREE.MeshBasicMaterial({ map: photoArbre, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide });
+  const planter = (liste, geometrie, taille) => {
+    const plantes = new THREE.InstancedMesh(geometrie, matPlante, liste.length);
+    liste.forEach(([x, z, t], i) => {
+      q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);
+      const [l, h] = taille(t);
+      matrice.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(l, h, l));
+      plantes.setMatrixAt(i, matrice);
+      const clair = 0.82 + rnd() * 0.3;
+      plantes.setColorAt(i, couleur.setRGB(clair * (0.94 + rnd() * 0.1), clair, clair * (0.9 + rnd() * 0.1)));
+    });
+    plantes.castShadow = ombres;
+    groupe.add(plantes);
+  };
+  if (photoArbre && listeArbres.length) {
+    // Le tronc est à 53,7 % de la largeur de la première vue, au milieu de la seconde.
+    planter(listeArbres, panneauxCroises([0, 0.5, 0, 1, 0.537], [0.5, 1, 0, 1, 0.504]), (t) => [10.4 * t * (0.9 + rnd() * 0.25), 10.4 * t * (0.9 + rnd() * 0.25)]);
+  } else if (listeArbres.length) {
     const troncs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.3, 1, 7), new THREE.MeshLambertMaterial({ color: 0x4f4133 }), listeArbres.length);
     const houppiers = new THREE.InstancedMesh(feuillage(2, 1.7), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeArbres.length);
     // Second volume, décalé : la silhouette n'est plus une boule.
@@ -140,7 +185,10 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
   }
 
   const listeBuissons = garder(buissons);
-  if (listeBuissons.length) {
+  if (photoArbre && listeBuissons.length) {
+    // Haies : un morceau du houppier de la même photo.
+    planter(listeBuissons, panneauxCroises([0.04, 0.47, 0.36, 0.76, 0.5], [0.56, 0.93, 0.34, 0.74, 0.5]), (t) => [3.8 * t, 2.7 * t]);
+  } else if (listeBuissons.length) {
     const haie = new THREE.InstancedMesh(feuillage(2, 2.9), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeBuissons.length);
     listeBuissons.forEach(([x, z, t], i) => {
       q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);

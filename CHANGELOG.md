@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.5 (1er janvier 2027)
+
+- Arbres et haies photographiés : deux vues détourées du modèle « Jacaranda Tree » (Rico
+  Cilliers, Poly Haven, licence CC0), plaquées sur des panneaux croisés. Cinq fois moins de
+  triangles à l'écran. Repli sur les volumes dessinés par le code si l'image ne se charge pas.
+
 ## 0.5.4 (1er janvier 2027)
 
 - Herbe photographiée : « Sparse Grass », Amal Kumar, Poly Haven, licence CC0, reverdie et

@@ -5,13 +5,17 @@
 //              teinte neutralisée et éclaircie pour un enrobé usé.
 //   herbe    : « Sparse Grass », Amal Kumar. Image de 2 m de côté, reverdie
 //              et éclaircie (l'original est une herbe sèche sur terre).
+//   arbre    : deux vues détourées du modèle « Jacaranda Tree », Rico Cilliers
+//              (conseil : Rob Tuytel), rendues par nos soins, feuillage ravivé.
 
 import * as THREE from "three";
 
 // Taille réelle du motif, en mètres : le maillage règle ses UV dessus.
 export const MOTIF = { asphalte: 3, herbe: 4 };
 
-const FICHIERS = { asphalte: "textures/asphalte.jpg", herbe: "textures/herbe.jpg" };
+const FICHIERS = { asphalte: "textures/asphalte.jpg", herbe: "textures/herbe.jpg", arbre: "textures/arbre.webp" };
+// Images détourées : pas de répétition, sinon le bord opposé déborde.
+const DETOUREES = new Set(["arbre"]);
 
 export async function chargerPhotos(base, textures, anisotropie = 8) {
   const chargeur = new THREE.TextureLoader();
@@ -20,9 +24,9 @@ export async function chargerPhotos(base, textures, anisotropie = 8) {
       try {
         const t = await chargeur.loadAsync(base + fichier);
         t.colorSpace = THREE.SRGBColorSpace;
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (!DETOUREES.has(nom)) t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = anisotropie;
-        textures[nom].dispose();
+        textures[nom]?.dispose();
         textures[nom] = t;
         textures.photos[nom] = true;
       } catch (erreur) {

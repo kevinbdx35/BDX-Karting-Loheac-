@@ -70,6 +70,7 @@ GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envo
 - Ciel : « Kloofendal 48d Partly Cloudy (Pure Sky) », Greg Zaal et Jarod Guest, Poly Haven, CC0.
 - Asphalte : « Asphalt Pit Lane », Dimitrios Savva, Poly Haven, CC0.
 - Herbe : « Sparse Grass », Amal Kumar, Poly Haven, CC0.
+- Arbres et haies : vues du modèle « Jacaranda Tree », Rico Cilliers, Poly Haven, CC0.
 - Autres textures : générées par le jeu.
 
 ## Licence
