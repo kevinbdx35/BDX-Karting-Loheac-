@@ -6,7 +6,7 @@
 // une peinture métallisée : peu de métal, mais une couche de vernis.
 
 import * as THREE from "three";
-import { reliefCuir, reliefTissu, texturePneu } from "./grain.js";
+import { reliefCuir, reliefPlastique, reliefTissu, textureCeinture, texturePneu } from "./grain.js";
 
 export function materiauxKart() {
   const cuir = reliefCuir();
@@ -19,6 +19,8 @@ export function materiauxKart() {
     casque: new THREE.MeshPhysicalMaterial({ color: 0xeef2f4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
     visiere: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 }),
     plastique: new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.7 }),
+    // Ceinture de protection : plastique rayé, en modules.
+    ceinture: new THREE.MeshStandardMaterial({ color: 0x3e3f41, map: textureCeinture(), normalMap: reliefPlastique(), normalScale: pente(0.5), roughness: 0.66 }),
     acier: new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.35, metalness: 0.8 }),
     jante: new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.7 }),
     moteur: new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.55, metalness: 0.6 }),
@@ -38,7 +40,7 @@ export function materiauxKart() {
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
-  for (const mat of [m.plastique, m.pneu, m.combinaison, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
+  for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
   return m;
 }
 

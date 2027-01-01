@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.16 (1er janvier 2027)
+
+- Carénage de direction en coque galbée, plaque de numéro qui suit la courbe, vis, raidisseur et
+  pattes de fixation ; câble de gaz et commande de frein le long du plancher.
+- Ceinture de protection : plastique grainé et rayé, en modules séparés par des joints.
+
 ## 0.5.15 (1er janvier 2027)
 
 - Mains remodelées : doigts enroulés sur la jante, dos de la main, pouce posé côté pilote, gants

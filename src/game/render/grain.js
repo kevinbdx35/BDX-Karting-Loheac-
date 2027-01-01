@@ -104,3 +104,63 @@ export function texturePneu() {
   t.anisotropy = 8;
   return t;
 }
+
+// Ceinture de protection : polyéthylène noir grainé, rayé par les contacts,
+// en modules séparés par un joint (un joint par répétition). En travers (v),
+// la poussière se dépose sur le dessus.
+export function textureCeinture() {
+  const rnd = hasard(5309);
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 128;
+  const x = c.getContext("2d");
+  x.fillStyle = "#8c8c8c";
+  x.fillRect(0, 0, 1024, 128);
+  for (let i = 0; i < 5000; i++) {
+    const v = 110 + Math.floor(rnd() * 70);
+    x.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    x.fillRect(rnd() * 1024, rnd() * 128, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+  }
+  // Rayures, surtout dans le sens de la longueur, et frottements plus larges.
+  for (let i = 0; i < 90; i++) {
+    const clair = rnd() < 0.7;
+    x.strokeStyle = clair ? `rgba(205,203,198,${0.1 + rnd() * 0.3})` : `rgba(40,40,40,${0.15 + rnd() * 0.3})`;
+    x.lineWidth = 0.5 + rnd() * 1.1;
+    const px = rnd() * 1024;
+    const py = rnd() * 128;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + 20 + rnd() * 130, py + (rnd() - 0.5) * 14);
+    x.stroke();
+  }
+  for (let i = 0; i < 14; i++) {
+    const px = rnd() * 1024;
+    const py = rnd() * 128;
+    const r = 10 + rnd() * 26;
+    const d = x.createRadialGradient(px, py, 0, px, py, r);
+    d.addColorStop(0, `rgba(190,184,172,${0.1 + rnd() * 0.14})`);
+    d.addColorStop(1, "rgba(190,184,172,0)");
+    x.fillStyle = d;
+    x.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  x.fillStyle = "rgba(12,12,12,0.95)";
+  x.fillRect(0, 0, 4, 128);
+  x.fillStyle = "rgba(200,200,200,0.35)";
+  x.fillRect(4, 0, 3, 128);
+  x.fillRect(1020, 0, 3, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 1);
+  t.anisotropy = 8;
+  return t;
+}
+
+// Grain moulé d'un plastique mat.
+export function reliefPlastique() {
+  const rnd = hasard(97);
+  const h = Float32Array.from({ length: 64 * 64 }, () => rnd());
+  const t = relief(64, 64, 0.55, (u, v) => h[Math.floor(v * 64) * 64 + Math.floor(u * 64)]);
+  t.repeat.set(110, 7);
+  return t;
+}

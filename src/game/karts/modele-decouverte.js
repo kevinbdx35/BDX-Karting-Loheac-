@@ -241,7 +241,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const ceinture = new THREE.TubeGeometry(courbe, 88, 0.046, 10, true);
     ceinture.translate(0, -0.135, 0).scale(1, 2.15, 1).translate(0, 0.142, 0);
     ceinture.computeVertexNormals();
-    chassis.add(new THREE.Mesh(ceinture, matNoir));
+    chassis.add(new THREE.Mesh(ceinture, M.ceinture));
     // Inserts de couleur dans la ceinture, à l'avant et sur les flancs.
     for (const z of [-0.4, -0.16, 0.16, 0.4]) {
       const insert = poser(moulee(0.014, 0.05, 0.15, 0.006, matCoque), xAv + 0.04, 0.125, z);
@@ -275,8 +275,55 @@ export function construireModele(cfg, { ombres = true } = {}) {
     0,
   );
   nez.rotation.z = 0.12;
-  const plaque = poser(moulee(0.04, 0.27, 0.3, 0.018, matCoque), 0.47, 0.4, 0);
-  plaque.rotation.z = 0.5;
+  // Carénage de direction : coque galbée, plus étroite en haut, dont les
+  // flancs reviennent vers le pilote.
+  // `creux` donne le galbe : position en x d'un point (y, z) de la coque.
+  const H = 0.3;
+  const P = 0.33;
+  const creux = (y, z) => -1.7 * z * z - 0.045 * Math.pow(Math.max(0, y / H + 0.5), 4);
+  const ancrePlaque = V(0.475, 0.4, 0);
+  const axeZ = V(0, 0, 1);
+  const surPlaque = (maillage, x, y, z) => {
+    maillage.position.set(creux(y, z) + x, y, z).applyAxisAngle(axeZ, 0.5).add(ancrePlaque);
+    maillage.rotation.z += 0.5;
+    chassis.add(maillage);
+    return maillage;
+  };
+  {
+    const brut = new THREE.BoxGeometry(0.016, H, P, 1, 14, 16);
+    brut.deleteAttribute("normal");
+    brut.deleteAttribute("uv");
+    const g = mergeVertices(brut, 1e-5);
+    const pos = g.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      const ny = pos.getY(k) / (H / 2);
+      const nz = pos.getZ(k) / (P / 2);
+      // Coins arrondis, puis côtés resserrés vers le haut, puis galbe.
+      const y = pos.getY(k) * (1 - 0.1 * Math.pow(Math.abs(nz), 6));
+      const z = pos.getZ(k) * (1 - 0.1 * Math.pow(Math.abs(ny), 6)) * (0.94 - 0.14 * ny);
+      pos.setXYZ(k, pos.getX(k) + creux(y, z), y, z);
+    }
+    g.computeVertexNormals();
+    const coque = new THREE.Mesh(g, matCoque);
+    coque.position.copy(ancrePlaque);
+    coque.rotation.z = 0.5;
+    chassis.add(coque);
+  }
+  // Côté pilote : raidisseur noir, vis et pattes qui tiennent le carénage.
+  surPlaque(moulee(0.012, 0.022, 0.2, 0.005, matNoir), -0.018, -0.07, 0);
+  for (const cote of [-1, 1]) {
+    for (const [y, z] of [[0.06, 0.085], [-0.07, 0.085]]) {
+      const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.008, 6), matAcier);
+      vis.rotation.z = Math.PI / 2;
+      surPlaque(vis, -0.01, y, cote * z);
+    }
+    chassis.add(tube(V(0.485, 0.315, cote * 0.085), V(0.53, 0.08, cote * 0.16), 0.008, matAcier));
+  }
+  // Câble de gaz (à droite) et commande de frein (à gauche), le long du plancher.
+  for (const [cote, rayon] of [[1, 0.0045], [-1, 0.006]]) {
+    const trajet = new THREE.CatmullRomCurve3([V(0.74, 0.15, cote * 0.2), V(0.6, 0.09, cote * 0.235), V(0.3, 0.085, cote * 0.245), V(-0.05, 0.09, cote * 0.25), V(-0.3, 0.13, cote * 0.27)]);
+    chassis.add(new THREE.Mesh(new THREE.TubeGeometry(trajet, 24, rayon, 6), cote > 0 ? matNoir : matAcier));
+  }
   // Numéro de course : choisi pour le jeu, sans rapport avec un kart réel.
   const toileNumero = document.createElement("canvas");
   toileNumero.width = 128;
@@ -291,9 +338,12 @@ export function construireModele(cfg, { ombres = true } = {}) {
   dessin.fillText("35", 64, 52);
   const textureNumero = new THREE.CanvasTexture(toileNumero);
   textureNumero.colorSpace = THREE.SRGBColorSpace;
-  const numero = poser(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: textureNumero, roughness: 0.5 })), 0.492, 0.414, 0);
-  numero.rotation.order = "ZYX";
-  numero.rotation.set(0, Math.PI / 2, 0.5);
+  // La plaque épouse le galbe du carénage.
+  const geoNumero = new THREE.PlaneGeometry(0.19, 0.143, 12, 6).rotateY(Math.PI / 2);
+  const posNumero = geoNumero.attributes.position;
+  for (let k = 0; k < posNumero.count; k++) posNumero.setX(k, creux(posNumero.getY(k) + 0.015, posNumero.getZ(k)) - creux(0.015, 0) + 0.011);
+  geoNumero.computeVertexNormals();
+  surPlaque(new THREE.Mesh(geoNumero, new THREE.MeshStandardMaterial({ map: textureNumero, roughness: 0.5 })), 0, 0.015, 0);
 
   // Réservoir blanc translucide des karts de location, entre les jambes, avec
   // son bouchon.
