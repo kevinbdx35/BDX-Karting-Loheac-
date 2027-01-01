@@ -225,35 +225,47 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     groupe.add(gomme);
   }
 
-  // Bas-côtés : bande de terre qui se fond dans l'herbe, au bord de
-  // l'asphalte ou derrière les vibreurs.
+  // Bas-côtés : bande de terre et d'herbe rase, de largeur irrégulière, au
+  // bord de l'asphalte ou derrière les vibreurs. Elle porte la même texture
+  // que l'herbe (mêmes coordonnées : aucun raccord visible), teintée terre
+  // près de la piste puis fondue dans la pelouse.
   {
     const pos = [];
     const teinte = [];
+    const uvs = [];
     const idx = [];
     for (const [cote, drapeaux] of [[1, piste.vibreurD], [-1, piste.vibreurG]]) {
       const base = pos.length / 3;
       for (let i = 0; i < n; i++) {
         const depart = demiLargeur[i] + (drapeaux[i] ? D.vibreurLargeur : 0) - 0.05;
-        const a = bord(i, cote * depart);
-        const b = bord(i, cote * (depart + 0.9));
-        pos.push(a[0], -0.001, a[1], b[0], -0.001, b[1]);
-        teinte.push(0.42, 0.39, 0.27, 0.85, 0.36, 0.4, 0.22, 0);
+        const large = 0.55 + 0.5 * Math.abs(Math.sin(i * 0.13 + cote)) + 0.4 * Math.abs(Math.sin(i * 0.047 + 2 * cote));
+        const grain = 0.5 + 0.5 * Math.sin(i * 0.61 + cote * 1.7);
+        const pts = [bord(i, cote * depart), bord(i, cote * (depart + large * (0.35 + 0.2 * grain))), bord(i, cote * (depart + large))];
+        for (const p of pts) {
+          pos.push(p[0], -0.001, p[1]);
+          uvs.push(p[0] / 1800, p[1] / 1800);
+        }
+        // Terre poussiéreuse au bord, herbe jaunie ensuite, puis transparence.
+        teinte.push(1.26, 0.84, 1.2, 1, 1.08 + 0.1 * grain, 0.84, 0.9, 0.62 + 0.3 * grain, 1, 0.92, 0.85, 0);
       }
       for (let i = 0; i < n; i++) {
-        const a = base + i * 2;
-        const b = base + ((i + 1) % n) * 2;
-        if (cote > 0) idx.push(a, a + 1, b, a + 1, b + 1, b);
-        else idx.push(a + 1, a, b + 1, a, b, b + 1);
+        const a = base + i * 3;
+        const b = base + ((i + 1) % n) * 3;
+        for (const k of [0, 1]) {
+          if (cote > 0) idx.push(a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k);
+          else idx.push(a + k + 1, a + k, b + k + 1, a + k, b + k, b + k + 1);
+        }
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(teinte, 4));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const basCote = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    const basCote = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: textures.herbe, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     basCote.receiveShadow = ombres;
+    basCote.name = "bas-cotes";
     groupe.add(basCote);
   }
 
