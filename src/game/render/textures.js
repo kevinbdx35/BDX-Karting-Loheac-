@@ -243,5 +243,5 @@ export function creerTextures(anisotropie) {
   const ciel = finir(cc, { repeter: false, anisotropie: 1 });
   ciel.mapping = THREE.EquirectangularReflectionMapping;
 
-  return { asphalte, herbe, barriere, damier, ciel, gomme, vibreur, grillage, bardage, lointain, couleurHorizon: 0xd3dfe6 };
+  return { asphalte, herbe, barriere, damier, ciel, gomme, vibreur, grillage, bardage, lointain, couleurHorizon: 0xd3dfe6, photos: {} };
 }

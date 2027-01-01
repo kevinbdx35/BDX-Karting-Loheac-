@@ -38,9 +38,14 @@ Ciel (public/ciel)
   https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky. CC0 (domaine public).
   kloofendal-1k.hdr, kloofendal-4k.jpg (image réduite).
 
-Textures et modèles 3D
+Textures photographiques (public/textures)
+- « Asphalt Pit Lane », Dimitrios Savva, Poly Haven,
+  https://polyhaven.com/a/asphalt_pit_lane. CC0 (domaine public).
+  asphalte.jpg (teinte et luminosité retouchées).
+
+Autres textures et modèles 3D
 - Générés par le code du jeu : aucun modèle de tiers, et aucune image de tiers en dehors
-  du ciel ci-dessus.
+  du ciel et des textures ci-dessus.
 
 Bibliothèques et polices
 - three.js : licence MIT. Il contient earcut, de Mapbox : licence ISC.

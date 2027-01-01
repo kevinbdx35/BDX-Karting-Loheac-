@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.1 (1er janvier 2027)
+
+- Asphalte photographié : « Asphalt Pit Lane », Dimitrios Savva, Poly Haven, licence CC0,
+  teinte neutralisée et éclaircie. Repli sur l'asphalte dessiné par le code si l'image ne
+  se charge pas.
+
 ## 0.5.0 (1er janvier 2027)
 
 - Ciel photographié à la place du ciel dessiné par le code : « Kloofendal 48d Partly Cloudy

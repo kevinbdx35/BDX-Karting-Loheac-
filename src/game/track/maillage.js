@@ -4,6 +4,7 @@
 // long de son axe : aucun raccord.
 
 import * as THREE from "three";
+import { MOTIF } from "../render/photos.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner } from "./track.js";
 import { positionGrille } from "./grille.js";
@@ -98,10 +99,12 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     groupe.add(m);
   });
 
-  // Asphalte de la boucle.
+  // Asphalte de la boucle. La photo couvre une surface plus petite que la
+  // texture dessinée : ses UV sont resserrés pour garder un grain à l'échelle.
+  const uvAsphalte = textures.photos?.asphalte ? { pasUv: MOTIF.asphalte, largeurUv: 2.6 } : { pasUv: 6, largeurUv: 1.5 };
   const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, roughness: 0.9, metalness: 0, ...dessus });
   const asphalte = new THREE.Mesh(
-    ruban(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), { ferme: true, pasUv: 6, largeurUv: 1.5 }),
+    ruban(tous.map((i) => bord(i, -demiLargeur[i])), tous.map((i) => bord(i, demiLargeur[i])), { ferme: true, ...uvAsphalte }),
     matAsphalte,
   );
   asphalte.receiveShadow = ombres;

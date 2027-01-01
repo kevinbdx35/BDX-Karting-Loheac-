@@ -1,0 +1,31 @@
+// Textures photographiques (Poly Haven, licence CC0). Chacune remplace une
+// texture dessinée par le code ; si elle ne se charge pas, celle-ci reste.
+//
+//   asphalte : « Asphalt Pit Lane », Dimitrios Savva. Image de 2 m de côté,
+//              teinte neutralisée et éclaircie pour un enrobé usé.
+
+import * as THREE from "three";
+
+// Taille réelle du motif, en mètres : le maillage règle ses UV dessus.
+export const MOTIF = { asphalte: 3 };
+
+const FICHIERS = { asphalte: "textures/asphalte.jpg" };
+
+export async function chargerPhotos(base, textures, anisotropie = 8) {
+  const chargeur = new THREE.TextureLoader();
+  await Promise.all(
+    Object.entries(FICHIERS).map(async ([nom, fichier]) => {
+      try {
+        const t = await chargeur.loadAsync(base + fichier);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = anisotropie;
+        textures[nom].dispose();
+        textures[nom] = t;
+        textures.photos[nom] = true;
+      } catch (erreur) {
+        console.warn(`Texture photographique indisponible (${nom}) :`, erreur);
+      }
+    }),
+  );
+}

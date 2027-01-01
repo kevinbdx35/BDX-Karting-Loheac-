@@ -13,6 +13,7 @@ import { construireModele } from "./karts/modele-decouverte.js";
 import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
 import { chargerCiel } from "./render/ciel.js";
+import { chargerPhotos } from "./render/photos.js";
 import { creerCameras } from "./camera/cameras.js";
 import { creerCommandes } from "./input/commandes.js";
 import { creerEntrainement } from "./modes/entrainement.js";
@@ -33,6 +34,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
   surEtape("Piste et décor");
   await souffler();
   const textures = creerTextures(8);
+  await chargerPhotos(base, textures);
   const { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer, qualite: q } = creerScene(canvas, textures, qualite, await chargerCiel(base));
   const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
   scene.add(maillage);
