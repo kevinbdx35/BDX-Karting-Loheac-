@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.3 (1er janvier 2027)
+
+- Extérieur du kart rapproché d'un kart de location, d'après photos : ceinture de protection
+  large et plate avec inserts orange, plaque de numéro sombre à chiffres blancs, réservoir
+  blanc entre les jambes, liserés blancs sur les pontons. Aucun logo de marque.
+
 ## 0.5.2 (1er janvier 2027)
 
 - Volant refait d'après des photos de karts : jante épaisse bicolore noire et rouge,

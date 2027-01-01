@@ -185,7 +185,18 @@ export function construireModele(cfg, { ombres = true } = {}) {
       }
     }
     const courbe = new THREE.CatmullRomCurve3(points, true, "catmullrom", 0.1);
-    chassis.add(new THREE.Mesh(new THREE.TubeGeometry(courbe, 88, 0.055, 8, true), matNoir));
+    // Ceinture de protection des karts de location : une large bande plate,
+    // pas un tube rond. Le tube est étiré en hauteur.
+    const ceinture = new THREE.TubeGeometry(courbe, 88, 0.046, 10, true);
+    ceinture.translate(0, -0.135, 0).scale(1, 2.15, 1).translate(0, 0.142, 0);
+    ceinture.computeVertexNormals();
+    chassis.add(new THREE.Mesh(ceinture, matNoir));
+    // Inserts de couleur dans la ceinture, à l'avant et sur les flancs.
+    for (const z of [-0.4, -0.16, 0.16, 0.4]) {
+      const insert = poser(moulee(0.014, 0.05, 0.15, 0.006, matCoque), xAv + 0.04, 0.125, z);
+      insert.rotation.x = Math.sign(z) * 0.32;
+    }
+    for (const cote of [-1, 1]) for (const x of [0.55, -0.1, -0.62]) poser(moulee(0.26, 0.045, 0.014, 0.006, matCoque), x, 0.15, cote * (demi + 0.04));
     for (const cote of [-1, 1]) {
       chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv - 0.03, 0.13, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr + 0.03, 0.135, cote * 0.3), 0.012, matAcier));
@@ -197,6 +208,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
         v.y = v.y * (1 - 0.35 * bout) - 0.02 * bout;
       });
       poser(ponton, 0.05, 0.145, cote * 0.53);
+      // Liseré blanc sur le dessus du ponton.
+      poser(moulee(0.46, 0.012, 0.085, 0.005, matCasque), 0.05, 0.212, cote * 0.53);
     }
   }
   // Carénage avant profilé (il s'affine et plonge vers l'avant) et plaque de
@@ -218,9 +231,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
   toileNumero.width = 128;
   toileNumero.height = 96;
   const dessin = toileNumero.getContext("2d");
-  dessin.fillStyle = "#f2f2ee";
+  dessin.fillStyle = "#1b1d21";
   dessin.fillRect(0, 0, 128, 96);
-  dessin.fillStyle = "#15171a";
+  dessin.fillStyle = "#f4f4f0";
   dessin.font = "bold 76px system-ui, sans-serif";
   dessin.textAlign = "center";
   dessin.textBaseline = "middle";
@@ -230,6 +243,11 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const numero = poser(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: textureNumero, roughness: 0.5 })), 0.492, 0.414, 0);
   numero.rotation.order = "ZYX";
   numero.rotation.set(0, Math.PI / 2, 0.5);
+
+  // Réservoir blanc translucide des karts de location, entre les jambes, avec
+  // son bouchon.
+  poser(moulee(0.24, 0.17, 0.17, 0.05, matCasque), 0.33, 0.17, 0);
+  poser(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 14), matNoir), 0.33, 0.265, 0);
 
   // Siège, moteur, réservoir.
   poser(moulee(0.42, 0.05, 0.4, 0.02, matNoir), -0.3, 0.11, 0);
