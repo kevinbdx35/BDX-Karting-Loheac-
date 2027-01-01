@@ -15,6 +15,7 @@ import { REGLAGES, BORNES } from "./render/reglages.js";
 import { PROFILS } from "./render/profils.js";
 import { creerAdaptation } from "./render/resolution.js";
 import { planterHerbe } from "./track/herbe.js";
+import { creerParticules } from "./render/particules.js";
 import { creerChronoGpu } from "./render/chrono-gpu.js";
 import { chargerCiel } from "./render/ciel.js";
 import { chargerPhotos } from "./render/photos.js";
@@ -62,6 +63,10 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   scene.add(modele.groupe);
   refleter(modele.groupe);
   const affichage = creerAffichage(modele, cfg);
+  const { avantCG, empattement, voie } = cfg.chassis;
+  const arriereCG = avantCG - empattement;
+  const particules = creerParticules(q.particules, [[avantCG, -voie * 0.44], [avantCG, voie * 0.44], [arriereCG, -voie / 2], [arriereCG, voie / 2]]);
+  scene.add(particules.points);
   const cameras = creerCameras(cfg, modele, redimensionner(), piste);
   affichage.vueCockpit(true);
   // Compile les shaders pendant le chargement : sans cela, la première image
@@ -147,6 +152,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     e.choc = 0;
     suivre(e.x, e.z);
     herbe?.suivre(e.x, e.z);
+    particules.mettreAJour(e, enPause ? 0 : dt);
     hud.mettreAJour(session, record);
     chronoGpu?.debut();
     rendu.render(scene, cameras.active);
@@ -162,6 +168,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     cfg,
     rendu,
     scene,
+    particules,
     profil: q,
     reglages: REGLAGES,
     bornes: BORNES,
@@ -190,10 +197,12 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     },
     recommencer() {
       session.recommencer();
+      particules.vider();
       hud.message("Nouvelle session", 2);
     },
     remettreEnPiste() {
       session.remettreEnPiste();
+      particules.vider();
     },
     record: () => record,
     basculerSon: () => audio?.basculer() ?? false,
@@ -220,6 +229,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
         }
       });
       textures.ciel.dispose();
+      particules.liberer();
       liberer(); // reflet du ciel préfiltré
       rendu.dispose();
       rendu.forceContextLoss(); // rend tout de suite la mémoire graphique

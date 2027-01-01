@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.29 (1er janvier 2027)
+
+- Particules : les roues soulèvent poussière et brins d'herbe hors piste, et les pneus arrière
+  fument quand ils glissent ou se bloquent. Nombre limité selon le profil, un seul appel de dessin,
+  aucun quand rien ne vole.
+
 ## 0.5.28 (1er janvier 2027)
 
 - Pilote : morphologie d'adulte sportif. Torse plus épais, épaules plus larges, bras et avant-bras
