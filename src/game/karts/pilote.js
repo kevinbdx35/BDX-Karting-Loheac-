@@ -117,18 +117,20 @@ export function construireCasque(M) {
 }
 
 // Coupes du buste, du bassin au col : [x, y, demi-profondeur, demi-largeur].
+// Adulte sportif en combinaison : 28 cm de profondeur de poitrine, taille un
+// peu plus étroite, dos appuyé au dossier, épaules avancées vers le volant.
 const COUPES = [
-  [-0.36, 0.13, 0.1, 0.15],
-  [-0.385, 0.22, 0.117, 0.17],
-  [-0.42, 0.32, 0.108, 0.158],
-  [-0.462, 0.42, 0.112, 0.174],
-  [-0.497, 0.51, 0.114, 0.2],
-  [-0.51, 0.575, 0.1, 0.238],
-  [-0.505, 0.617, 0.084, 0.222],
-  [-0.488, 0.648, 0.07, 0.145],
-  [-0.472, 0.674, 0.061, 0.082],
-  [-0.463, 0.7, 0.056, 0.06],
-  [-0.455, 0.75, 0.054, 0.056],
+  [-0.35, 0.13, 0.115, 0.165],
+  [-0.375, 0.22, 0.132, 0.178],
+  [-0.402, 0.31, 0.132, 0.18],
+  [-0.437, 0.41, 0.138, 0.203],
+  [-0.464, 0.5, 0.143, 0.224],
+  [-0.469, 0.57, 0.133, 0.238],
+  [-0.463, 0.62, 0.114, 0.226],
+  [-0.458, 0.655, 0.094, 0.165],
+  [-0.455, 0.685, 0.076, 0.1],
+  [-0.455, 0.715, 0.064, 0.068],
+  [-0.455, 0.755, 0.06, 0.062],
 ];
 const interpole = (t, k) => {
   const f = THREE.MathUtils.clamp(t, 0, 1) * (COUPES.length - 1);
@@ -152,7 +154,7 @@ function buste(a, t, e, cible) {
   );
 }
 
-export function construireBuste(M, epaules) {
+export function construireBuste(M) {
   const g = new THREE.Group();
   const bande = (a0, a1, t0, t1, e, mat, nu, nv, uv) => nappe((u, v, c) => buste(a1 + (a0 - a1) * u, t0 + (t1 - t0) * v, e, c), nu, nv, mat, uv);
   g.add(bande(0, Math.PI * 2, 0, 0.94, 0, M.combinaison, 32, 32, [2.2, 1.7]));
@@ -160,10 +162,29 @@ export function construireBuste(M, epaules) {
   for (const c of [-1, 1]) g.add(bande(c * (Math.PI / 2) - 0.42, c * (Math.PI / 2) + 0.42, 0.14, 0.5, 0.0025, M.combiVive, 8, 14, [0.5, 1.2]));
   g.add(bande(0, Math.PI * 2, 0.86, 1, 0.004, M.botte, 24, 4));
   g.add(bande(-0.022, 0.022, 0.12, 0.88, 0.003, M.botte, 2, 20));
-  for (const p of epaules) {
-    const rond = new THREE.Mesh(new THREE.SphereGeometry(0.0505, 16, 12), M.combinaison);
-    rond.position.copy(p);
-    g.add(rond);
-  }
   return g;
 }
+
+// Membre galbé de longueur 1, le long de y (-0.5 au départ, 0.5 à l'arrivée) :
+// `tendre` le met en place et à longueur. Rayons en mètres, tissu compris.
+function galbe(profil, plis) {
+  const courbe = new THREE.CatmullRomCurve3(profil.map(([y, r]) => new THREE.Vector3(r, y, 0)));
+  const g = new THREE.LatheGeometry(courbe.getPoints(16).map((p) => new THREE.Vector2(p.x, p.y)), 20);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * plis);
+  return g;
+}
+// De l'épaule au coude : deltoïde et biceps, puis le bras s'affine.
+export const galbeBras = () => galbe([[-0.5, 0.066], [-0.3, 0.0675], [0, 0.063], [0.3, 0.056], [0.5, 0.053]], 1.3);
+// Du coude au poignet : muscle près du coude, poignet serré dans le gant.
+export const galbeAvantBras = () => galbe([[-0.5, 0.053], [-0.28, 0.055], [0, 0.049], [0.24, 0.04], [0.5, 0.028]], 1.2);
+// Articulation : boule un peu plus petite que les membres qu'elle relie, aux
+// plis larges, pour qu'aucun raccord ne se lise.
+function boule(rayon) {
+  const g = new THREE.SphereGeometry(rayon, 20, 14);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5, uv.getY(i) * 0.3);
+  return g;
+}
+export const bouleEpaule = () => boule(0.0655);
+export const bouleCoude = () => boule(0.0518);

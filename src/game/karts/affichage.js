@@ -6,6 +6,7 @@ import { tendre } from "./modele-decouverte.js";
 import { formaterTemps } from "../timing/chrono.js";
 
 const main = new THREE.Vector3();
+const epaule = new THREE.Vector3();
 const coude = new THREE.Vector3();
 const axe = new THREE.Vector3();
 const pli = new THREE.Vector3();
@@ -64,7 +65,13 @@ export function creerAffichage(modele, cfg) {
         modele.chassis.worldToLocal(main);
         // Le coude se place pour que bras et avant-bras gardent leur
         // longueur : il plie vers le bas et l'extérieur.
-        const epaule = modele.epaules[i];
+        // Bras presque tendu (grand braquage) : l'épaule avance vers le
+        // volant, comme celle d'un vrai pilote, au lieu d'allonger le bras.
+        epaule.copy(modele.epaules[i]);
+        axe.subVectors(main, epaule);
+        const manque = axe.length() - modele.longueurBras * 0.97;
+        if (manque > 0) epaule.addScaledVector(axe.normalize(), Math.min(manque, modele.avanceEpaule));
+        modele.deltoides[i].position.copy(epaule);
         axe.subVectors(main, epaule);
         const d = axe.length();
         axe.divideScalar(d);

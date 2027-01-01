@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.28 (1er janvier 2027)
+
+- Pilote : morphologie d'adulte sportif. Torse plus épais, épaules plus larges, bras et avant-bras
+  galbés et raccourcis à des proportions réelles, jambes étoffées. À grand braquage, l'épaule avance
+  vers le volant au lieu d'allonger le bras.
+
 ## 0.5.27 (1er janvier 2027)
 
 - Moteur : cylindre à ailettes, lanceur, filtre à air, réservoir, pot d'échappement cerclé, chaîne

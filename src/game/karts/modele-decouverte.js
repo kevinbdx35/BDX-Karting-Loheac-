@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { materiauxKart } from "../render/materiaux.js";
 import { piecesMoteur } from "./moteur.js";
-import { construireBuste, construireCasque } from "./pilote.js";
+import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
@@ -70,7 +70,7 @@ function profilee(l, h, p, rayon, mat, profil) {
 
 // Membre galbé entre deux points : rayon différent à chaque bout.
 function fuseau(a, b, rayonA, rayonB, mat) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayonB, rayonA, 1, 12), mat);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayonB, rayonA, 1, 18), mat);
   tendre(m, a, b);
   return m;
 }
@@ -529,19 +529,19 @@ export function construireModele(cfg, { ombres = true } = {}) {
   }
   // Bras en deux segments articulés au coude (épaule, coude, poignet) : vus
   // du siège, seuls les avant-bras entrent dans le champ, comme en vrai.
-  const epaules = [new THREE.Vector3(-0.52, 0.57, -0.24), new THREE.Vector3(-0.52, 0.57, 0.24)];
-  const membre = (rayonHaut, rayonBas) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rayonHaut, rayonBas, 1, 12), matCombi);
+  const epaules = [new THREE.Vector3(-0.435, 0.585, -0.22), new THREE.Vector3(-0.435, 0.585, 0.22)];
+  const membre = (geometrie) => {
+    const m = new THREE.Mesh(geometrie, matCombi);
     chassis.add(m);
     return m;
   };
-  // CylinderGeometry(rayon du haut, rayon du bas) : le « haut » est du côté
-  // du point d'arrivée (coude pour le bras, poignet pour l'avant-bras).
-  const bras = mains.map(() => membre(0.036, 0.05));
-  const avantBras = mains.map(() => membre(0.024, 0.033));
+  const bras = mains.map(() => membre(galbeBras()));
+  const avantBras = mains.map(() => membre(galbeAvantBras()));
+  // Arrondi de l'épaule : il suit le bras quand elle avance vers le volant.
+  const deltoides = mains.map(() => membre(bouleEpaule()));
   // Manchette du gant, par-dessus la manche : évasée, avec un ourlet.
   const manchettes = mains.map(() => {
-    const profil = [[0.03, -0.5], [0.0362, -0.5], [0.0372, -0.45], [0.0356, -0.38], [0.0345, 0], [0.0305, 0.22], [0.0288, 0.3], [0.0305, 0.38], [0.027, 0.5]];
+    const profil = [[0.034, -0.5], [0.0425, -0.5], [0.0438, -0.45], [0.042, -0.38], [0.0395, 0], [0.034, 0.22], [0.0312, 0.3], [0.0318, 0.38], [0.027, 0.5]];
     const m = new THREE.Mesh(new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), 20), matGant);
     const grain = m.geometry.attributes.uv;
     for (let i = 0; i < grain.count; i++) grain.setXY(i, grain.getX(i) * 5, grain.getY(i) * 2);
@@ -549,7 +549,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     return m;
   });
   const coudes = mains.map(() => {
-    const c = new THREE.Mesh(new THREE.SphereGeometry(0.037, 10, 8), matCombi);
+    const c = new THREE.Mesh(bouleCoude(), matCombi);
     chassis.add(c);
     return c;
   });
@@ -558,8 +558,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const hanche = new THREE.Vector3(-0.32, 0.2, cote * 0.12);
     const genou = new THREE.Vector3(0.12, 0.34, cote * 0.23);
     const pied = new THREE.Vector3(0.62, 0.13, cote * 0.2);
-    chassis.add(fuseau(hanche, genou, 0.075, 0.058, matCombi), fuseau(genou, pied, 0.055, 0.04, matCombi));
-    const rotule = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), matCombi);
+    chassis.add(fuseau(hanche, genou, 0.086, 0.066, matCombi), fuseau(genou, pied, 0.063, 0.045, matCombi));
+    const rotule = new THREE.Mesh(new THREE.SphereGeometry(0.0655, 18, 12), matCombi);
     rotule.position.copy(genou);
     chassis.add(rotule);
     const chaussure = moulee(0.2, 0.075, 0.09, 0.03, M.botte);
@@ -567,14 +567,14 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chaussure.rotation.z = 0.7;
     chassis.add(chaussure);
   }
-  const hautDuCorps = construireBuste(M, epaules);
+  const hautDuCorps = construireBuste(M);
   const casque = construireCasque(M);
   casque.position.set(-0.45, 0.83, 0);
   chassis.add(hautDuCorps, casque);
 
   fusionner(casque);
   fusionner(hautDuCorps);
-  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes]);
+  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes, ...deltoides]);
   fusionner(volant, [...mains, dalle]);
 
   chassis.traverse((o) => {
@@ -591,7 +591,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     roues,
     rayons: [0.125, 0.125, 0.14, 0.14],
     ecran: { canvas, ctx: canvas.getContext("2d"), texture },
-    vueExterieure: [casque, hautDuCorps],
+    vueExterieure: [casque, hautDuCorps, ...deltoides],
     mains,
     poignets,
     manchettes,
@@ -599,7 +599,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
     avantBras,
     coudes,
     epaules,
-    longueurBras: 0.76, // épaule au poignet, bras tendu
+    deltoides,
+    longueurBras: 0.62, // épaule au poignet, bras tendu
+    avanceEpaule: 0.09, // ce que l'épaule gagne quand la main s'éloigne
     // Angle du volant pour un radian de braquage des roues.
     demultiplication: 2.6,
   };
