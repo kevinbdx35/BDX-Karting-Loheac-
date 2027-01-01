@@ -203,6 +203,7 @@ const commandes = [
   const diagnostic = new URLSearchParams(location.search).has("diag");
   let jeu: Jeu | null = null;
   let minuterieDiag = 0;
+  let panneauRendu: { retirer(): void } | null = null;
   let veille: any = null;
   const tactile = window.matchMedia("(pointer: coarse)").matches;
   const boutonSon = document.querySelector<HTMLElement>('[data-action="son"]')!;
@@ -314,6 +315,8 @@ const commandes = [
       if (diagnostic) {
         const champ = document.querySelector<HTMLElement>('[data-hud="diag"]')!;
         champ.hidden = false;
+        const { creerPanneau } = await import("../game/render/panneau.js");
+        panneauRendu = creerPanneau(document.getElementById("jeu")!, jeu);
         minuterieDiag = window.setInterval(() => {
           if (!jeu) return;
           const i = jeu.rendu.info;
@@ -329,6 +332,8 @@ const commandes = [
 
   function retourMenu() {
     window.clearInterval(minuterieDiag);
+    panneauRendu?.retirer();
+    panneauRendu = null;
     garderEveille(false);
     pleinEcran(false);
     jeu?.detruire();
@@ -762,6 +767,55 @@ const commandes = [
   }
   .hud__diag {
     font-size: var(--text-xs);
+  }
+  /* Panneau de réglage du rendu (mode diagnostic). Créé par le jeu, donc hors
+     de la portée des styles du composant : règles globales. */
+  :global(.panneau-rendu) {
+    position: absolute;
+    left: max(0.75rem, env(safe-area-inset-left));
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: var(--z-tactile);
+    width: min(16rem, 70vw);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: rgb(7 11 16 / 0.86);
+    color: var(--text);
+    font-size: var(--text-xs);
+  }
+  :global(.panneau-rendu summary) {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  :global(.panneau-rendu label) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 0.5rem;
+    margin-top: 0.6rem;
+  }
+  :global(.panneau-rendu output) {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-soft);
+  }
+  :global(.panneau-rendu input) {
+    grid-column: 1 / -1;
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  :global(.panneau-rendu button) {
+    margin-top: 0.75rem;
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+  :global(.panneau-rendu :focus-visible) {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
   }
   .hud__vitesse {
     grid-column: 3;

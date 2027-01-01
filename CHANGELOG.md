@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.8 (1er janvier 2027)
+
+- Panneau « Réglages du rendu » en mode diagnostic (`?diag`) : exposition, reflets, vernis
+  et champ de vision réglables en direct, bouton Rétablir. Absent du jeu normal.
+
 ## 0.4.7 (1er janvier 2027)
 
 - Matériaux du kart en rendu physique, nommés et regroupés dans `render/materiaux.js` :
