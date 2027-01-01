@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.19 (1er janvier 2027)
+
+- Performances : le kart est dessiné avant le décor et l'herbe après la piste. Ce qui est caché n'est
+  plus calculé : environ 1,8 ms de carte graphique en moins par image, image identique.
+
 ## 0.5.18 (1er janvier 2027)
 
 - Étalonnage des couleurs : verts ramenés vers l'olive, ciel moins saturé, orange et rouge du kart

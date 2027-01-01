@@ -624,6 +624,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   chassis.traverse((o) => {
     if (o.isMesh) o.castShadow = ombres;
+    // Dessiné avant le décor : ce que le kart cache n'est alors pas calculé.
+    if (o.isMesh && !o.material.transparent) o.renderOrder = -2;
   });
 
   return {

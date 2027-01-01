@@ -127,6 +127,8 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = -0.02;
   sol.receiveShadow = ombres;
+  // Dessiné en dernier : l'herbe cachée par la piste n'est alors pas calculée.
+  sol.renderOrder = 2;
   groupe.add(sol);
 
   // Champs voisins, en teintes de chaume et de terre.
