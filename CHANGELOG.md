@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.10 (1er janvier 2027)
+
+- Arbres et haies : feuillage lissé (fini les facettes), silhouette plus détaillée,
+  dessous et creux assombris pour donner du volume.
+
 ## 0.4.9 (1er janvier 2027)
 
 - Relecture du rendu avec les bonnes pratiques three.js : shaders compilés pendant le

@@ -2,6 +2,7 @@
 // bocage, portique de départ. Les hauteurs sont estimées.
 
 import * as THREE from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner, dansPolygone } from "./track.js";
 import { hasard } from "../render/textures.js";
@@ -9,16 +10,31 @@ import { hasard } from "../render/textures.js";
 // Sphère cabossée : feuillage moins régulier qu'une boule. La déformation
 // est la même pour deux sommets confondus, donc sans fissure.
 function feuillage(detail, graine) {
-  const g = new THREE.IcosahedronGeometry(1, detail);
+  // Sommets soudés : l'éclairage est lissé d'une face à l'autre, le feuillage
+  // n'a plus l'air taillé à facettes.
+  const brut = new THREE.IcosahedronGeometry(1, detail);
+  brut.deleteAttribute("normal");
+  brut.deleteAttribute("uv");
+  const g = mergeVertices(brut, 1e-4);
+  brut.dispose();
   const p = g.attributes.position;
+  const teinte = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const y = p.getY(i);
     const z = p.getZ(i);
-    const bosse = 1 + 0.16 * Math.sin(x * 4.1 + graine) * Math.cos(z * 3.7 + graine * 1.3) + 0.12 * Math.sin(y * 5.3 + x * 2.9 + graine * 0.7);
+    const bosse =
+      1 +
+      0.16 * Math.sin(x * 4.1 + graine) * Math.cos(z * 3.7 + graine * 1.3) +
+      0.12 * Math.sin(y * 5.3 + x * 2.9 + graine * 0.7) +
+      0.07 * Math.sin(x * 9.3 + y * 7.1 + graine * 2.1) * Math.cos(z * 8.7 + y * 6.3 + graine);
     // Dessous aplati : le houppier repose sur le tronc.
     p.setXYZ(i, x * bosse, (y < -0.45 ? -0.45 + (y + 0.45) * 0.35 : y) * bosse, z * bosse);
+    // Dessous et creux plus sombres : le volume se lit sans calcul d'ombre.
+    const c = Math.min(1.08, (0.6 + 0.4 * Math.min(1, Math.max(0, (y + 0.6) / 1.3))) * (0.86 + (bosse - 1) * 1.1 + 0.14));
+    teinte.set([c, c, c], i * 3);
   }
+  g.setAttribute("color", new THREE.BufferAttribute(teinte, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -99,9 +115,9 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
   const listeArbres = garder(arbres);
   if (listeArbres.length) {
     const troncs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.3, 1, 7), new THREE.MeshLambertMaterial({ color: 0x4f4133 }), listeArbres.length);
-    const houppiers = new THREE.InstancedMesh(feuillage(1, 1.7), new THREE.MeshLambertMaterial({ color: 0xffffff }), listeArbres.length);
+    const houppiers = new THREE.InstancedMesh(feuillage(2, 1.7), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeArbres.length);
     // Second volume, décalé : la silhouette n'est plus une boule.
-    const branches = new THREE.InstancedMesh(feuillage(1, 4.2), new THREE.MeshLambertMaterial({ color: 0xffffff }), listeArbres.length);
+    const branches = new THREE.InstancedMesh(feuillage(2, 4.2), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeArbres.length);
     const decale = new THREE.Vector3();
     listeArbres.forEach(([x, z, t], i) => {
       const hTronc = 2.6 * t;
@@ -125,7 +141,7 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
 
   const listeBuissons = garder(buissons);
   if (listeBuissons.length) {
-    const haie = new THREE.InstancedMesh(feuillage(1, 2.9), new THREE.MeshLambertMaterial({ color: 0xffffff }), listeBuissons.length);
+    const haie = new THREE.InstancedMesh(feuillage(2, 2.9), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeBuissons.length);
     listeBuissons.forEach(([x, z, t], i) => {
       q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);
       matrice.compose(new THREE.Vector3(x, 0.9 * t, z), q, new THREE.Vector3(1.7 * t, 1.5 * t, 1.7 * t));
