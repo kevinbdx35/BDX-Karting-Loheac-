@@ -24,6 +24,8 @@ export function materiauxKart() {
     acier: new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.35, metalness: 0.8 }),
     jante: new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.7 }),
     moteur: new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.55, metalness: 0.6 }),
+    // Aluminium coulé du moteur : clair, mat.
+    fonte: new THREE.MeshStandardMaterial({ color: 0x777b7f, roughness: 0.62, metalness: 0.45 }),
     echappement: new THREE.MeshStandardMaterial({ color: 0x6b5d50, roughness: 0.5, metalness: 0.75 }),
     // Gomme : gris très foncé, jamais noir pur, et très rugueuse. La texture
     // éclaircit la bande de roulement, usée et poussiéreuse.

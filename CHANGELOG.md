@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.27 (1er janvier 2027)
+
+- Moteur : cylindre à ailettes, lanceur, filtre à air, réservoir, pot d'échappement cerclé, chaîne
+  et couronne dentée, disque de frein percé. Formes génériques, sans marque.
+
 ## 0.5.26 (1er janvier 2027)
 
 - Pilote (vue extérieure) : casque intégral avec visière, aérations et décor, buste et épaules

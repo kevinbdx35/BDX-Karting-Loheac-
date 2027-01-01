@@ -16,6 +16,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { materiauxKart } from "../render/materiaux.js";
+import { piecesMoteur } from "./moteur.js";
 import { construireBuste, construireCasque } from "./pilote.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -356,34 +357,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const dossier = poser(moulee(0.05, 0.48, 0.4, 0.022, matNoir), -0.56, 0.32, 0);
   dossier.rotation.z = 0.32;
   for (const cote of [-1, 1]) poser(moulee(0.42, 0.21, 0.035, 0.016, matNoir), -0.32, 0.2, cote * 0.2);
-  // Moteur 4 temps de location, à droite du siège : carter, cylindre à
-  // ailettes, culasse, filtre à air, réservoir, lanceur. Formes génériques,
-  // sans reproduire un modèle précis.
-  const cylindre = (rayon, longueur, mat, segments = 14) => new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, longueur, segments), mat);
-  poser(boite(0.26, 0.13, 0.17, matMoteur), -0.3, 0.155, 0.38);
-  poser(boite(0.13, 0.11, 0.13, matMoteur), -0.27, 0.27, 0.38);
-  for (let k = 0; k < 5; k++) poser(boite(0.17, 0.008, 0.17, matAcier), -0.27, 0.228 + k * 0.021, 0.38);
-  poser(boite(0.15, 0.035, 0.15, matMoteur), -0.27, 0.338, 0.38);
-  poser(boite(0.1, 0.09, 0.12, matNoir), -0.16, 0.29, 0.38); // filtre à air
-  const reservoir = poser(cylindre(0.062, 0.2, matNoir), -0.34, 0.425, 0.38);
-  reservoir.rotation.z = Math.PI / 2;
-  poser(cylindre(0.014, 0.02, matCoque, 10), -0.34, 0.492, 0.38); // bouchon
-  const lanceur = poser(cylindre(0.07, 0.035, matNoir, 16), -0.3, 0.165, 0.482);
-  lanceur.rotation.x = Math.PI / 2;
-  // Échappement : coude vers l'arrière, pot, sortie.
-  chassis.add(tube(new THREE.Vector3(-0.34, 0.27, 0.38), new THREE.Vector3(-0.52, 0.3, 0.36), 0.014, matEchappement));
-  const pot = poser(cylindre(0.042, 0.2, matEchappement), -0.6, 0.3, 0.36);
-  pot.rotation.z = Math.PI / 2 - 0.08;
-  chassis.add(tube(new THREE.Vector3(-0.69, 0.293, 0.36), new THREE.Vector3(-0.76, 0.287, 0.36), 0.013, matEchappement));
-  // Transmission : carter de chaîne entre le moteur et l'arbre, couronne,
-  // disque de frein et paliers sur l'arbre arrière.
-  const carter = poser(boite(0.24, 0.1, 0.03, matNoir), -0.37, 0.15, 0.285);
-  carter.rotation.z = 0.06;
-  for (const [z, rayon, epaisseur, mat] of [[0.285, 0.085, 0.008, matAcier], [-0.2, 0.075, 0.006, matAcier], [0.45, 0.03, 0.04, matMoteur], [-0.45, 0.03, 0.04, matMoteur], [-0.2, 0.03, 0.03, matMoteur]]) {
-    const disque = poser(cylindre(rayon, epaisseur, mat, 18), -b, 0.14, z);
-    disque.rotation.x = Math.PI / 2;
-  }
-  poser(boite(0.06, 0.05, 0.035, matCoque), -b - 0.055, 0.17, -0.2); // étrier de frein
+  // Moteur à droite du siège, échappement, chaîne et frein (voir moteur.js).
+  for (const piece of piecesMoteur(M, -b)) chassis.add(piece);
   poser(tube(new THREE.Vector3(-b, 0.14, -0.6), new THREE.Vector3(-b, 0.14, 0.6), 0.02, matAcier), 0, 0, 0).position.set(-b, 0.14, 0);
 
   // Roues. La géométrie est couchée : l'axe de rotation est z.
