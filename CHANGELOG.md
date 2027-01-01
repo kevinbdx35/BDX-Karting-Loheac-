@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.30 (1er janvier 2027)
+
+- Sol : bruit procédural au pixel près. La pelouse alterne herbe grasse et plages jaunies, touffes
+  comprises, et l'enrobé montre une patine irrégulière. Une seule petite texture générée par le jeu.
+
 ## 0.5.29 (1er janvier 2027)
 
 - Particules : les roues soulèvent poussière et brins d'herbe hors piste, et les pneus arrière

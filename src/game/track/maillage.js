@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { hasard } from "../render/textures.js";
+import { varier } from "../render/bruit.js";
 import { MOTIF } from "../render/photos.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner } from "./track.js";
@@ -123,7 +124,7 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     teinteSol.set([ton * 1.02, ton, ton * 0.9], i * 3);
   }
   geoSol.setAttribute("color", new THREE.BufferAttribute(teinteSol, 3));
-  const sol = new THREE.Mesh(geoSol, new THREE.MeshLambertMaterial({ map: textures.herbe, vertexColors: true }));
+  const sol = new THREE.Mesh(geoSol, varier(new THREE.MeshLambertMaterial({ map: textures.herbe, vertexColors: true }), textures.bruit, "herbe"));
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = -0.02;
   sol.receiveShadow = ombres;
@@ -148,6 +149,7 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     : {};
   // Rugosité réglée pour que l'enrobé blanchisse au loin, face au soleil.
   const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, vertexColors: true, roughness: 0.7, metalness: 0, ...relief, ...dessus });
+  varier(matAsphalte, textures.bruit, "asphalte");
   // Un enrobé réel n'est jamais uniforme : grandes plages plus claires ou plus
   // sombres, bords poussiéreux, zones de freinage noircies avant les virages,
   // reprises de revêtement aux bords nets. Leur emplacement est tiré au sort
@@ -323,7 +325,8 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const basCote = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: textures.herbe, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    const matBasCote = new THREE.MeshLambertMaterial({ map: textures.herbe, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const basCote = new THREE.Mesh(geo, varier(matBasCote, textures.bruit, "herbe"));
     basCote.receiveShadow = ombres;
     basCote.name = "bas-cotes";
     groupe.add(basCote);
@@ -331,6 +334,7 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
 
   // Pistes annexes (piste de location, accès aux stands) : décor roulable.
   const matAnnexe = new THREE.MeshStandardMaterial({ map: textures.asphalte, color: 0xd9d9d9, roughness: 0.72, ...dessus });
+  varier(matAnnexe, textures.bruit, "asphalte");
   for (const annexe of piste.donnees.autresPistes) {
     const pts = reechantillonner(annexe.points, 1.5, false).points;
     if (pts.length < 2) continue;

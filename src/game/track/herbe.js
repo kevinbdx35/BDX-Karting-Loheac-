@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import { SURFACE } from "./track.js";
+import { teinteHerbe } from "../render/bruit.js";
 import { hasard } from "../render/textures.js";
 
 const TRONCON = 10; // échantillons de piste (1 m) par tronçon
@@ -50,7 +51,7 @@ function touffe(rnd, brins) {
   return g;
 }
 
-export function planterHerbe(piste, { densite, portee }, ombres) {
+export function planterHerbe(piste, { densite, portee }, ombres, bruit) {
   const groupe = new THREE.Group();
   groupe.name = "herbe-volume";
   const rnd = hasard(2024);
@@ -124,6 +125,9 @@ export function planterHerbe(piste, { densite, portee }, ombres) {
       // Surtout du vert de la pelouse, quelques touffes sèches.
       const seche = rnd() < 0.07;
       couleur.setRGB(seche ? 0.6 : 0.47, seche ? 0.61 : 0.585, seche ? 0.4 : 0.3, THREE.SRGBColorSpace).multiplyScalar(0.85 + rnd() * 0.35);
+      // Même variation que le sol sous la touffe.
+      const [r, v, b] = teinteHerbe(bruit, px, pz);
+      couleur.setRGB(couleur.r * r, couleur.g * v, couleur.b * b);
       m.setColorAt(i, couleur);
     });
     m.computeBoundingSphere();

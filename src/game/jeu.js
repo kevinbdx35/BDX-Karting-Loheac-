@@ -6,6 +6,7 @@ import { LOHEAC } from "./track/data/loheac.js";
 import { construirePiste } from "./track/track.js";
 import { construireMaillagePiste } from "./track/maillage.js";
 import { construireDecor } from "./track/decor.js";
+import { creerBruit } from "./render/bruit.js";
 import { creerTextures } from "./render/textures.js";
 import { creerScene } from "./render/scene.js";
 import { kartParId } from "./config/karts/index.js";
@@ -40,13 +41,14 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   surEtape("Piste et décor");
   await souffler();
   const textures = creerTextures(q.anisotropie);
+  textures.bruit = creerBruit();
   await chargerPhotos(base, textures, q);
   const { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await chargerCiel(base));
   const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
   scene.add(maillage);
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
   scene.add(decor.groupe);
-  const herbe = q.herbe ? planterHerbe(piste, q.herbe, q.ombres) : null;
+  const herbe = q.herbe ? planterHerbe(piste, q.herbe, q.ombres, textures.bruit) : null;
   if (herbe) scene.add(herbe.groupe);
   // Piste et décor ne bougent jamais : leurs matrices sont calculées une
   // fois, au lieu d'être recomposées à chaque image.
@@ -229,6 +231,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
         }
       });
       textures.ciel.dispose();
+      textures.bruit.dispose();
       particules.liberer();
       liberer(); // reflet du ciel préfiltré
       rendu.dispose();
