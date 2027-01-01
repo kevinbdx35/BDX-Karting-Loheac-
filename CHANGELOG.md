@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.9 (1er janvier 2027)
+
+- Gomme : dépôt plus dense en virage et au freinage, irrégulier dans la longueur.
+- Traces de freinage et de glissade isolées, par paires, avant et dans les virages.
+  Emplacements tirés au sort (graine fixe), sans relevé du site.
+
 ## 0.5.8 (1er janvier 2027)
 
 - Marquages au sol : peinture écaillée (lignes de bord et emplacements de grille), l'asphalte

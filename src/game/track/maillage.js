@@ -201,7 +201,9 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
       const d = bord(i, centre + demiGomme);
       pos.set([g[0], 0.003, g[1], d[0], 0.003, d[1]], i * 6);
       uv.set([0, (i * pas) / 9, 1, (i * pas) / 9], i * 4);
-      const opacite = 0.16 + 0.5 * force[i];
+      // Dépôt plus dense en virage et au freinage, jamais régulier.
+      const irregulier = 0.88 + 0.12 * Math.sin(i * 0.37) * Math.sin(i * 0.083 + 1.1);
+      const opacite = Math.min(0.85, (0.2 + 0.5 * force[i] + 0.22 * freinage[i]) * irregulier);
       teinte.set([1, 1, 1, opacite, 1, 1, 1, opacite], i * 8);
     }
     const idx = [];
@@ -223,6 +225,56 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
     gomme.receiveShadow = ombres;
     gomme.name = "gomme";
     groupe.add(gomme);
+
+    // Coups de frein et glissades : paires de traces isolées, à l'approche et
+    // à la sortie des virages. Emplacements tirés au sort (graine fixe).
+    const tirage = hasard(4711);
+    const candidats = tous.filter((i) => freinage[i] > 0.35 || virage[i] > 0.45);
+    const tPos = [];
+    const tUv = [];
+    const tTeinte = [];
+    const tIdx = [];
+    const nombre = candidats.length ? 90 : 0;
+    for (let t = 0; t < nombre; t++) {
+      const debut = candidats[Math.floor(tirage() * candidats.length)];
+      const pasTrace = 4 + Math.floor(tirage() * 9);
+      const ecart = 0.42 + tirage() * 0.16; // demi-voie du kart
+      const derive = (tirage() - 0.5) * 1.6;
+      const large = 0.055 + tirage() * 0.035;
+      const noir = 0.35 + tirage() * 0.45;
+      const depart = corde[debut] * (demiLargeur[debut] - demiGomme - 0.5) + (tirage() - 0.5) * 1.8;
+      for (const roue of [-ecart, ecart]) {
+        const base = tPos.length / 3;
+        for (let k = 0; k <= pasTrace; k++) {
+          const i = (debut + k) % n;
+          const part = k / pasTrace;
+          const limite = demiLargeur[i] - 0.45;
+          const centre = Math.max(-limite, Math.min(limite, depart + derive * part * part + roue));
+          for (const c of [-large, large]) {
+            const pt = bord(i, centre + c);
+            tPos.push(pt[0], 0.0035, pt[1]);
+            tUv.push(c < 0 ? 0.18 : 0.42, (i * pas) / 9 + k * 0.01);
+            tTeinte.push(1, 1, 1, noir * Math.sin(Math.PI * Math.min(1, 0.06 + part * 0.94)));
+          }
+          if (k < pasTrace) {
+            const a = base + k * 2;
+            tIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          }
+        }
+      }
+    }
+    if (nombre) {
+      const geoTraces = new THREE.BufferGeometry();
+      geoTraces.setAttribute("position", new THREE.Float32BufferAttribute(tPos, 3));
+      geoTraces.setAttribute("uv", new THREE.Float32BufferAttribute(tUv, 2));
+      geoTraces.setAttribute("color", new THREE.Float32BufferAttribute(tTeinte, 4));
+      geoTraces.setIndex(tIdx);
+      geoTraces.computeVertexNormals();
+      const traces = new THREE.Mesh(geoTraces, gomme.material);
+      traces.receiveShadow = ombres;
+      traces.name = "traces";
+      groupe.add(traces);
+    }
   }
 
   // Bas-côtés : bande de terre et d'herbe rase, de largeur irrégulière, au
