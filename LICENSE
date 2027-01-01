@@ -1,0 +1,42 @@
+BDX Karting Lohéac
+Copyright (c) 2027 kevinbdx35. Tous droits réservés.
+
+Vous pouvez jouer gratuitement au jeu à son adresse officielle :
+https://kevinbdx35.github.io/BDX-Karting-Loheac-/
+
+Sans l'accord écrit préalable du titulaire des droits, il est interdit de copier, modifier, redistribuer, republier
+ou vendre tout ou partie du jeu, de son code et de ses créations originales. Restent possibles les usages que la loi
+autorise, et ceux que les conditions d'utilisation de GitHub accordent à ses utilisateurs pour un dépôt public
+(le consulter et le dupliquer sur GitHub).
+
+Le jeu est fourni en l'état, sans garantie d'aucune sorte. Dans les limites permises par la loi, le titulaire des
+droits n'est pas responsable des dommages liés à son utilisation. Simulation indépendante, sans lien officiel avec
+le circuit de Lohéac : les largeurs, les vibreurs, les barrières et le décor sont estimés, aucune cote n'est officielle.
+
+--------------------------------------------------------------------------------
+Éléments de tiers
+--------------------------------------------------------------------------------
+
+Les éléments suivants ne sont pas couverts par la réserve ci-dessus. Ils gardent leur propre licence, et rien ici ne
+restreint les droits qu'elle accorde.
+
+Données géographiques (data/osm/loheac-osm.json, src/game/track/data/loheac.js)
+- (c) contributeurs OpenStreetMap. Open Database License 1.0 (ODbL).
+  Les bases de données qui en sont dérivées restent disponibles sous ODbL.
+  https://www.openstreetmap.org/copyright - https://opendatacommons.org/licenses/odbl/1-0/
+- BD ORTHO, (c) IGN (public/controle/ortho-ign.jpg, et mesure des largeurs de piste). Licence Ouverte 2.0.
+  https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Sons (public/sons)
+- Joseph SARDIN, https://bigsoundbank.com/. CC0 (domaine public).
+  bip, campagne, choc, gravier, moteur-4t, pneus.
+- « Go kart start », Hanbaal, https://freesound.org/s/178666/. CC0 (domaine public).
+  kart-ralenti.
+
+Textures et modèles 3D
+- Générés par le code du jeu : aucune image ni aucun modèle de tiers.
+
+Bibliothèques et polices
+- three.js : licence MIT. Il contient earcut, de Mapbox : licence ISC.
+- Astro (construction du site) : licence MIT.
+- Bricolage Grotesque et Geist : SIL Open Font License 1.1.

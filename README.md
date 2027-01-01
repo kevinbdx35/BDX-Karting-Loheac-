@@ -69,6 +69,10 @@ GitHub Pages, par GitHub Actions (`.github/workflows/deploy.yml`) à chaque envo
 - Orthophoto de la vue de contrôle : IGN, BD ORTHO, Licence Ouverte 2.0.
 - Textures : générées par le jeu.
 
+## Licence
+
+© 2027 kevinbdx35, tous droits réservés : on peut jouer librement en ligne, mais pas copier, modifier ni republier le jeu sans accord écrit. Les données géographiques, les sons, les polices et les bibliothèques gardent leur propre licence. Détail dans [LICENSE](LICENSE). Le site publie aussi `public/licences.txt`, avec le texte complet des licences de tiers ; `tests/licences.mjs` échoue s'il n'est plus à jour.
+
 ## Sons
 
 Les sons viennent de BigSoundBank.com (Joseph Sardin), sous licence CC0. `npm run sons`
