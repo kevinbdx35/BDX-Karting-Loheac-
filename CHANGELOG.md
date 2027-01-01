@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.18 (1er janvier 2027)
+
+- Étalonnage des couleurs : verts ramenés vers l'olive, ciel moins saturé, orange et rouge du kart
+  préservés. Sans passe de rendu supplémentaire, sur tous les profils.
+
 ## 0.5.17 (1er janvier 2027)
 
 - Asphalte : reflet rasant, la piste blanchit au loin face au soleil (sans coût).

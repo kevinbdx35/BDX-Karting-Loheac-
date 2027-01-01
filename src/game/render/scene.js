@@ -3,12 +3,13 @@
 import * as THREE from "three";
 import { REGLAGES } from "./reglages.js";
 import { reglerMateriaux } from "./materiaux.js";
+import { installerEtalonnage } from "./etalonnage.js";
 import { SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
 
 export function creerScene(canvas, textures, q, ciel = null) {
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   rendu.setPixelRatio(Math.min(window.devicePixelRatio, q.pixels));
-  rendu.toneMapping = THREE.ACESFilmicToneMapping;
+  rendu.toneMapping = installerEtalonnage();
   rendu.toneMappingExposure = REGLAGES.exposition;
   rendu.shadowMap.enabled = q.ombres;
   rendu.shadowMap.type = THREE.PCFShadowMap;
