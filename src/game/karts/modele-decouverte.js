@@ -14,8 +14,31 @@
 //   mains, epaules  pour tendre les bras du pilote vers le volant
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
+
+// Réunit en un seul maillage par matériau les pièces fixes posées directement
+// dans `parent` : le kart est dessiné deux fois par image (rendu et ombres),
+// chaque pièce séparée coûte donc deux appels de dessin. Les pièces animées
+// ou masquables (`garder`) et les sous-groupes ne sont pas touchés.
+function fusionner(parent, garder = []) {
+  const parMateriau = new Map();
+  for (const o of [...parent.children]) {
+    if (!o.isMesh || garder.includes(o) || Array.isArray(o.material)) continue;
+    o.updateMatrix();
+    const g = o.geometry.clone().applyMatrix4(o.matrix);
+    if (!parMateriau.has(o.material)) parMateriau.set(o.material, []);
+    parMateriau.get(o.material).push(g);
+    parent.remove(o);
+    o.geometry.dispose();
+  }
+  for (const [materiau, geometries] of parMateriau) {
+    const bloc = new THREE.Mesh(mergeGeometries(geometries), materiau);
+    geometries.forEach((g) => g.dispose());
+    parent.add(bloc);
+  }
+}
 
 // Cylindre tendu entre deux points (tubes du châssis, membres du pilote).
 function tube(a, b, rayon, mat) {
@@ -194,6 +217,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const visiere = boite(0.05, 0.07, 0.2, matNoir);
   visiere.position.set(-0.335, 0.84, 0);
   chassis.add(buste, casque, visiere);
+
+  fusionner(chassis, [...bras, ...avantBras, ...coudes, buste, casque, visiere]);
+  fusionner(volant, mains);
 
   chassis.traverse((o) => {
     if (o.isMesh) o.castShadow = ombres;

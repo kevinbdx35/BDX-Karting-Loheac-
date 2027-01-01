@@ -9,6 +9,8 @@ Performances. Temps de rendu mesuré par image, cadence libérée, aux mêmes po
 
 - Ombres redessinées une image sur deux : le décor est immobile, l'ombre du kart ne prend
   qu'une image de retard.
+- Pièces fixes du kart et du volant réunies en un maillage par matériau : le kart étant
+  dessiné deux fois par image (rendu et ombres), chaque pièce séparée coûtait deux appels.
 
 ## 0.4.0 (1er janvier 2027)
 
