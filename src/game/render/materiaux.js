@@ -20,7 +20,7 @@ export function materiauxKart() {
     // Gomme : gris très foncé, jamais noir pur, et très rugueuse.
     pneu: new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.85 }),
     combinaison: new THREE.MeshStandardMaterial({ color: 0x2d3742, roughness: 0.85 }),
-    gant: new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.8 }),
+    gant: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.72 }),
   };
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et

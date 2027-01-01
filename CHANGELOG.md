@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.11 (1er janvier 2027)
+
+- Mains du pilote : de vrais gants refermés sur le volant (dos de la main, quatre doigts
+  enroulés, pouce), à la place de simples boules. Gants un peu éclaircis pour se détacher
+  du volant.
+
 ## 0.4.10 (1er janvier 2027)
 
 - Arbres et haies : feuillage lissé (fini les facettes), silhouette plus détaillée,

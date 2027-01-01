@@ -359,9 +359,32 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Pilote. Les mains suivent le volant ; les bras sont retendus à chaque image.
   const mains = [];
   for (const cote of [-1, 1]) {
-    const main = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), matGant);
-    main.scale.set(1, 1.3, 1.05);
-    main.position.set(cote * 0.15, 0.01, 0.012);
+    // Gant refermé sur la jante : dos de la main à l'extérieur, quatre doigts
+    // enroulés par l'avant, pouce posé côté pilote. Une seule géométrie.
+    const pieces = [];
+    const dos = new RoundedBoxGeometry(0.034, 0.088, 0.062, 2, 0.015);
+    dos.translate(cote * 0.036, 0, 0.004);
+    pieces.push(dos);
+    for (let d = 0; d < 4; d++) {
+      const doigt = new THREE.TorusGeometry(0.03, 0.0112 - d * 0.0006, 10, 16, Math.PI * 1.12);
+      if (cote > 0) doigt.rotateX(-Math.PI / 2);
+      else doigt.rotateX(Math.PI / 2).rotateY(Math.PI);
+      doigt.translate(0, 0.032 - d * 0.0215, 0);
+      pieces.push(doigt);
+      // Bout du doigt arrondi.
+      const bout = new THREE.SphereGeometry(0.0112 - d * 0.0006, 12, 8);
+      const fin = Math.PI * 1.12;
+      bout.translate(cote * Math.cos(fin) * 0.03, 0.032 - d * 0.0215, -Math.sin(fin) * 0.03);
+      pieces.push(bout);
+    }
+    const pouce = new THREE.CapsuleGeometry(0.0125, 0.04, 4, 8);
+    pouce.rotateZ(cote * 0.75).rotateX(-0.25);
+    pouce.translate(cote * 0.012, 0.03, 0.03);
+    pieces.push(pouce);
+    // La boîte arrondie n'est pas indexée, les autres pièces le sont.
+    const main = new THREE.Mesh(mergeGeometries(pieces.map((g) => (g.index ? g.toNonIndexed() : g))), matGant);
+    pieces.forEach((g) => g.dispose());
+    main.position.set(cote * 0.15, 0, 0);
     volant.add(main);
     mains.push(main);
   }
