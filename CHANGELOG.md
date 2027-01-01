@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.4 (1er janvier 2027)
+
+- Luminosité : scène plus claire (exposition, lumière du ciel et soleil relevés), sans
+  brûler le ciel.
+
 ## 0.4.3 (1er janvier 2027)
 
 - Kart : carrosserie, pare-chocs, siège et chaussures aux arêtes arrondies, plaque de

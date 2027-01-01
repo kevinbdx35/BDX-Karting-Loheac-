@@ -14,7 +14,7 @@ export function creerScene(canvas, textures, qualite) {
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   rendu.setPixelRatio(Math.min(window.devicePixelRatio, q.pixels));
   rendu.toneMapping = THREE.ACESFilmicToneMapping;
-  rendu.toneMappingExposure = 0.95;
+  rendu.toneMappingExposure = 1.16;
   rendu.shadowMap.enabled = q.ombres;
   rendu.shadowMap.type = THREE.PCFShadowMap;
 
@@ -39,8 +39,8 @@ export function creerScene(canvas, textures, qualite) {
     });
 
   // Lumière d'un après-midi breton : soleil voilé, ciel lumineux.
-  scene.add(new THREE.HemisphereLight(0xcfe2f3, 0x5d6e48, 1.2));
-  const soleil = new THREE.DirectionalLight(0xfff0d6, 2.9);
+  scene.add(new THREE.HemisphereLight(0xd6e6f5, 0x6f7d58, 1.4));
+  const soleil = new THREE.DirectionalLight(0xfff0d6, 3.1);
   const direction = new THREE.Vector3(-0.45, 0.72, 0.52).normalize();
   soleil.castShadow = q.ombres;
   if (q.ombres) {
