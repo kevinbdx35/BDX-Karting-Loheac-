@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.17 (1er janvier 2027)
+
+- Asphalte : reflet rasant, la piste blanchit au loin face au soleil (sans coût).
+- Profil Ultra AAA : relief des granulats, tiré de la même photo (« Asphalt Pit Lane », CC0).
+
 ## 0.5.16 (1er janvier 2027)
 
 - Carénage de direction en coque galbée, plaque de numéro qui suit la courbe, vis, raidisseur et

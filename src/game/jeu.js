@@ -38,7 +38,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   surEtape("Piste et décor");
   await souffler();
   const textures = creerTextures(q.anisotropie);
-  await chargerPhotos(base, textures, q.anisotropie);
+  await chargerPhotos(base, textures, q);
   const { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await chargerCiel(base));
   const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
   scene.add(maillage);

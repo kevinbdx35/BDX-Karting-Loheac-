@@ -41,7 +41,8 @@ Ciel (public/ciel)
 Textures photographiques (public/textures)
 - « Asphalt Pit Lane », Dimitrios Savva, Poly Haven,
   https://polyhaven.com/a/asphalt_pit_lane. CC0 (domaine public).
-  asphalte.jpg (teinte et luminosité retouchées).
+  asphalte.jpg (teinte et luminosité retouchées), asphalte-relief.jpg
+  (recompressée).
 - « Sparse Grass », Amal Kumar, Poly Haven,
   https://polyhaven.com/a/sparse_grass. CC0 (domaine public).
   herbe.jpg (teinte et luminosité retouchées).

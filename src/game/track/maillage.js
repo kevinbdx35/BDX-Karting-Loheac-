@@ -139,7 +139,13 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   // Asphalte de la boucle. La photo couvre une surface plus petite que la
   // texture dessinée : ses UV sont resserrés pour garder un grain à l'échelle.
   const uvAsphalte = textures.photos?.asphalte ? { pasUv: MOTIF.asphalte, largeurUv: 2.6 } : { pasUv: 6, largeurUv: 1.5 };
-  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, vertexColors: true, roughness: 0.9, metalness: 0, ...dessus });
+  // Relief des granulats (profil Ultra) : seulement avec la photo, dont il
+  // partage le motif.
+  const relief = textures.photos?.asphalte && textures.photos?.asphalteRelief
+    ? { normalMap: textures.asphalteRelief, normalScale: new THREE.Vector2(2.4, 2.4) }
+    : {};
+  // Rugosité réglée pour que l'enrobé blanchisse au loin, face au soleil.
+  const matAsphalte = new THREE.MeshStandardMaterial({ map: textures.asphalte, vertexColors: true, roughness: 0.7, metalness: 0, ...relief, ...dessus });
   // Un enrobé réel n'est jamais uniforme : grandes plages plus claires ou plus
   // sombres, bords poussiéreux, zones de freinage noircies avant les virages,
   // reprises de revêtement aux bords nets. Leur emplacement est tiré au sort
@@ -322,7 +328,7 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   }
 
   // Pistes annexes (piste de location, accès aux stands) : décor roulable.
-  const matAnnexe = new THREE.MeshStandardMaterial({ map: textures.asphalte, color: 0xd9d9d9, roughness: 0.95, ...dessus });
+  const matAnnexe = new THREE.MeshStandardMaterial({ map: textures.asphalte, color: 0xd9d9d9, roughness: 0.72, ...dessus });
   for (const annexe of piste.donnees.autresPistes) {
     const pts = reechantillonner(annexe.points, 1.5, false).points;
     if (pts.length < 2) continue;
