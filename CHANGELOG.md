@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.11 (1er janvier 2027)
+
+- Relance après un retour au menu : chaque session repart d'un canvas neuf et l'ancien contexte
+  graphique est libéré (deux avertissements WebGL à chaque relance).
+
 ## 0.5.10 (1er janvier 2027)
 
 - Trois profils graphiques : Performance (ancienne Allégée), Élevé (ancienne Haute, inchangée) et

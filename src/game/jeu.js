@@ -193,6 +193,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
       textures.ciel.dispose();
       liberer(); // reflet du ciel préfiltré
       rendu.dispose();
+      rendu.forceContextLoss(); // rend tout de suite la mémoire graphique
     },
     // Image fixe avant le départ : le rendu tourne, la simulation attend.
     neutre,

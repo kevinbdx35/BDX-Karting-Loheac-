@@ -353,6 +353,7 @@ const commandes = [
         const champ = document.querySelector<HTMLElement>('[data-hud="diag"]')!;
         champ.hidden = false;
         const { creerPanneau } = await import("../game/render/panneau.js");
+        if (!jeu) return; // retour au menu entre-temps
         panneauRendu = creerPanneau(document.getElementById("jeu")!, jeu);
         minuterieDiag = window.setInterval(() => {
           if (!jeu) return;
@@ -373,7 +374,13 @@ const commandes = [
     panneauRendu = null;
     garderEveille(false);
     pleinEcran(false);
-    jeu?.detruire();
+    if (jeu) {
+      jeu.detruire();
+      // Un contexte graphique déjà utilisé garde ses réglages : la session
+      // suivante repart d'un canvas neuf.
+      const canvas = document.getElementById("canvas")!;
+      canvas.replaceWith(canvas.cloneNode());
+    }
     jeu = null;
     voilePause.hidden = true;
     voileChargement.hidden = true;
