@@ -141,7 +141,7 @@ function textureBanderole(longueur, hauteur) {
   x.font = `800 ${H * 0.62}px "Bricolage Grotesque", Geist, sans-serif`;
   x.textAlign = "center";
   x.textBaseline = "middle";
-  x.fillText("BDX KARTING LOHÉAC", L / 2, H * 0.54, L * 0.9);
+  x.fillText("KARTING LOHÉAC", L / 2, H * 0.54, L * 0.9);
   // Toile tendue : plis légers, œillets, bas un peu sali.
   for (let i = 0; i < 26; i++) {
     const px = rnd() * L;

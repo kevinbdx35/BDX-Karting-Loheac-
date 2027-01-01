@@ -1,4 +1,4 @@
-# BDX Karting Lohéac
+# Karting Lohéac
 
 Simulateur de karting 3D en vue cockpit sur la boucle de compétition du circuit de Lohéac (Bretagne). Un jeu BDX Production.
 

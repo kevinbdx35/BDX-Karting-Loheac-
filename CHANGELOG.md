@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.23 (1er janvier 2027)
+
+- Le jeu s'appelle désormais « Karting Lohéac » : titre, page, application installée, banderole du
+  portique et documents. Adresse et records des joueurs inchangés.
+
 ## 0.5.22 (1er janvier 2027)
 
 - Bâtiments : bardage nervuré et patiné, soubassement en béton, bandeau de toit, descentes d'eau,

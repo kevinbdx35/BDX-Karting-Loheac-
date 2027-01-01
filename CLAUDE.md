@@ -1,4 +1,4 @@
-# BDX Karting Lohéac — règles du projet
+# Karting Lohéac — règles du projet
 
 ## Techniques de rendu à employer
 

@@ -1,6 +1,6 @@
 {
-  "name": "BDX Karting Lohéac",
-  "short_name": "BDX Karting",
+  "name": "Karting Lohéac",
+  "short_name": "Karting",
   "description": "Simulateur de karting 3D en vue cockpit sur le circuit de Lohéac.",
   "lang": "fr",
   "start_url": "./",
