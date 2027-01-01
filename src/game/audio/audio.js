@@ -13,8 +13,20 @@
 // catégorie aura le sien.
 
 import { SONS } from "./sons.js";
+import { PAS_VIBREUR } from "../camera/sensations.js";
 
 const CLE = "bdx-karting-loheac:son";
+const CLE_VOLUME = "bdx-karting-loheac:volume";
+
+// Volume général, de 0 à 1 (réglage du joueur, mémorisé).
+export function volumeRegle() {
+  try {
+    const v = Number(localStorage.getItem(CLE_VOLUME) ?? 0.8);
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.8;
+  } catch {
+    return 0.8;
+  }
+}
 
 export function sonActive() {
   try {
@@ -57,7 +69,10 @@ export async function creerAudio(ctx, cfg, base) {
   );
 
   const general = ctx.createGain();
-  general.gain.value = sonActive() ? 1 : 0;
+  let volume = volumeRegle();
+  // La courbe du curseur est quadratique : le bas de la course reste utile.
+  const niveauGeneral = () => (sonActive() ? volume * volume * 1.5 : 0);
+  general.gain.value = niveauGeneral();
   general.connect(ctx.destination);
 
   // Source en boucle, muette au départ, branchée sur une chaîne de nœuds.
@@ -87,7 +102,11 @@ export async function creerAudio(ctx, cfg, base) {
 
   const filtreMoteur = filtre("lowpass", 2500);
   const couches = cfg.son.couches.map((c) => ({ ...c, ...boucle(tampons[c.fichier], filtreMoteur) }));
-  const pneus = boucle(tampons.pneus);
+  // Placement gauche/droite : les pneus et les vibreurs s'entendent du côté
+  // où ils travaillent.
+  const panPneus = ctx.createStereoPanner();
+  const panVibreur = ctx.createStereoPanner();
+  const pneus = boucle(tampons.pneus, panPneus);
   const gravier = boucle(tampons.gravier);
 
   // Vibreurs : même roulement, plus grave, haché au rythme des bandes.
@@ -100,7 +119,7 @@ export async function creerAudio(ctx, cfg, base) {
   profondeur.gain.value = 0.5;
   rythme.connect(profondeur).connect(hacheur.gain);
   rythme.start();
-  const vibreur = boucle(tampons.gravier, filtre("lowpass", 900), hacheur);
+  const vibreur = boucle(tampons.gravier, filtre("lowpass", 900), hacheur, panVibreur);
   vibreur.source.playbackRate.value = 0.55;
 
   // Vent : bruit blanc généré, filtré.
@@ -113,6 +132,12 @@ export async function creerAudio(ctx, cfg, base) {
   }
   const filtreVent = filtre("lowpass", 500);
   const vent = boucle(bruit, filtreVent);
+  // Roulement des pneus sur l'asphalte : bruit grave, présent dès que l'on
+  // roule, plus fort et plus clair avec la vitesse et les irrégularités.
+  const filtreRoulement = filtre("bandpass", 180);
+  filtreRoulement.Q.value = 0.6;
+  const roulement = boucle(bruit, filtreRoulement);
+  roulement.source.playbackRate.value = 0.7;
 
   const ambiance = boucle(tampons.campagne);
   ambiance.gain.gain.value = 1.6;
@@ -130,13 +155,21 @@ export async function creerAudio(ctx, cfg, base) {
   };
 
   let dernierChoc = 0;
+  let charge = 0;
+  let dernierTemps = ctx.currentTime;
   const vMax = cfg.moteur.vitesseRegimeMax;
 
   return {
     // À appeler à chaque image, avant la remise à zéro du choc.
-    mettreAJour(etat, gaz) {
+    mettreAJour(etat, gaz, sol = null) {
       const v = Math.abs(etat.vx);
       const part = Math.min(1, v / vMax);
+      // Charge du moteur : elle monte vite quand on accélère et retombe plus
+      // lentement au lever de pied, comme un moteur qui reprend son souffle.
+      const dt = Math.min(0.1, Math.max(0, ctx.currentTime - dernierTemps));
+      dernierTemps = ctx.currentTime;
+      charge += (gaz - charge) * (1 - Math.exp(-dt * (gaz > charge ? 14 : 5)));
+      gaz = charge;
 
       // Fondu à puissance constante entre la couche basse et la couche haute.
       const [bas, haut] = cfg.son.fondu;
@@ -147,16 +180,26 @@ export async function creerAudio(ctx, cfg, base) {
         vers(c.source.playbackRate, Math.max(0.5, Math.min(2.4, etat.regime / c.regime)), 0.05);
         vers(c.gain.gain, niveau * part);
       });
-      vers(filtreMoteur.frequency, 1400 + 5200 * gaz + 1500 * part, 0.08);
+      vers(filtreMoteur.frequency, 1100 + 5500 * gaz + 1500 * part, 0.08);
 
+      // Pneus : ils chantent du côté extérieur au virage, celui qui porte.
       vers(pneus.gain.gain, v > 4 ? 0.5 * etat.glisse : 0, 0.05);
       vers(pneus.source.playbackRate, 0.85 + 0.3 * part);
+      vers(panPneus.pan, Math.max(-0.6, Math.min(0.6, -etat.ay / 12)), 0.1);
+
+      const rudesse = sol ? sol.rudesse : 0;
+      vers(roulement.gain.gain, etat.horsPiste ? 0 : 0.28 * Math.min(1, v / 14) * (0.7 + 1.2 * rudesse), 0.1);
+      vers(filtreRoulement.frequency, 140 + 260 * part, 0.1);
 
       vers(gravier.gain.gain, etat.horsPiste ? 0.9 * Math.min(1, v / 7) : 0, 0.08);
       vers(gravier.source.playbackRate, 0.7 + 0.7 * part);
 
       vers(vibreur.gain.gain, etat.rouesSurVibreur > 0 && !etat.horsPiste ? Math.min(1, v / 6) * (0.6 + 0.2 * etat.rouesSurVibreur) : 0, 0.04);
-      vers(rythme.frequency, Math.max(2, v / 1.2));
+      // Le rythme est celui des dents du vibreur : il monte avec la vitesse.
+      vers(rythme.frequency, Math.max(2, v / PAS_VIBREUR));
+      const aGauche = (etat.solRoues[0] === 1) + (etat.solRoues[2] === 1);
+      const aDroite = (etat.solRoues[1] === 1) + (etat.solRoues[3] === 1);
+      vers(panVibreur.pan, aGauche + aDroite ? (0.7 * (aDroite - aGauche)) / (aGauche + aDroite) : 0, 0.05);
 
       vers(vent.gain.gain, 0.16 * part * part, 0.15);
       vers(filtreVent.frequency, 400 + 900 * part, 0.15);
@@ -178,6 +221,22 @@ export async function creerAudio(ctx, cfg, base) {
       if (active) ctx.suspend();
       else ctx.resume();
     },
+    // Les navigateurs coupent parfois le son d'eux-mêmes (onglet masqué,
+    // appel téléphonique, verrouillage). À appeler sur un geste du joueur.
+    reveiller() {
+      if (ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {});
+    },
+    volume(valeur) {
+      if (valeur === undefined) return volume;
+      volume = Math.max(0, Math.min(1, valeur));
+      try {
+        localStorage.setItem(CLE_VOLUME, String(volume));
+      } catch {
+        // Préférence non mémorisée.
+      }
+      vers(general.gain, niveauGeneral(), 0.03);
+      return volume;
+    },
     basculer() {
       const actif = !sonActive();
       try {
@@ -185,7 +244,7 @@ export async function creerAudio(ctx, cfg, base) {
       } catch {
         // Préférence non mémorisée.
       }
-      vers(general.gain, actif ? 1 : 0, 0.03);
+      vers(general.gain, niveauGeneral(), 0.03);
       return actif;
     },
     detruire() {

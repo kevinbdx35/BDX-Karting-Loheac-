@@ -1,15 +1,23 @@
 // Caméras : vue cockpit (principale) et vue extérieure de contrôle.
 //
-// La vue cockpit réagit à la conduite par de petits mouvements filtrés :
-// recul à l'accélération, plongée au freinage, roulis et regard vers la
-// corde en virage, vibrations avec la vitesse et sur les vibreurs. Les
-// amplitudes restent faibles pour ne jamais gêner la lecture de la piste.
+// La vue cockpit est la tête du pilote, pas une caméra vissée au châssis :
+//   - la tête a de l'inertie : un ressort amorti la pousse vers l'avant au
+//     freinage, la plaque en arrière à l'accélération, vers l'extérieur en
+//     virage, avec un léger dépassement avant de se stabiliser ;
+//   - le cou n'absorbe qu'une partie des secousses du châssis : le kart
+//     vibre donc sous les yeux du pilote (voir sensations.js) ;
+//   - le regard part vers le virage qui arrive, comme le fait un pilote.
+// Les amplitudes restent faibles pour ne jamais gêner la lecture de la piste.
 
 import * as THREE from "three";
 
 const borner = THREE.MathUtils.clamp;
 
-export function creerCameras(cfg, modele, aspect) {
+// Ressort amorti : pulsation (rad/s) et amortissement réduit.
+const RESSORT = 13;
+const AMORTI = 0.5;
+
+export function creerCameras(cfg, modele, aspect, piste = null) {
   const [ox, oy, oz] = cfg.camera.oeil;
   // Sur un écran étroit (téléphone tenu droit), le champ vertical est élargi
   // pour conserver une vue latérale suffisante.
@@ -29,7 +37,9 @@ export function creerCameras(cfg, modele, aspect) {
   let capLisse = null;
 
   // Valeurs filtrées.
-  const f = { recul: 0, tangage: 0, roulis: 0, regard: 0, secousse: 0, champ: champBase, lateral: 0 };
+  const f = { tangage: 0, roulis: 0, regard: 0, secousse: 0, champ: champBase };
+  // Tête : écart au repos et vitesse, en long (x) et en travers (z).
+  const tete = { x: 0, vx: 0, z: 0, vz: 0 };
   let phase = 0;
 
   return {
@@ -50,30 +60,58 @@ export function creerCameras(cfg, modele, aspect) {
       cockpit.updateProjectionMatrix();
       exterieure.updateProjectionMatrix();
     },
-    mettreAJour(etat, dt) {
+    mettreAJour(etat, dt, sol = null) {
       const k = 1 - Math.exp(-dt * 7);
       const vitesse = Math.abs(etat.vx);
       const part = Math.min(1, vitesse / cfg.moteur.vitesseRegimeMax);
 
-      f.recul += (borner(etat.ax * 0.0045, -0.035, 0.03) - f.recul) * k;
-      f.tangage += (borner(etat.ax * 0.0028, -0.022, 0.018) - f.tangage) * k;
-      f.roulis += (borner(etat.ay * 0.0022, -0.028, 0.028) - f.roulis) * k;
-      f.lateral += (borner(-etat.ay * 0.0028, -0.03, 0.03) - f.lateral) * k;
-      f.regard += (borner(etat.braquage * 0.45 + etat.lacet * 0.07, -0.26, 0.26) - f.regard) * (1 - Math.exp(-dt * 4));
+      // Inertie de la tête. Position d'équilibre : opposée à l'accélération.
+      const cibleX = borner(-etat.ax * 0.0052, -0.034, 0.045);
+      const cibleZ = borner(-etat.ay * 0.0034, -0.036, 0.036);
+      for (let reste = dt; reste > 1e-5; reste -= 1 / 120) {
+        const pas = Math.min(reste, 1 / 120);
+        tete.vx += (RESSORT * RESSORT * (cibleX - tete.x) - 2 * AMORTI * RESSORT * tete.vx) * pas;
+        tete.x += tete.vx * pas;
+        tete.vz += (RESSORT * RESSORT * (cibleZ - tete.z) - 2 * AMORTI * RESSORT * tete.vz) * pas;
+        tete.z += tete.vz * pas;
+      }
+      // La tête bascule avec son déplacement : elle pique au freinage, se
+      // relève à l'accélération, et penche en virage.
+      f.tangage += (-tete.x * 0.55 - f.tangage) * k;
+      f.roulis += (borner(etat.ay * 0.0026, -0.034, 0.034) - f.roulis) * k;
 
-      // Vibrations : moteur et roulement, vibreurs, herbe, chocs.
-      let amplitude = 0.0007 + 0.0016 * part;
-      if (vitesse > 1) amplitude += 0.0035 * Math.min(2, etat.rouesSurVibreur) + (etat.horsPiste ? 0.006 * Math.min(1, vitesse / 8) : 0);
-      f.secousse = Math.max(f.secousse * Math.exp(-dt * 6), Math.min(0.03, etat.choc * 0.004));
-      amplitude += f.secousse;
-      phase += dt * (38 + 30 * part);
-      const vy = Math.sin(phase * 2.3) * 0.6 + Math.sin(phase * 3.7 + 1.3) * 0.4;
-      const vz = Math.sin(phase * 1.9 + 0.7);
+      // Regard : vers le virage qui arrive (courbure de la piste un peu plus
+      // loin, d'autant plus loin que l'on va vite), complété par le braquage.
+      let anticipation = 0;
+      if (piste && etat.vx > 2 && !etat.horsPiste) {
+        const loin = 5 + etat.vx * 0.55;
+        const i = Math.round(piste.boucler(etat.s + loin) / piste.pas) % piste.n;
+        const j = Math.round(piste.boucler(etat.s + loin * 0.5) / piste.pas) % piste.n;
+        anticipation = (piste.courbure[i] + piste.courbure[j]) * 1.15;
+      }
+      const cibleRegard = borner(anticipation + etat.braquage * 0.32 + etat.lacet * 0.05, -0.34, 0.34);
+      f.regard += (cibleRegard - f.regard) * (1 - Math.exp(-dt * 3.2));
 
-      cockpit.position.set(ox - f.recul, oy + vy * amplitude, oz + f.lateral + vz * amplitude * 0.5);
-      cockpit.rotation.set(f.tangage + vy * amplitude * 0.25, -Math.PI / 2 - f.regard, f.roulis);
+      // Vibration du moteur : fine, elle suit le régime.
+      const regime = borner((etat.regime - cfg.moteur.regimeRalenti) / (cfg.moteur.regimeMax - cfg.moteur.regimeRalenti), 0, 1);
+      phase += dt * (55 + 90 * regime);
+      const moteur = (Math.sin(phase) * 0.6 + Math.sin(phase * 2.17 + 1.3) * 0.4) * (0.0005 + 0.0005 * regime);
+      // Choc contre une barrière : secousse brève.
+      f.secousse = Math.max(f.secousse * Math.exp(-dt * 7), Math.min(0.035, etat.choc * 0.0045));
+      const choc = f.secousse * Math.sin(phase * 0.9);
 
-      const champ = champBase + 7 * part * part;
+      // Le cou absorbe une partie de ce que le sol envoie dans le châssis.
+      const pilon = sol ? sol.pilonnement * 0.55 : 0;
+      const tangageSol = sol ? sol.tangage * 0.3 : 0;
+      const roulisSol = sol ? sol.roulis * 0.3 : 0;
+
+      cockpit.position.set(ox + tete.x, oy + pilon + moteur + choc, oz + tete.z + choc * 0.5);
+      // Rotations de la caméra (ordre YXZ) : x = regard vers le haut,
+      // z = inclinaison de la tête.
+      cockpit.rotation.set(f.tangage + tangageSol + moteur * 0.3, -Math.PI / 2 - f.regard, f.roulis + roulisSol);
+
+      // Sensation de vitesse : le champ s'ouvre, surtout en fin de ligne droite.
+      const champ = champBase + 9 * part * part;
       if (Math.abs(champ - f.champ) > 0.02) {
         f.champ += (champ - f.champ) * k;
         cockpit.fov = f.champ;

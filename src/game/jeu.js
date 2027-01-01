@@ -17,6 +17,7 @@ import { creerEntrainement } from "./modes/entrainement.js";
 import { creerHud, lireRecord, ecrireRecord } from "./ui/hud.js";
 import { formaterTemps } from "./timing/chrono.js";
 import { creerAudio } from "./audio/audio.js";
+import { creerSensations } from "./camera/sensations.js";
 
 // Laisse le navigateur afficher l'écran de chargement entre deux étapes.
 const souffler = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -40,7 +41,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
   const modele = construireModele(cfg, { ombres: q.ombres });
   scene.add(modele.groupe);
   const affichage = creerAffichage(modele, cfg);
-  const cameras = creerCameras(cfg, modele, redimensionner());
+  const cameras = creerCameras(cfg, modele, redimensionner(), piste);
   affichage.vueCockpit(true);
 
   // Le son n'est jamais bloquant : sans lui, le jeu démarre quand même.
@@ -73,6 +74,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
     },
   });
 
+  const sensations = creerSensations(cfg);
   let enPause = true;
   const commandes = creerCommandes({
     actif: () => !enPause,
@@ -98,7 +100,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
     if (!enPause) {
       const c = commandes.lire(dt);
       session.avancer(dt, c);
-      audio?.mettreAJour(session.etat, c.gaz);
+      audio?.mettreAJour(session.etat, c.gaz, sensations.sortie);
       if (dt > 0) {
         perf.ips += (1 / dt - perf.ips) * 0.05;
         perf.images++;
@@ -106,8 +108,9 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
       }
     }
     const e = session.etat;
-    affichage.mettreAJour(e, session.chrono, enPause ? 0 : dt, session.duree);
-    cameras.mettreAJour(e, enPause ? 0 : dt);
+    const sol = sensations.mettreAJour(e, enPause ? 0 : dt);
+    affichage.mettreAJour(e, session.chrono, enPause ? 0 : dt, session.duree, sol);
+    cameras.mettreAJour(e, enPause ? 0 : dt, sol);
     e.choc = 0;
     suivre(e.x, e.z);
     hud.mettreAJour(session, record);
@@ -142,6 +145,10 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
     record: () => record,
     basculerSon: () => audio?.basculer() ?? false,
     aDuSon: () => audio !== null,
+    volume: (valeur) => audio?.volume(valeur) ?? 0,
+    reveillerSon: () => {
+      if (!enPause) audio?.reveiller();
+    },
     // Libère la carte graphique au retour au menu.
     detruire() {
       rendu.setAnimationLoop(null);

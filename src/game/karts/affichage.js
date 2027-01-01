@@ -37,15 +37,18 @@ export function creerAffichage(modele, cfg) {
   }
 
   return {
-    mettreAJour(etat, chrono, dt, temps) {
+    mettreAJour(etat, chrono, dt, temps, sol = null) {
       const g = modele.groupe;
       g.position.set(etat.x, 0, etat.z);
       g.rotation.y = -etat.cap;
       // Légère prise de roulis et plongée du châssis.
-      modele.chassis.rotation.x = THREE.MathUtils.clamp(-etat.ay * 0.0016, -0.03, 0.03);
-      modele.chassis.rotation.z = THREE.MathUtils.clamp(etat.ax * 0.0015, -0.02, 0.02);
+      // S'y ajoute ce que le sol transmet : le châssis tressaute sous le
+      // pilote, le volant réagit dans les mains.
+      modele.chassis.position.y = sol ? sol.pilonnement : 0;
+      modele.chassis.rotation.x = THREE.MathUtils.clamp(-etat.ay * 0.0016, -0.03, 0.03) - (sol ? sol.roulis : 0);
+      modele.chassis.rotation.z = THREE.MathUtils.clamp(etat.ax * 0.0015, -0.02, 0.02) + (sol ? sol.tangage : 0);
 
-      modele.volant.rotation.z = -etat.braquage * modele.demultiplication;
+      modele.volant.rotation.z = -etat.braquage * modele.demultiplication + (sol ? sol.volant * 6 : 0);
       for (const pivot of modele.pivotsAvant) pivot.rotation.y = -etat.braquage;
       modele.roues.forEach((roue, i) => {
         roue.rotation.z -= (etat.vx / modele.rayons[i]) * dt;
