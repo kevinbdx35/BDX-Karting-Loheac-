@@ -32,10 +32,19 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
   surEtape("Piste et décor");
   await souffler();
   const textures = creerTextures(8);
-  const { rendu, scene, suivre, redimensionner, refleter, appliquer, qualite: q } = creerScene(canvas, textures, qualite);
-  scene.add(construireMaillagePiste(piste, textures, { ombres: q.ombres }));
+  const { rendu, scene, suivre, redimensionner, refleter, appliquer, liberer, qualite: q } = creerScene(canvas, textures, qualite);
+  const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
+  scene.add(maillage);
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });
   scene.add(decor.groupe);
+  // Piste et décor ne bougent jamais : leurs matrices sont calculées une
+  // fois, au lieu d'être recomposées à chaque image.
+  for (const fixe of [maillage, decor.groupe]) {
+    fixe.traverse((o) => {
+      o.matrixAutoUpdate = false;
+      o.updateMatrix();
+    });
+  }
 
   surEtape("Kart");
   await souffler();
@@ -45,6 +54,9 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
   const affichage = creerAffichage(modele, cfg);
   const cameras = creerCameras(cfg, modele, redimensionner(), piste);
   affichage.vueCockpit(true);
+  // Compile les shaders pendant le chargement : sans cela, la première image
+  // de chaque matériau fait une saccade.
+  await rendu.compileAsync(scene, cameras.active);
 
   // Le son n'est jamais bloquant : sans lui, le jeu démarre quand même.
   surEtape("Sons");
@@ -168,10 +180,12 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, qualite, contex
         o.geometry.dispose();
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           m.map?.dispose();
+          m.alphaMap?.dispose();
           m.dispose();
         }
       });
       textures.ciel.dispose();
+      liberer(); // reflet du ciel préfiltré
       rendu.dispose();
     },
     // Image fixe avant le départ : le rendu tourne, la simulation attend.

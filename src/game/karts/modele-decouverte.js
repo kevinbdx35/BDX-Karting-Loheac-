@@ -138,7 +138,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     geo.setIndex(indices);
     const ombre = new THREE.Mesh(
       geo,
-      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     );
     ombre.position.set((a - b) / 2 + 0.02, 0.012, 0);
     ombre.renderOrder = 2;

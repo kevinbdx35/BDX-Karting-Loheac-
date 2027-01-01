@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.4.9 (1er janvier 2027)
+
+- Relecture du rendu avec les bonnes pratiques three.js : shaders compilés pendant le
+  chargement (plus de saccade à la première image), matrices de la piste et du décor
+  calculées une seule fois, grillage et ombre de contact dessinés en une passe.
+- Mémoire : le reflet du ciel et le masque de gomme sont libérés au retour au menu.
+
 ## 0.4.8 (1er janvier 2027)
 
 - Panneau « Réglages du rendu » en mode diagnostic (`?diag`) : exposition, reflets, vernis

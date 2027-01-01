@@ -210,7 +210,7 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(panneaux.uv, 2));
     geo.setIndex(panneaux.idx);
     geo.computeVertexNormals();
-    const grille = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: textures.grillage, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const grille = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: textures.grillage, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
     grille.name = "grillage";
     groupe.add(fut, grille);
   }
