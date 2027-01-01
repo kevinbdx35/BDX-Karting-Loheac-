@@ -223,16 +223,51 @@ export function creerTextures(anisotropie) {
   moucheter(h, 512, rnd, 12000, ["#5f8f3d", "#446b2e", "#6b9a45", "#3d6229", "#587f3a"], 1.1);
   const herbe = finir(ch, { anisotropie });
 
-  // Barrière en éléments rouges et blancs (un motif de 2 m).
-  const [cb, b] = toile(128, 32);
-  b.fillStyle = "#c9352b";
-  b.fillRect(0, 0, 64, 32);
-  b.fillStyle = "#ecebe6";
-  b.fillRect(64, 0, 64, 32);
-  b.fillStyle = "rgba(0,0,0,0.22)";
-  b.fillRect(0, 26, 128, 6);
-  b.fillRect(62, 0, 2, 32);
-  b.fillRect(126, 0, 2, 32);
+  // Barrière en éléments de plastique rouges et blancs d'un mètre. L'image
+  // couvre 8 m, pour que les traces d'usure ne se répètent pas à vue d'œil.
+  const M = 128; // pixels par mètre
+  const [cb, b] = toile(8 * M, 96);
+  for (let i = 0; i < 8; i++) {
+    const px = i * M;
+    // Plastique passé au soleil : chaque élément a vieilli à sa façon.
+    b.fillStyle = i % 2 ? `hsl(45, 9%, ${79 + rnd() * 7}%)` : `hsl(${3 + rnd() * 4}, ${56 + rnd() * 8}%, ${37 + rnd() * 6}%)`;
+    b.fillRect(px, 0, M, 96);
+    // Renfoncement moulé : arête haute à l'ombre, arête basse éclairée.
+    b.fillStyle = "rgba(0,0,0,0.1)";
+    b.fillRect(px + 16, 22, M - 32, 40);
+    b.fillStyle = "rgba(0,0,0,0.3)";
+    b.fillRect(px + 16, 22, M - 32, 3);
+    b.fillRect(px + 16, 22, 2, 40);
+    b.fillStyle = "rgba(255,255,255,0.28)";
+    b.fillRect(px + 16, 60, M - 32, 2);
+    b.fillRect(px + 2, 0, M - 4, 2);
+    // Joint entre deux éléments.
+    b.fillStyle = "rgba(12,10,9,0.8)";
+    b.fillRect(px - 1, 0, 3, 96);
+  }
+  // Traces de gomme et rayures laissées par les contacts.
+  for (let i = 0; i < 34; i++) {
+    const px = rnd() * 8 * M;
+    const py = 34 + rnd() * 48;
+    const l = 20 + rnd() * 110;
+    b.strokeStyle = rnd() < 0.7 ? `rgba(24,22,21,${0.12 + rnd() * 0.3})` : `rgba(235,230,220,${0.15 + rnd() * 0.25})`;
+    b.lineWidth = 0.8 + rnd() * 3.4;
+    b.beginPath();
+    b.moveTo(px, py);
+    b.quadraticCurveTo(px + l / 2, py + (rnd() - 0.5) * 9, px + l, py + (rnd() - 0.5) * 12);
+    b.stroke();
+  }
+  // Coulures sous le rebord, et terre projetée en bas.
+  for (let i = 0; i < 90; i++) {
+    b.fillStyle = `rgba(70,62,48,${0.03 + rnd() * 0.09})`;
+    b.fillRect(rnd() * 8 * M, 0, 1 + rnd() * 4, 14 + rnd() * 60);
+  }
+  const boue = b.createLinearGradient(0, 96, 0, 50);
+  boue.addColorStop(0, "rgba(88,76,54,0.8)");
+  boue.addColorStop(0.35, "rgba(96,84,60,0.34)");
+  boue.addColorStop(1, "rgba(96,84,60,0)");
+  b.fillStyle = boue;
+  b.fillRect(0, 50, 8 * M, 46);
   const barriere = finir(cb, { anisotropie });
 
   // Damier de la ligne de départ.

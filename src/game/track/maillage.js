@@ -447,7 +447,7 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   groupe.add(vibreurs);
 
   // Barrières du pourtour : face côté piste, dessus, face arrière.
-  textures.barriere.repeat.set(1, 1);
+  textures.barriere.repeat.set(0.25, 1); // l'image couvre 8 m
   const matBarriere = new THREE.MeshStandardMaterial({ map: textures.barriere, roughness: 0.6, side: THREE.DoubleSide });
   const matDessus = new THREE.MeshStandardMaterial({ color: 0xb7b6b0, roughness: 0.7, side: THREE.DoubleSide });
   const epaisseur = 0.4;

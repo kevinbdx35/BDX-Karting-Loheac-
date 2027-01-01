@@ -6,6 +6,7 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner, dansPolygone } from "./track.js";
 import { hasard } from "../render/textures.js";
+import { construirePortique, pileDePneus, texturePile } from "./mobilier.js";
 
 // Sphère cabossée : feuillage moins régulier qu'une boule. La déformation
 // est la même pour deux sommets confondus, donc sans fissure.
@@ -241,22 +242,13 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
   }
   const listePiles = garder(piles);
   if (listePiles.length) {
-    // Une pile de trois pneus : profil tourné autour de l'axe vertical.
-    const profil = [];
-    for (let etage = 0; etage < 3; etage++) {
-      for (let k = 0; k <= 2; k++) {
-        const angle = -Math.PI / 2 + (k / 2) * Math.PI;
-        profil.push(new THREE.Vector2(0.19 + 0.1 * Math.cos(angle), etage * 0.2 + 0.1 + 0.1 * Math.sin(angle)));
-      }
-    }
-    profil.push(new THREE.Vector2(0.14, 0.6));
-    const pneus = new THREE.InstancedMesh(new THREE.LatheGeometry(profil, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), listePiles.length);
+    const pneus = new THREE.InstancedMesh(pileDePneus(densite < 1 ? 8 : 12), new THREE.MeshStandardMaterial({ map: texturePile(), roughness: 0.88 }), listePiles.length);
     listePiles.forEach(([x, z, teinte], i) => {
-      q.setFromAxisAngle(axeY, rnd() * Math.PI);
+      q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);
       matrice.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(1, 0.98 + rnd() * 0.06, 1));
       pneus.setMatrixAt(i, matrice);
       // Quelques piles peintes en blanc ou en rouge, les autres en gomme noire.
-      pneus.setColorAt(i, couleur.set(teinte === 0 ? 0xd9d7d0 : teinte === 3 ? 0xa83a32 : 0x1c1d1f).offsetHSL(0, 0, (rnd() - 0.5) * 0.03));
+      pneus.setColorAt(i, couleur.set(teinte === 0 ? 0xd9d7d0 : teinte === 3 ? 0xa83a32 : 0x37373a).offsetHSL(0, 0, (rnd() - 0.5) * 0.03));
     });
     // Pas d'ombre portée : elles sont au pied des barrières, qui en font déjà une.
     pneus.receiveShadow = ombres;
@@ -291,22 +283,7 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
   }
 
   // Portique de départ, au-dessus de la ligne. Il portera les feux de course.
-  const portique = new THREE.Group();
-  const demi = piste.demiLargeur[0] + 1.2;
-  const matAcier = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.5, metalness: 0.6 });
-  for (const cote of [-1, 1]) {
-    const poteau = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.6, 0.25), matAcier);
-    poteau.position.set(0, 2.3, cote * demi);
-    poteau.castShadow = ombres;
-    portique.add(poteau);
-  }
-  const traverse = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.55, demi * 2 + 0.25), matAcier);
-  traverse.position.y = 4.55;
-  traverse.castShadow = ombres;
-  portique.add(traverse);
-  const bandeau = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, demi * 1.5), new THREE.MeshStandardMaterial({ color: 0xff5b2e, roughness: 0.6 }));
-  bandeau.position.set(-0.17, 4.55, 0);
-  portique.add(bandeau);
+  const portique = construirePortique(piste.demiLargeur[0] + 1.2, ombres);
   portique.position.set(piste.x[0], 0, piste.z[0]);
   portique.rotation.y = -Math.atan2(piste.tz[0], piste.tx[0]);
   portique.name = "portique";

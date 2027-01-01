@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.20 (1er janvier 2027)
+
+- Piles de pneus : vraie forme de pneu, sculpture, creux sombres et terre au pied.
+- Barrières : éléments moulés vieillis, traces de gomme, rayures et boue.
+- Portique de départ : treillis d'aluminium sur lests en béton, banderole « BDX KARTING LOHÉAC ».
+
 ## 0.5.19 (1er janvier 2027)
 
 - Performances : le kart est dessiné avant le décor et l'herbe après la piste. Ce qui est caché n'est
