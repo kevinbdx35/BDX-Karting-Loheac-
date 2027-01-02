@@ -57,7 +57,7 @@ export const DECOUVERTE = {
     // Aide à la conduite, au clavier et au tactile seulement : le joueur ne sent
     // pas l'arrière partir, alors le pied simulé allège pour lui quand le kart
     // pivote plus que le volant et la trajectoire ne l'expliquent (deux roues
-    // dans l'herbe). Bloquer les roues reste possible : flèche bas et Espace.
+    // dans l'herbe). Bloquer les roues reste possible : Espace et flèche bas.
     // Réglages de jeu, pas des mesures. La physique des pneus n'en sait rien.
     appuiPivot: 0.2, // pied presque levé
     // L'aide agit peu à peu entre ces deux vitesses (rad/s) : en tout ou rien,

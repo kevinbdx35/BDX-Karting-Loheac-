@@ -9,7 +9,7 @@
 
 const TOUCHES = {
   ArrowUp: "gaz", KeyW: "gaz",
-  ArrowDown: "frein", KeyS: "frein", Space: "espace",
+  Space: "espace", ArrowDown: "bas", KeyS: "bas",
   ArrowLeft: "gauche", KeyA: "gauche",
   ArrowRight: "droite", KeyD: "droite",
 };
@@ -32,9 +32,20 @@ export function doserFrein(pedale, { frein, fond, direction, ay = 0, pivot = 0 }
   return Math.min(cible, pedale + vitesse * dt);
 }
 
+// Ce que demandent les touches, à la vitesse `vx` (m/s, positive vers l'avant).
+// Espace freine, et tient le kart à l'arrêt. Flèche bas ou S recule : en
+// roulant, rien ; presque arrêté, le kart finit de s'arrêter puis recule. Les
+// deux ensemble écrasent la pédale. Le bouton tactile, seul de son espèce,
+// freine puis recule.
+export const VITESSE_RECUL = 1.5;
+export function lirePedale({ frein, espace, bas }, vx = 0) {
+  const recule = bas && !espace && vx < VITESSE_RECUL;
+  return { frein: frein || espace || recule, fond: espace && bas, maintien: espace };
+}
+
 export function creerCommandes({ surAction, actif, freins }) {
-  const appuis = { gaz: false, frein: false, espace: false, gauche: false, droite: false };
-  const valeurs = { direction: 0, gaz: 0, frein: 0 };
+  const appuis = { gaz: false, frein: false, espace: false, bas: false, gauche: false, droite: false };
+  const valeurs = { direction: 0, gaz: 0, frein: 0, maintien: false };
 
   const surTouche = (e, enfoncee) => {
     const role = TOUCHES[e.code];
@@ -122,15 +133,18 @@ export function creerCommandes({ surAction, actif, freins }) {
   }
 
   return {
-    // `sensation` : ce que le pilote ressent du kart (voir `ressenti`).
-    lire(dt, sensation = {}) {
+    // `sensation` : ce que le pilote ressent du kart (voir `ressenti`) ; `vx` :
+    // sa vitesse vers l'avant.
+    lire(dt, sensation = {}, vx = 0) {
       const vers = (actuel, cible, duree) => {
         const pas = dt / duree;
         return actuel + Math.max(-pas, Math.min(pas, cible - actuel));
       };
       valeurs.gaz = vers(valeurs.gaz, appuis.gaz ? 1 : 0, appuis.gaz ? 0.18 : 0.1);
       valeurs.direction = doigt !== null ? barreValeur : (appuis.droite ? 1 : 0) - (appuis.gauche ? 1 : 0);
-      valeurs.frein = doserFrein(valeurs.frein, { frein: appuis.frein || appuis.espace, fond: appuis.frein && appuis.espace, direction: valeurs.direction, ...sensation }, freins, dt);
+      const { maintien, ...pedale } = lirePedale(appuis, vx);
+      valeurs.maintien = maintien;
+      valeurs.frein = doserFrein(valeurs.frein, { ...pedale, direction: valeurs.direction, ...sensation }, freins, dt);
       return valeurs;
     },
     relacher,

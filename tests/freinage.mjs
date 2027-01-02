@@ -10,7 +10,7 @@ import { LOHEAC } from "../src/game/track/data/loheac.js";
 import { construirePiste } from "../src/game/track/track.js";
 import { DECOUVERTE as cfg } from "../src/game/config/karts/decouverte.js";
 import { creerEtat, placer, avancer, effortFrein, freinageLimite, ressenti } from "../src/game/physics/kart.js";
-import { doserFrein } from "../src/game/input/commandes.js";
+import { doserFrein, lirePedale } from "../src/game/input/commandes.js";
 import { verifier, bilan } from "./helpers/verif.mjs";
 
 console.log("Freinage, kart Découverte");
@@ -319,6 +319,11 @@ verifier(herbeFond.d > arret(40, 1).d, "on s'arrête plus long sur l'herbe");
   verifier(bref > 0.15 && bref < 0.45, `un appui bref freine légèrement (pédale à ${(bref * 100).toFixed(0)} %)`);
   verifier(tenu === appuiFerme && tourne === appuiVirage && urgence === 1, "appui tenu ferme, allégé en virage, à fond en urgence");
   verifier(doserFrein(0.7, { frein: false, fond: false, direction: 0 }, cfg.freins, 0.2) === 0, "la pédale revient à zéro au relâchement");
+  const rien = { frein: false, espace: false, bas: false };
+  const lire = (touches, vx) => { const q = lirePedale({ ...rien, ...touches }, vx); return [q.frein, q.fond, q.maintien].map(Number).join(""); };
+  verifier(lire({ espace: true }, 12) === "101" && lire({ espace: true }, 0) === "101", "Espace freine, et tient le kart à l'arrêt");
+  verifier(lire({ bas: true }, 12) === "000" && lire({ bas: true }, 0) === "100", "flèche bas : rien en roulant, recule une fois arrêté");
+  verifier(lire({ espace: true, bas: true }, 12) === "111" && lire({ frein: true }, 0) === "100", "les deux bloquent les roues ; le bouton tactile freine puis recule");
 }
 
 bilan("Freinage");

@@ -145,7 +145,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     const dt = Math.min(duree, 0.1);
     if (!enPause) {
       if (adapter && adaptation.mettreAJour(duree)) reglerEchelle(adaptation.echelle);
-      const c = commandes.lire(dt, ressenti(session.etat, cfg));
+      const c = commandes.lire(dt, ressenti(session.etat, cfg), session.etat.vx);
       ordres = c;
       session.avancer(dt, c);
       audio?.mettreAJour(session.etat, c.gaz, sensations.sortie);

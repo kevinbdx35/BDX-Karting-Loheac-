@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.5 (2 janvier 2027)
+
+- Commandes : la barre d'espace est le frein, et tient le kart à l'arrêt sans jamais le faire reculer.
+- Flèche bas ou S : marche arrière, une fois le kart arrêté ou presque ; ces touches ne freinent plus en roulant.
+- Espace et flèche bas ensemble bloquent toujours les roues. Au doigt, rien ne change : le bouton Frein freine, puis recule.
+
 ## 0.6.4 (2 janvier 2027)
 
 - Bras du pilote : coudes ouverts vers l'extérieur ; depuis le cockpit, volant droit, les avant-bras viennent des côtés et la flexion se lit.

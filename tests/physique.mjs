@@ -52,6 +52,15 @@ verifier(e.vx === 0 && e.x === 0 && e.cap === 0, "reste immobile à l'arrêt, m�
 simuler(e, { direction: 0, gaz: 0, frein: 1 }, 4);
 verifier(e.vx < -1 && e.vx >= -4, `marche arrière limitée (${kmh(e.vx).toFixed(0)} km/h)`);
 
+// Barre d'espace : elle freine, y compris en reculant, mais ne fait jamais reculer.
+simuler(e, { direction: 0, gaz: 0, frein: 0.72, maintien: true }, 3);
+verifier(Math.abs(e.vx) < 0.05, "Espace arrête le kart qui recule");
+const tenu = creerEtat();
+tenu.vx = 12;
+let arriere = 0;
+simuler(tenu, { direction: 0, gaz: 0, frein: 0.72, maintien: true }, 8, null, (k) => (arriere = Math.min(arriere, k.vx)));
+verifier(Math.abs(tenu.vx) < 0.05 && arriere > -0.05, "Espace tenu à l'arrêt : le kart ne recule pas");
+
 // La direction n'est pas instantanée.
 e = creerEtat();
 e.vx = 10;

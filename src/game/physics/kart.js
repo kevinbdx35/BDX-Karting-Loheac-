@@ -109,6 +109,7 @@ const CAPACITE = [0, 0, 0, 0]; // adhérence disponible sous chaque roue (N), re
 
 // Avance la simulation de dt secondes.
 // commandes : { direction: -1 à 1 (droite positive), gaz: 0 à 1, frein: 0 à 1 }.
+// `maintien: true` : le frein tient le kart à l'arrêt au lieu de passer en marche arrière.
 // piste : facultative ; sans piste, le sol est un asphalte infini (tests).
 export function avancer(e, commandes, cfg, piste, dt) {
   const { chassis, moteur, freins, pneus, essieu, direction } = cfg;
@@ -229,7 +230,7 @@ export function avancer(e, commandes, cfg, piste, dt) {
   e.pression += (frein - e.pression) * Math.min(1, dt / freins.reponse);
   let serrage = effortFrein(cfg, e.pression);
   const freine = frein > 0.02 && Math.abs(e.vx) > 0.4;
-  if (frein > 0.02 && gaz < 0.05 && e.vx <= 0.4 && e.tempsArret > 0.35) {
+  if (!commandes.maintien && frein > 0.02 && gaz < 0.05 && e.vx <= 0.4 && e.tempsArret > 0.35) {
     // Marche arrière : frein maintenu à l'arrêt.
     serrage = 0;
     pousse = -frein * moteur.forceMax * 0.5 * borner(3.5 + e.vx, 0, 1);

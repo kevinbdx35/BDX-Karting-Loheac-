@@ -232,6 +232,8 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - Lancement : gain d'environ 0,1 s, à la limite du bruit de mesure. Le reste vient de la compilation des shaders et de la construction du modèle.
 - Reste : couture du dos trop creusée et trop symétrique, combinaison uniforme, doigts figés quand la main glisse, couture du dos hachée en Performance.
 
+- Publié : commit `7c16312`, vérifié sur le site public.
+
 ## Priorités restantes
 
 1. Dos et matières de la combinaison ; doigts qui se desserrent quand la main glisse.

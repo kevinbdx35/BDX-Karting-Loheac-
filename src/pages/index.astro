@@ -34,8 +34,9 @@ const allure = clesAllure(piste, kart).temps;
 
 const commandes = [
   ["Accélérer", "Flèche haut ou Z"],
-  ["Freiner, puis reculer", "Flèche bas, S ou Espace"],
-  ["Bloquer les roues", "Flèche bas et Espace"],
+  ["Freiner", "Espace"],
+  ["Reculer, une fois arrêté", "Flèche bas ou S"],
+  ["Bloquer les roues", "Espace et flèche bas"],
   ["Tourner", "Flèches gauche et droite, ou Q et D"],
   ["Remettre le kart en piste", "R"],
   ["Changer de vue", "C"],
@@ -187,7 +188,7 @@ const commandes = [
           <button class="bouton" type="button" data-action="ecran">Plein écran</button>
           <button class="bouton" type="button" data-action="menu">Retour au menu</button>
         </div>
-        <p class="mention">Z ou flèche haut : accélérer. S, flèche bas ou Espace : freiner, par appuis plus ou moins longs. Flèche bas et Espace ensemble : bloquer les roues. R : remise en piste. C : changer de vue.</p>
+        <p class="mention">Z ou flèche haut : accélérer. Espace : freiner, par appuis plus ou moins longs. S ou flèche bas : reculer, une fois arrêté. Espace et flèche bas ensemble : bloquer les roues. R : remise en piste. C : changer de vue.</p>
         <p class="voile__version">Karting Lohéac {VERSION_TEXTE}</p>
       </div>
     </div>
