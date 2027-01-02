@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.43 (2 janvier 2027)
+
+- Train arrière refait : vrai étrier de frein sur un disque percé, paliers boulonnés, silencieux posé sur un berceau.
+- La couronne ne traverse plus le châssis et le tirant du siège ne traverse plus l'échappement.
+- Chaque pièce du train arrière est portée par une fixation visible.
+- Conduite inchangée.
+
 ## 0.5.42 (2 janvier 2027)
 
 - Nez et pontons redessinés : coques aux arêtes franches, tenues par des vis et des supports. Le nez ne touche plus la ceinture.

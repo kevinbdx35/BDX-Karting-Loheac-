@@ -19,7 +19,7 @@ export function construireChaine(contour, pas, mat, largeurs = [0.009, 0.013]) {
     const t = trajet.getTangentAt(u);
     return new THREE.Matrix4().makeRotationZ(Math.atan2(t.y, t.x)).setPosition(trajet.getPointAt(u));
   });
-  const maillage = new THREE.InstancedMesh(new THREE.BoxGeometry(reel * 0.78, 0.0085, 1), mat, n);
+  const maillage = new THREE.InstancedMesh(new THREE.BoxGeometry(reel * 1.04, 0.0085, 1), mat, n);
   maillage.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const m = new THREE.Matrix4();
   let derniere = -1;
@@ -33,6 +33,11 @@ export function construireChaine(contour, pas, mat, largeurs = [0.009, 0.013]) {
       m.copy(places[(k * FINESSE + cran) % places.length]);
       // Largeur du maillon : troisième colonne de la matrice.
       m.elements[10] = largeurs[k % 2];
+      // Un maillon sur deux est plus bas : ils se recouvrent sans se confondre.
+      if (k % 2 === 0) {
+        m.elements[4] *= 0.72;
+        m.elements[5] *= 0.72;
+      }
       maillage.setMatrixAt(k, m);
     }
     maillage.instanceMatrix.needsUpdate = true;

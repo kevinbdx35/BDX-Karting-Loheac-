@@ -15,9 +15,12 @@ Objectif : 95/100 pour le kart et pour le pilote, sans défaut critique.
 | 0.5.41, volant et colonne | 60 | - | validé |
 | 0.5.42, nez et pontons, 1re présentation | 64 | - | à corriger : orange qui rosit et rougit |
 | 0.5.42, nez et pontons, 2e présentation | 66 | - | validé |
+| 0.5.43, train arrière, 1re présentation | 69 | - | à corriger : vis contre patte, pignon sans arbre, platines décollées |
+| 0.5.43, train arrière, 2e présentation | 70 | - | à corriger : haubans détachés des platines |
+| 0.5.43, train arrière, confirmation | 71 | - | validé |
 
 Détail du pilote en 0.5.39 : proportions 13/20, géométrie 12/20, matériaux 11/20, détails 7/15, posture 11/15, intégration 8/10.
-Détail du kart en 0.5.42 : proportions 12/20, géométrie 14/20, matériaux 12/20, détails 10/15, assemblages 9/15, intégration 9/10.
+Détail du kart en 0.5.43 : proportions 12/20, géométrie 14/20, matériaux 12/20, détails 12/15, assemblages 12/15, intégration 9/10.
 
 ## Décisions
 
@@ -93,19 +96,28 @@ Reste, mineur : les liserés des gants, de la combinaison et du baquet gardent l
 
 Temps GPU sur Intel HD 620, 0.5.41 puis 0.5.42, même géométrie que la version publiée : Élevé 7,73 puis 7,54 ms ; Performance 6,71 puis 6,62 ms. Ultra : avant 10.35 après 10.00 ms (une série). Triangles : 98 052 puis 100 596. Maillages : 63.
 
+Publié : commit `a502c89`, vérifié sur le site public.
+
+### 5. Train arrière (0.5.43) : validé
+
+Étrier en deux moitiés sur disque percé, tirant à chapes, paliers à semelle et bras, silencieux sur berceau, pignon sur bout d'arbre, pattes du réservoir et du protège-chaîne boulonnées. Chaîne ramenée à z = 0,235, entre siège et longeron. Haubans boulonnés à la coque par des platines orientées selon sa surface.
+
+Jours calculés sur les maillages : chaîne et hauban droit 4,0 mm ; chaîne et carter 3,5 mm ; vis de bague et bras de palier 3,4 mm ; disque et pont d'étrier 2,5 mm ; plaquettes 0,8 mm.
+
+Temps GPU sur Intel HD 620, 0.5.42 puis 0.5.43 : Élevé 7,50 puis 7,62 ms ; Performance 6,48 puis 6,49 ms. Ultra non mesuré. Triangles : 100 596 puis 105 276. Maillages : 63.
+
 ## Priorités restantes
 
-1. Train arrière : étrier de frein, couronne et longeron, hauban et échappement, ancrages du pot.
-2. Carénage de direction encore gonflé et lisse, numéro flou ; accorder les deux oranges.
-3. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
-4. Chaussures et chevilles, traverse avant qui entre dans la chaussure.
-5. Ceinture : modules et fixations ; pivots de fusée à facettes ; pattes des jambes de force.
-6. Matériaux et usure, réservoir translucide.
-7. Casque et coutures, puis le kart de compétition.
+1. Carénage de direction gonflé et lisse, numéro flou, jambes de colonne sans pied ; accorder les deux oranges.
+2. Ceinture : modules et fixations ; pivots de fusée à facettes.
+3. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide.
+4. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
+5. Chaussures et chevilles, traverse avant qui entre dans la chaussure.
+6. Casque et coutures, puis le kart de compétition.
 
 ## Prochaine étape
 
-Cycle 5 : train arrière. Étrier de frein et son support, couronne et chaîne dégagées du longeron, hauban dégagé de l'échappement, silencieux ancré au châssis.
+Cycle 6 : carénage de direction. Forme à arêtes franches accordée au nez, numéro net, fixations visibles, pieds des jambes de colonne, orange unique.
 
 ## Références
 

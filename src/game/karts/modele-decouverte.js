@@ -200,10 +200,32 @@ export function construireModele(cfg, { ombres = true } = {}) {
   chassis.add(tube(V(a - 0.02, 0.1, -0.435), V(a - 0.02, 0.1, 0.435), 0.016, matAcier));
   for (const cote of [-1, 1]) {
     chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier));
-    // Haubans du siège : des flancs du dossier aux paliers de l'arbre arrière,
-    // boulonnés à la coque par une platine.
-    chassis.add(tube(V(-0.452, 0.385, cote * 0.214), V(-b - 0.01, 0.15, cote * 0.43), 0.009, matAcier));
-    poser(moulee(0.045, 0.05, 0.006, 0.002, matAcier), -0.447, 0.382, cote * 0.214).rotation.z = 0.5;
+    // Haubans du siège, boulonnés au dossier par une platine. Le gauche rejoint
+    // le palier de l'arbre ; le droit descend au longeron, entre la couronne et
+    // le silencieux.
+    // `appui` et `normale` : point et orientation de la coque du siège à cet endroit.
+    const appui = V(-0.405, 0.383, cote * 0.198);
+    const normale = V(-0.31, -0.26, cote * 0.915).normalize();
+    const cotePlatine = V(0, 1, 0).cross(normale).normalize();
+    const orientation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(cotePlatine, normale.clone().cross(cotePlatine), normale));
+    const sur = (d, dx = 0, dy = 0) => V(dx, dy, d).applyQuaternion(orientation).add(appui);
+    const fixer = (geo, mat, ...ou) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.quaternion.copy(orientation);
+      m.position.copy(sur(...ou));
+      chassis.add(m);
+    };
+    const rondelle = (r, e, n) => new THREE.CylinderGeometry(r, r, e, n).rotateX(Math.PI / 2);
+    fixer(moulee(0.058, 0.044, 0.005, 0.002, matAcier).geometry, matAcier, 0.0115);
+    // Entretoises en caoutchouc entre la coque et la platine, et leurs boulons.
+    for (const dx of [-0.016, 0.016]) {
+      fixer(rondelle(0.011, 0.014, 20), matNoir, 0.003, dx);
+      fixer(rondelle(0.0055, 0.006, 6), matNoir, 0.0165, dx);
+    }
+    const bas = cote < 0 ? V(-b - 0.004, 0.171, cote * 0.44) : V(-0.56, 0.088, cote * 0.285);
+    // Le tube gauche arrive presque de face, le droit de biais : chacun mord dans
+    // sa platine sans atteindre la coque ni les boulons.
+    chassis.add(tube(sur(cote < 0 ? 0.0098 : 0.02), bas, 0.009, matAcier, 14));
   }
   // Pare-chocs enveloppant d'un seul tenant, comme sur un kart de location,
   // et ses pattes de fixation au châssis.
@@ -311,6 +333,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const transmission = piecesMoteur(M, -b);
   for (const piece of transmission.pieces) chassis.add(piece);
   fusionner(transmission.arbre);
+  fusionner(transmission.pignon);
   chassis.add(transmission.arbre, transmission.pignon, transmission.chaine.maillage);
 
   // Roues. La géométrie est couchée : l'axe de rotation est z.
