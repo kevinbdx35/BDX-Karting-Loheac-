@@ -6,25 +6,51 @@ import * as THREE from "three";
 
 // Longueurs en mètres : épaule-coude et coude-poignet.
 export const LONGUEURS = [0.33, 0.275];
-// Articulation de l'épaule droite, dans le repère du kart.
-export const EPAULE = [-0.398, 0.588, 0.181];
-// Ce que l'épaule gagne vers l'avant quand la main s'éloigne.
-export const AVANCE = 0.09;
+// Articulation de l'épaule droite, dans le repère du kart, volant droit.
+export const EPAULE = [-0.378, 0.58, 0.178];
 // Jambe droite : hanche, genou et cheville (à l'ourlet), pied à plat.
 export const HANCHE = [-0.18, 0.18, 0.094];
 export const GENOU = [0.2, 0.335, 0.235];
 
-// Volant très braqué, la main du bas ne reste pas figée sur la jante : elle
-// glisse un peu vers le haut et roule autour d'elle, ce qui ménage le poignet.
-// `tour` : braquage en radians, positif quand cette main descend.
-const GLISSE = 0.07;
-const ROULIS = 0.25;
+// Ce que fait le haut du corps quand le volant tourne, main par main. `tour` :
+// braquage en radians, positif quand cette main descend. Tout part de zéro sans
+// à-coup, volant droit, et croît jusqu'à la butée.
+// - La main glisse un peu sur la jante et roule autour d'elle.
+// - Le buste pivote autour de la colonne vertébrale, du côté de la main qui monte.
+// - L'omoplate de ce côté avance ; l'autre épaule s'ouvre.
+// - Le coude s'écarte quand la main monte et se range contre le flanc quand elle
+//   descend.
+// Amplitudes choisies à l'œil et au calcul des angles : ce ne sont pas des mesures.
+const BUTEE = 0.44;
 const PRISE = 0.15; // rayon de la jante
+const GLISSE = { haut: -0.24, bas: 0.42 };
+const ROULIS = { haut: -0.2, bas: 0.12 };
+const ECART = { droit: 0.8, haut: 0.94, bas: 1.1 }; // du coude, depuis la verticale
+const OMOPLATE = 0.034;
+const PIVOT = 0.135; // du buste, en radians
+const adouci = (t) => THREE.MathUtils.smoothstep(Math.abs(t), 0, BUTEE);
+const selon = (c, tour) => (tour < 0 ? c.haut : c.bas) * adouci(tour);
+
 export function tenirJante(main, cote, tour) {
-  const bas = THREE.MathUtils.smoothstep(tour, 0.08, 0.42);
-  main.position.set(cote * PRISE * Math.cos(GLISSE * bas), PRISE * Math.sin(GLISSE * bas), 0);
-  main.rotation.set(0, cote * ROULIS * bas, cote * GLISSE * bas, "ZYX");
-  return bas;
+  const g = selon(GLISSE, tour);
+  main.position.set(cote * PRISE * Math.cos(g), PRISE * Math.sin(g), 0);
+  main.rotation.set(0, cote * selon(ROULIS, tour), cote * g, "ZYX");
+}
+
+// Colonne vertébrale : par la hanche, le long du dos.
+const COLONNE = new THREE.Vector3(-0.5505, 0.8348, 0);
+const pivot = new THREE.Vector3();
+const arbre = new THREE.Vector3();
+const UN = new THREE.Vector3(1, 1, 1);
+const quart = new THREE.Quaternion();
+// Déplacement du buste, dans le repère du châssis. L'épaule qui recule reste
+// contre le dossier : c'est l'autre qui s'en détache.
+export function tournerBuste(braquage, matrice) {
+  const a = -Math.sign(braquage) * PIVOT * adouci(braquage);
+  pivot.set(-0.26, 0.3, Math.sign(braquage) * 0.17);
+  quart.setFromAxisAngle(COLONNE, a);
+  arbre.copy(pivot).sub(d.copy(pivot).applyQuaternion(quart));
+  return matrice.compose(arbre, quart, UN);
 }
 
 const d = new THREE.Vector3();
@@ -39,17 +65,17 @@ function plier(a, b, l1, l2, pli, milieu) {
   milieu.copy(a).addScaledVector(d, k).addScaledVector(pli, Math.sqrt(Math.max(0, l1 * l1 - k * k)));
 }
 
-// Place le coude et, s'il le faut, avance l'épaule. `cote` : 1 à droite, -1 à
-// gauche. `pli` reçoit la direction dans laquelle le coude pointe. `bas` (0 à 1) :
-// la main est passée au bas du volant ; l'épaule s'ouvre et le coude se serre.
-export function placerBras(main, cote, epaule, coude, pli, bas = 0) {
+// Place l'épaule et le coude. `cote` : 1 à droite, -1 à gauche ; `buste` : ce que
+// rend tournerBuste. `pli` reçoit la direction dans laquelle le coude pointe.
+export function placerBras(main, cote, epaule, coude, pli, tour = 0, buste = null) {
   const [l1, l2] = LONGUEURS;
-  epaule.set(EPAULE[0] - 0.008 * bas, EPAULE[1], (EPAULE[2] + 0.014 * bas) * cote);
-  d.subVectors(main, epaule);
-  const manque = d.length() - (l1 + l2) * 0.965;
-  if (manque > 0) epaule.addScaledVector(d.normalize(), Math.min(manque, AVANCE));
-  // Le coude pend vers le bas, un peu écarté du corps.
-  const ecart = 0.38 - 0.09 * bas;
+  const monte = tour < 0 ? adouci(tour) : 0;
+  const descend = tour > 0 ? adouci(tour) : 0;
+  epaule.set(EPAULE[0], EPAULE[1], (EPAULE[2] + 0.012 * descend) * cote);
+  if (buste) epaule.applyMatrix4(buste);
+  d.subVectors(main, epaule).normalize();
+  epaule.addScaledVector(d, OMOPLATE * monte);
+  const ecart = ECART.droit + (ECART.haut - ECART.droit) * monte + (ECART.bas - ECART.droit) * descend;
   pli.set(0, -Math.cos(ecart), Math.sin(ecart) * cote);
   plier(epaule, main, l1, l2, pli, coude);
 }

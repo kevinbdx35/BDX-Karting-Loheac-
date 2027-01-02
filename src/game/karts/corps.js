@@ -12,7 +12,14 @@ import { HAUTEUR, LARGEUR, PLACES, planche, trameToile } from "./tenue.js";
 // Os d'un côté, dans l'ordre des poids du modeleur ; l'os 0 est le châssis.
 const [EPAULE, BRAS, AVANT, CUISSE, TIBIA] = [1, 2, 3, 4, 5];
 const PAR_COTE = 5;
+const BUSTE = 1 + PAR_COTE * 2;
 const PIECES = ["tronc", "bras", "jambe"];
+
+// Part du buste, qui pivote : rien au bassin ni au col, tout aux épaules.
+const partBuste = (x, y) => {
+  const s = (x + 0.18) * -0.5505 + (y - 0.18) * 0.8348;
+  return THREE.MathUtils.smoothstep(s, 0.08, 0.36) * (1 - THREE.MathUtils.smoothstep(y, 0.63, 0.72));
+};
 
 // Géométrie des deux côtés : mêmes sommets en miroir, plis différents.
 function geometrie() {
@@ -63,13 +70,17 @@ function geometrie() {
     uv[q * 2] = (place.centre + (UV[k * 2] / 20000) * (place.cote === 0 ? cote : 1)) / LARGEUR;
     uv[q * 2 + 1] = UV[k * 2 + 1] / 20000 / HAUTEUR;
     col.fill(O[i * 2 + j], q * 4, q * 4 + 3);
-    // Quatre os au plus : ceux du bras ou ceux de la jambe, et le châssis.
+    // Quatre os au plus, les plus forts.
     const w = K.subarray(i * 5, i * 5 + 5);
-    const haut = w[0] + w[1] + w[2] >= w[3] + w[4];
+    // Un sommet suit le bras ou la jambe, jamais les deux.
     const d = j * PAR_COTE;
-    os.set(haut ? [0, EPAULE + d, BRAS + d, AVANT + d] : [0, CUISSE + d, TIBIA + d, 0], q * 4);
-    const [x, y, z] = haut ? [w[0] / 255, w[1] / 255, w[2] / 255] : [w[3] / 255, w[4] / 255, 0];
-    poids.set([Math.max(0, 1 - x - y - z), x, y, z], q * 4);
+    const haut = w[0] + w[1] + w[2] >= w[3] + w[4];
+    const membres = haut ? [[EPAULE + d, w[0]], [BRAS + d, w[1]], [AVANT + d, w[2]]] : [[CUISSE + d, w[3]], [TIBIA + d, w[4]]];
+    const reste = Math.max(0, 1 - membres.reduce((t, l) => t + l[1], 0) / 255);
+    const b = reste * partBuste(base[i * 3], base[i * 3 + 1]);
+    const liens = [[0, reste - b], [BUSTE, b], ...membres.map(([o, v]) => [o, v / 255])].sort((p, r) => r[1] - p[1]).slice(0, 4);
+    const total = liens.reduce((t, l) => t + l[1], 0);
+    liens.forEach(([o, v], l) => { os[q * 4 + l] = o; poids[q * 4 + l] = v / total; });
   }
   // Les membres d'abord, des deux côtés : la vue cockpit ne dessine qu'eux.
   const nb = CORPS.membres;
@@ -117,7 +128,7 @@ function etirer(pos, uv, ix, col) {
   const [x, y, z] = CORPS.aisselle;
   for (let q = 0; q < pire.length; q++) {
     const creux = Math.hypot(pos[q * 3] - x, pos[q * 3 + 1] - y, Math.abs(pos[q * 3 + 2]) - z);
-    col[q * 4 + 3] = 255 * Math.min(1 - 0.5 * THREE.MathUtils.smoothstep(pire[q], 1.5, 2.4), THREE.MathUtils.smoothstep(creux, 0.035, 0.1));
+    col[q * 4 + 3] = 255 * Math.min(1 - 0.5 * THREE.MathUtils.smoothstep(pire[q], 1.35, 2), THREE.MathUtils.smoothstep(creux, 0.035, 0.1));
   }
 }
 
@@ -163,7 +174,7 @@ export function construireCorps(mat, { allege = false } = {}) {
   maillage.name = "corps";
   // Tout le pilote, bras tendus compris : la pose ne sort jamais de là.
   maillage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.42, 0), 0.72);
-  const os = Array.from({ length: 1 + PAR_COTE * 2 }, () => new THREE.Bone());
+  const os = Array.from({ length: BUSTE + 1 }, () => new THREE.Bone());
   const { epaule, coude, poignet, pli, cheville } = CORPS.pose;
   const repos = V(epaule, 1);
   const bras = (d, cote, e, c, p, q) => {
@@ -192,6 +203,8 @@ export function construireCorps(mat, { allege = false } = {}) {
     // Plie un bras (0 : gauche, 1 : droit) : épaule, coude, poignet, et la
     // direction où pointe le coude.
     plierBras: (i, e, c, p, q) => bras(decalage(i), i === 0 ? -1 : 1, e, c, p, q),
+    // Pivote le haut du buste : déplacement dans le repère du châssis.
+    pivoter: (m) => m.decompose(os[BUSTE].position, os[BUSTE].quaternion, os[BUSTE].scale),
     // Plie une jambe : hanche, genou, cheville, et la direction du genou.
     plierJambe: (i, h, n, c, q) => jambe(decalage(i), h, n, c, q),
     // Vue cockpit : bras et jambes seuls, comme les voit le pilote.

@@ -48,9 +48,10 @@ const MUSCLES = union([
   os(T(0.395, 0.066, 0.03), T(0.42, 0.052, 0.12), 0.056, 0.056), // pectoral, chef du haut
   os(T(0.24, -0.018, 0.088), T(0.385, -0.014, 0.122), 0.07, 0.076), // grand dorsal
   os(T(0.415, -0.034, 0.055), T(0.43, -0.014, 0.122), 0.084, 0.074), // omoplate
-  os(T(0.45, 0.004, 0.02), T(0.462, 0.026, 0.145), 0.078, 0.062), // ceinture des épaules
+  os(T(0.45, 0.004, 0.02), T(0.456, 0.036, 0.143), 0.078, 0.062), // ceinture des épaules
   os([-0.474, 0.655, 0.0], [-0.462, 0.615, 0.07], 0.06, 0.058), // haut du dos
-  os([-0.456, 0.618, 0.07], [-0.412, 0.598, 0.158], 0.058, 0.052), // épine de l'omoplate, jusqu'à l'épaule
+  os([-0.456, 0.618, 0.07], [-0.398, 0.592, 0.156], 0.058, 0.052), // épine de l'omoplate, jusqu'à l'épaule
+  os(T(0.4, -0.062, 0.062), T(0.3, -0.056, 0.086), 0.05, 0.042), // omoplate, bord intérieur
 ], 0.03);
 const TRAPEZE = union([os([-0.458, 0.672, 0.02], [-0.426, 0.62, 0.125], 0.044, 0.046), os([-0.46, 0.672, 0.02], [-0.452, 0.63, 0.07], 0.046, 0.052)], 0.03);
 const COU = os([-0.438, 0.645, 0], [-0.454, 0.79, 0], 0.064, 0.063);
@@ -245,6 +246,7 @@ const aPlat = (piece, x, y, z) => {
   const [a, l] = AXES[piece].lire(x, y, z);
   return [a * rayonPatron(piece, l), l - PIECES[piece].debut, a, l];
 };
+const SAIGNEE = E.clone().addScaledVector(PLI, -0.035);
 const AISSELLE = J.clone().addScaledVector(axeB, 0.035).add(V(0.01, -0.06, -0.02));
 // Hauteur des plis en un point, z signé.
 function plis(x, y, z) {
@@ -253,13 +255,38 @@ function plis(x, y, z) {
   const [piece, marge] = appartenir(x, y, m);
   if (marge < 0.002) return 0;
   const [u, v] = aPlat(piece, x, y, m);
-  const h = piece === "tronc" ? creuser(piece, 0, u * c, v) : creuser(piece, c, u, v);
+  const h = piece === "tronc" ? creuser(piece, 0, u * c, v) : creuser(piece, c, u, v, 0.0125 - 0.004 * (1 - lisse(q0.set(x, y, m).distanceTo(SAIGNEE), 0.05, 0.08)));
   // Sous l'aisselle, la toile doit s'ouvrir quand le bras se lève : pas de pli.
   const creux = 1 - lisse(q0.set(x, y, m).distanceTo(AISSELLE), 0.045, 0.085);
   return h * lisse(marge, 0.002, 0.014 + 0.02 * creux) * (1 - 0.8 * creux);
 }
 
 const b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString("base64");
+
+// Maillage deux fois plus fin autour d'un point : chaque arête dont le milieu
+// est dans la boule est coupée en deux.
+function affiner(sommets, triangles, centre, rayon, plaquer) {
+  const milieux = new Map();
+  const milieu = (i, j) => {
+    const cle = i < j ? `${i}/${j}` : `${j}/${i}`;
+    if (!milieux.has(cle)) {
+      const p = sommets[i].clone().add(sommets[j]).multiplyScalar(0.5);
+      milieux.set(cle, p.distanceTo(centre) < rayon ? sommets.push(plaquer(p, 0, 4)) - 1 : -1);
+    }
+    return milieux.get(cle);
+  };
+  return triangles.flatMap((t) => {
+    const m = t.map((i, k) => milieu(i, t[(k + 1) % 3]));
+    const n = m.filter((v) => v >= 0).length;
+    if (!n) return [t];
+    if (n === 3) return [[t[0], m[0], m[2]], [m[0], t[1], m[1]], [m[2], m[1], t[2]], m];
+    const k = n === 1 ? m.findIndex((v) => v >= 0) : (m.findIndex((v) => v < 0) + 1) % 3;
+    const [a, b, c] = [t[k], t[(k + 1) % 3], t[(k + 2) % 3]];
+    if (n === 1) return [[a, m[k], c], [m[k], b, c]];
+    const [p, q] = [m[k], m[(k + 1) % 3]]; // milieux de ab et de bc
+    return [[p, b, q], [a, p, q], [a, q, c]];
+  });
+}
 
 // Découpe le maillage le long des lignes de couture : chaque triangle tombe en
 // entier dans une seule pièce. Un sommet tout proche de la ligne y est posé, les
@@ -372,12 +399,12 @@ function decouper(sommets, triangles, plaquer) {
   return { triangles, pieces, lignes };
 }
 
-export function modelerCorps(pas = 0.0122) {
+export function modelerCorps(pas = 0.0125) {
   const o = outils(volume);
   const { sommets, triangles: entiers } = o.mailler({ min: [-0.66, 0.05, 0], max: [0.6, 0.8, 0.42], pas, symetrie: true, tours: 8 });
   const faux = sommets.filter((p) => !p.toArray().every(Number.isFinite)).length;
   if (faux) throw new Error(`${faux} sommets invalides`);
-  const { triangles, pieces: quelle, lignes } = decouper(sommets, entiers, o.plaquer);
+  const { triangles, pieces: quelle, lignes } = decouper(sommets, affiner(sommets, entiers, SAIGNEE, 0.058, o.plaquer), o.plaquer);
   const n = sommets.length;
 
   // Part de chaque os : épaule (elle avance), bras, avant-bras, ou cuisse,

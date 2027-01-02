@@ -3,6 +3,14 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.2 (2 janvier 2027)
+
+- Bras du pilote : coudes fléchis sur toute la course du volant, 67° volant droit et 44° au moins en butée ; poignets presque dans l'axe de l'avant-bras volant droit.
+- Le haut du buste accompagne le volant : l'épaule avance moins, et le mouvement est continu.
+- Mains : elles ne mordent plus dans la jante, et l'avant-bras garde 15 mm d'écart avec la cuisse.
+- Combinaison : pli du coude et aisselle sans arêtes vives.
+- Tests : flexion du coude, pli du poignet et continuité du mouvement vérifiés sur toute la course du volant.
+
 ## 0.6.1 (2 janvier 2027)
 
 - Pilote refait d'une seule peau, du col aux chevilles : épaules, coudes, bassin et genoux plient sans raccord, et les membres gardent leur longueur.

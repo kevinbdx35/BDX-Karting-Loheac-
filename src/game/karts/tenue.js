@@ -66,8 +66,8 @@ function lister() {
     // Saignée du coude : la toile s'écrase en éventail. Le pli du milieu est le
     // plus profond ; les autres s'ouvrent vers la pointe du coude.
     for (const [d, a, e] of [[-0.052, 3.2, -34], [-0.027, 5, -18], [-0.002, 6.2, 2], [0.024, 5, 20], [0.05, 3.4, 30]]) {
-      pli("bras", c, -95, 0.308 + d * 0.5, 20 + r() * 30, 0.308 + d + e * 0.0009, d * 0.14, a * 1e-3, 0.0085);
-      pli("bras", c, -92, 0.308 + d * 0.5, -165 - r() * 30, 0.308 + d * 1.25 - 0.004, d * 0.12, a * 0.95e-3, 0.008);
+      pli("bras", c, -95, 0.308 + d * 0.5, 20 + r() * 30, 0.308 + d + e * 0.0009, d * 0.14, a * 1e-3, 0.0105, 0.6);
+      pli("bras", c, -92, 0.308 + d * 0.5, -165 - r() * 30, 0.308 + d * 1.25 - 0.004, d * 0.12, a * 0.95e-3, 0.0105, 0.6);
     }
     // Coude : toile tendue sur la pointe.
     pli("bras", c, 64, 0.285, 30, 0.215, 0.006, 1.6e-3, 0.008);
@@ -175,7 +175,8 @@ function hauteurPli(p, u, v, large = 0) {
   return p.a * ampleur * (Math.exp(-((x * raide) ** 2)) - 0.42 * Math.exp(-(((x - 1.55) / 0.95) ** 2)) - 0.16 * Math.exp(-(((x + 1.9) / 1.2) ** 2)));
 }
 // Relief des grands plis, pour le modeleur : adouci à la finesse du maillage.
-export function creuser(piece, cote, u, v) {
+// `finesse` : demi-largeur du plus petit pli que le maillage sait porter.
+export function creuser(piece, cote, u, v, finesse = 0.0125) {
   let h = 0;
   const tour = piece === "tronc" ? 0 : Math.PI * 2 * rayon(piece, v + PIECES[piece].debut);
   for (const p of PLIS[`${piece}/${cote}`]) {
@@ -184,10 +185,11 @@ export function creuser(piece, cote, u, v) {
     for (const d of tour ? [-tour, 0, tour] : [0]) {
       const x = u + d;
       if (x < p.boite[0] || x > p.boite[1] || v < p.boite[2] || v > p.boite[3]) continue;
-      h += p.forme * hauteurPli(p, x, v, 0.0112);
+      h += p.forme * hauteurPli(p, x, v, finesse);
     }
   }
-  return h;
+  // Là où plusieurs plis se rejoignent, la toile se tasse : rien ne s'empile.
+  return 0.0065 * Math.tanh(h / 0.0065);
 }
 
 // --- Patron : empiècements, renforts et coutures, communs aux deux côtés.
@@ -436,7 +438,7 @@ export function planche(allege = false, assemblages = []) {
       const [us, vs] = [0, 1].map((i) => pli.pts.map((q) => q[i]));
       for (const d of tours(place, pli.pts[4][1])) {
         // Le corps porte déjà la forme du pli : la planche ajoute son arête.
-        draper(place, Math.min(...us) + d - m, Math.max(...us) + d + m, Math.min(...vs) - m, Math.max(...vs) + m, (u, v) => 0.55 * hauteurPli(pli, u - d, v));
+        draper(place, Math.min(...us) + d - m, Math.max(...us) + d + m, Math.min(...vs) - m, Math.max(...vs) + m, (u, v) => (pli.forme < 1 ? 0.8 : 0.55) * hauteurPli(pli, u - d, v));
       }
     }
     // Petites froissures sans direction, et toile un peu passée par endroits.

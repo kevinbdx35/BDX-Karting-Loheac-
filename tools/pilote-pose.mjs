@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { EPAULE, GENOU, HANCHE, placerBras } from "../src/game/karts/bras.js";
 
 // Poignet dans le repère de la main (voir pilote-main.mjs).
-export const POIGNET = [0.0375, -0.0585, 0.0755];
+export const POIGNET = [0.0665, -0.0605, 0.0525];
 
 // Volant droit : centre, normale vers le pilote, haut (voir modele-decouverte.js).
 const n = new THREE.Vector3(-0.62, 0.78, 0).normalize();

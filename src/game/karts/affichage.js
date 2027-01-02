@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { tendre } from "./modele-decouverte.js";
-import { placerBras, placerJambe, tenirJante } from "./bras.js";
+import { placerBras, placerJambe, tenirJante, tournerBuste } from "./bras.js";
 import { formaterTemps } from "../timing/chrono.js";
 
 const main = new THREE.Vector3();
@@ -15,6 +15,7 @@ const genou = new THREE.Vector3();
 const pli = new THREE.Vector3(); // où pointe le coude ou le genou
 const repere = new THREE.Matrix4();
 const prise = new THREE.Matrix4();
+const buste = new THREE.Matrix4();
 const AXE_Z = new THREE.Vector3(0, 0, 1);
 
 export function creerAffichage(modele, cfg) {
@@ -83,7 +84,9 @@ export function creerAffichage(modele, cfg) {
         modele.corps.plierJambe(i, hanche, genou, main, pli);
       });
 
-      const descente = modele.mains.map((m, i) => tenirJante(m, i === 0 ? -1 : 1, i === 0 ? -etat.braquage : etat.braquage));
+      // Les mains, puis le buste, accompagnent le volant.
+      modele.mains.forEach((m, i) => tenirJante(m, i === 0 ? -1 : 1, i === 0 ? -etat.braquage : etat.braquage));
+      modele.corps.pivoter(tournerBuste(etat.braquage, buste));
       // Bras : de l'épaule au poignet, dans le repère du châssis.
       modele.chassis.updateMatrixWorld(true);
       repere.copy(modele.chassis.matrixWorld).invert();
@@ -94,8 +97,8 @@ export function creerAffichage(modele, cfg) {
       modele.mains.forEach((m, i) => {
         main.setFromMatrixPosition(modele.poignets[i].matrixWorld).applyMatrix4(repere);
         // Bras et avant-bras gardent leur longueur : le coude plie vers le bas
-        // et l'extérieur. Volant très braqué, l'épaule avance (voir bras.js).
-        placerBras(main, i === 0 ? -1 : 1, epaule, coude, pli, descente[i]);
+        // et l'extérieur ; l'épaule suit le buste (voir bras.js).
+        placerBras(main, i === 0 ? -1 : 1, epaule, coude, pli, i === 0 ? -etat.braquage : etat.braquage, buste);
         modele.corps.plierBras(i, epaule, coude, main, pli);
         modele.gants.plier(i, prise.multiplyMatrices(repere, m.matrixWorld), coude);
       });

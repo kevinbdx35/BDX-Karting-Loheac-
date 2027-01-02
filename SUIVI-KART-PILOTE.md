@@ -198,9 +198,21 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - GPU, 0.6.0 → 0.6.1 : Élevé 7,37 → 7,79 ms, Performance 6,81 → 7,06 ms, Ultra 10,11 → 10,48 ms. Lancement plus long d'environ 0,6 s en Performance et 1,2 s en Élevé : la planche de la combinaison est calculée au démarrage.
 - Reste : pli du coude en facettes, aisselle froissée en butée, avant-bras à 5 à 8 mm de la cuisse en butée, haut du dos trop lisse, poignet encore plié volant droit.
 
+- Publié : commit `ad31a0e`, vérifié sur le site public.
+
+### Posture des bras (0.6.2)
+
+- Demande de l'utilisateur : bras trop tendus en vue cockpit. Jugée par le critique : posture validée, pilote 86/100.
+- Coude, 0.5.50 → 0.6.1 → 0.6.2 : 39 → 66 → 67° volant droit ; 0 → 31 → 44° pour la main haute en butée. Longueurs constantes, 33,0 + 27,5 cm.
+- Poignet, mesuré entre l'avant-bras et l'axe de la paume : 16° volant droit ; en butée, 34° main haute et 74° main basse. La butée n'est atteinte que sous 20 km/h environ.
+- Écart en butée : avant-bras et cuisse 15 mm ; aucun sommet du gant dans la jante. Les doigts effleurent la platine de 0,45 mm au plus, caché depuis l'œil du pilote.
+- Longueurs, pivot du buste et glissement des mains sont des choix visuels, pas des cotes officielles. Le seuil de 76° du test est calé sur le résultat, pas sur une norme.
+- GPU, 0.6.1 → 0.6.2 : Élevé 8,09 → 8,10 ms, Performance 7,29 → 7,27 ms, Ultra 10,31 → 10,32 ms.
+- Reste : volant droit, la flexion se lit peu depuis le cockpit (4° d'angle apparent) ; poignet bas en butée ; haut du dos lisse ; index décollé de la jante.
+
 ## Priorités restantes
 
-1. Posture des bras en vue cockpit, demandée par l'utilisateur : coudes plus ouverts, poignets dans l'axe, avant-bras mieux visibles.
+1. Coudes plus écartés, pour que la flexion se voie volant droit depuis le cockpit ; poignet bas à 60° au plus en butée.
 2. Temps de lancement : planche de la combinaison.
 3. Finitions du kart listées ci-dessus, proportions en tête.
 4. Rendu : lumière, ombres, reflets ; puis le kart de compétition.

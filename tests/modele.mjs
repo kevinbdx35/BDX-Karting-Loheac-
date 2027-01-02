@@ -99,6 +99,36 @@ for (const braquage of [-0.44, 0, 0.44]) {
 }
 verifier(faute === "", `s'anime de butée à butée, pédales au repos et enfoncées ${faute}`);
 
+// Posture : d'une butée à l'autre, aucun bras tendu, aucun poignet cassé, et
+// rien qui saute d'un cran de volant au suivant. Le pli du poignet est l'angle
+// entre l'avant-bras et l'axe de la paume (poignet, tête du métacarpien du majeur).
+{
+  const deg = THREE.MathUtils.radToDeg;
+  let [tendu, pli, pliDroit, saut] = [180, 0, 0, 0];
+  let avant = null;
+  for (let k = -44; k <= 44; k++) {
+    const etat = { x: 0, z: 0, cap: 0, vx: 0, vy: 0, ax: 0, ay: 0, braquage: k / 100, regime: 3000 };
+    affichage.mettreAJour(etat, null, 1 / 60, 10 + k, null, { gaz: 0, frein: 0 });
+    modele.groupe.updateMatrixWorld(true);
+    const angles = [0, 1].flatMap((i) => {
+      const d = i ? 0 : 5;
+      const local = (o, v) => modele.chassis.worldToLocal(v.applyMatrix4(o.matrixWorld));
+      const poignet = local(modele.poignets[i], new THREE.Vector3());
+      const paume = local(modele.mains[i], new THREE.Vector3(MAIN.paume[0] * (i ? 1 : -1), MAIN.paume[1], MAIN.paume[2])).sub(poignet);
+      const avantBras = poignet.clone().sub(os[3 + d].position);
+      ecartOs = Math.max(ecartOs, Math.abs(avantBras.length() - LONGUEURS[1]), Math.abs(os[2 + d].position.distanceTo(os[3 + d].position) - LONGUEURS[0]));
+      return [deg(os[3 + d].position.clone().sub(os[2 + d].position).angleTo(avantBras)), deg(avantBras.angleTo(paume))];
+    });
+    tendu = Math.min(tendu, angles[0], angles[2]);
+    pli = Math.max(pli, angles[1], angles[3]);
+    if (!k) pliDroit = Math.max(angles[1], angles[3]);
+    if (avant) saut = Math.max(saut, ...angles.map((a, j) => Math.abs(a - avant[j])));
+    avant = angles;
+  }
+  verifier(tendu >= 38, `coudes toujours fléchis : ${tendu.toFixed(0)}° au moins`);
+  verifier(pliDroit <= 20 && pli <= 76, `poignets : ${pliDroit.toFixed(0)}° volant droit, ${pli.toFixed(0)}° au plus`);
+  verifier(saut < 3.5, `bras sans à-coup : ${saut.toFixed(1)}° au plus pour 2,6° de volant`);
+}
 verifier(ecartOs < 0.002, `membres de longueur constante (écart ${(ecartOs * 1000).toFixed(2)} mm)`);
 verifier(etirement < 0.045, `peau sans pointe : plus longue arête ${(etirement * 1000).toFixed(0)} mm`);
 verifier(sortie < 0, "sphères englobantes valables de butée à butée");

@@ -19,8 +19,11 @@ const sur = (angle, d, y) => [Math.cos(rad(angle)) * d + courbe(y), y, -Math.sin
 const vec = (a) => new THREE.Vector3(...a);
 
 // Direction de la main vers l'avant-bras, côté du pouce.
-export const SORTIE = new THREE.Vector3(0, -0.77, 0.638).normalize();
-export const POUCE_VERS = new THREE.Vector3(0, 0.638, 0.77).normalize();
+// La paume tourne de 24° autour de la jante : le poignet sort vers l'extérieur,
+// dans le prolongement d'un avant-bras dont le coude est écarté.
+const tourne = (v, a) => v.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(a));
+export const SORTIE = tourne(new THREE.Vector3(0, -0.77, 0.638).normalize(), 24);
+export const POUCE_VERS = tourne(new THREE.Vector3(0, 0.638, 0.77).normalize(), 24);
 const W = vec(POIGNET);
 const autour = (k, l, x = 0) => W.clone().addScaledVector(SORTIE, k).addScaledVector(POUCE_VERS, l).add(new THREE.Vector3(x, 0, 0)).toArray();
 
@@ -31,7 +34,10 @@ const DOIGTS = [
   { base: [0.0485, 0.0118, 0.021], r: 0.012, angles: [36, 92, 145], monte: [0.0085, 0.0135, 0.0145] },
   { base: [0.0475, -0.0122, 0.0155], r: 0.0116, angles: [42, 96, 147], monte: [0.0085, 0.0135, 0.0145] },
   { base: [0.044, -0.0345, 0.0085], r: 0.0102, angles: [46, 97, 141], monte: [0.007, 0.011, 0.012] },
-].map(({ base, r, angles, monte }) => {
+].map(({ base: b0, r, angles: a0, monte }) => {
+  // La tête des métacarpiens suit la paume à moitié, les doigts s'enroulent plus.
+  const base = tourne(vec(b0), 14).toArray();
+  const angles = a0.map((v, k) => v + [8, 7, 3][k]);
   const a = [
     [base[0] + courbe(base[1]), base[1], base[2]],
     sur(angles[0], 0.0235 + r, base[1] + monte[0]),
@@ -40,6 +46,8 @@ const DOIGTS = [
   ];
   return { r, a };
 });
+// Tête du métacarpien du majeur : avec le poignet, elle donne l'axe de la paume.
+export const PAUME = DOIGTS[1].a[0];
 const mi = (p, q, t) => p.map((x, k) => x + (q[k] - x) * t);
 const doigt = ({ r, a }) => union([
   // Phalanges un peu creusées au milieu, articulations plus larges.
@@ -56,14 +64,14 @@ const METACARPES = union(DOIGTS.map(({ a, r }, i) => os(a[0], autour(-0.012, 0.0
 const JOINTURES = union(DOIGTS.map(({ a, r }, i) => os([a[0][0] + (i ? 0.0028 : 0.001), a[0][1], a[0][2] + 0.001], [a[0][0] + 0.002, a[0][1] - 0.003, a[0][2] + 0.008], r * (i ? 1.03 : 0.94), r * 0.85)), 0.004);
 const POIGNET_V = union([os(autour(-0.02, 0.0115), autour(0.006, 0.0115), 0.0178, 0.0172), os(autour(-0.02, -0.0115), autour(0.006, -0.0115), 0.0178, 0.0172)], 0.01);
 // Éminences de la paume : côté petit doigt, puis côté pouce.
-const TALON = os([0.033, -0.04, 0.0265], autour(-0.012, -0.015, -0.004), 0.0158, 0.0165);
+const TALON = os(tourne(vec([0.033, -0.04, 0.0265]), 20).toArray(), autour(-0.012, -0.015, -0.004), 0.0158, 0.0165);
 const CMC = autour(-0.018, 0.021, -0.011);
-const MCP = [0.0155, -0.0005, 0.0515];
+const MCP = [0.0235, -0.0005, 0.0485];
 // Le pouce monte d'abord le long de la jante, puis sa dernière phalange plie
 // franchement par-dessus : sa pulpe appuie côté intérieur, face aux doigts.
-const IP = sur(-95, 0.0346, 0.0365);
-const BOUT = sur(-151, 0.0312, 0.0428);
-const THENAR = union([os(CMC, mi(CMC, MCP, 0.55), 0.0178, 0.0186), os(mi(CMC, MCP, 0.55), MCP, 0.0186, 0.0142), os([0.0335, -0.012, 0.047], MCP, 0.0125, 0.0125)], 0.012);
+const IP = sur(-86, 0.0346, 0.0365);
+const BOUT = sur(-143, 0.0315, 0.0428);
+const THENAR = union([os(CMC, mi(CMC, MCP, 0.55), 0.0178, 0.0186), os(mi(CMC, MCP, 0.55), MCP, 0.0186, 0.0142), os([0.046, -0.012, 0.035], MCP, 0.0125, 0.0125)], 0.012);
 const POUCE = union([
   os(MCP, mi(MCP, IP, 0.5), 0.0138, 0.0118),
   os(mi(MCP, IP, 0.5), IP, 0.0118, 0.0127),
@@ -73,9 +81,9 @@ const POUCE = union([
 
 // Manchette : elle quitte la main dans son axe, rejoint celui de l'avant-bras
 // (volant droit) et s'évase sur la manche.
-const LONGUEUR = 0.104;
+const LONGUEUR = 0.08;
 const COTE = new THREE.Vector3().crossVectors(SORTIE, POUCE_VERS);
-const axeManchette = new THREE.CatmullRomCurve3([-0.02, 0, 0.022, 0.05, 0.08, LONGUEUR + 0.02].map((k) => {
+const axeManchette = new THREE.CatmullRomCurve3([-0.02, 0, 0.022, 0.045, 0.07, LONGUEUR + 0.02].map((k) => {
   const t = THREE.MathUtils.smoothstep(k, -0.02, 0.05);
   return W.clone().addScaledVector(SORTIE, k * (1 - t)).addScaledVector(VERS_COUDE, k * t);
 }));
@@ -100,7 +108,7 @@ function situer(x, y, z) {
   return [m.k + r1.dot(m.tg), r1.dot(m.w), r1.dot(m.e)];
 }
 // [distance au poignet, demi-largeur, demi-épaisseur]
-const GALBE = [[-0.02, 0.027, 0.018], [-0.004, 0.0292, 0.0198], [0.012, 0.0305, 0.0222], [0.026, 0.0328, 0.0268], [0.044, 0.0392, 0.0365], [0.064, 0.0436, 0.042], [0.085, 0.046, 0.045], [0.13, 0.0485, 0.048]];
+const GALBE = [[-0.02, 0.027, 0.018], [-0.004, 0.0292, 0.0198], [0.012, 0.0305, 0.0222], [0.024, 0.0328, 0.0268], [0.038, 0.0385, 0.036], [0.053, 0.0422, 0.041], [0.068, 0.0445, 0.0436], [0.11, 0.047, 0.0465]];
 const galbe = (k, c) => {
   let i = 1;
   while (i < GALBE.length - 1 && k > GALBE[i][0]) i++;
@@ -114,8 +122,8 @@ function manchette(x, y, z) {
   const n = Math.hypot(l / a, h / b);
   // Cuir tassé au pli du poignet, soufflets irréguliers plus haut.
   const g = Math.atan2(h, l);
-  const fronce = 0.0011 * Math.exp(-(((k - 0.036) / 0.008) ** 2)) * Math.sin(g * 9 + 1.3 * Math.sin(g * 2 + 0.6));
-  const vague = 0.0012 * THREE.MathUtils.smoothstep(k, 0.044, 0.058) * (1 - THREE.MathUtils.smoothstep(k, 0.082, 0.094)) * Math.sin(((k + 0.004 * Math.sin(g * 2 + 1)) / 0.0165) * Math.PI * 2 + 0.8 * Math.sin(g * 3)) * (0.5 + 0.5 * Math.sin(g + 2.2));
+  const fronce = 0.0011 * Math.exp(-(((k - 0.032) / 0.007) ** 2)) * Math.sin(g * 9 + 1.3 * Math.sin(g * 2 + 0.6));
+  const vague = 0.0012 * THREE.MathUtils.smoothstep(k, 0.036, 0.047) * (1 - THREE.MathUtils.smoothstep(k, 0.06, 0.07)) * Math.sin(((k + 0.004 * Math.sin(g * 2 + 1)) / 0.0165) * Math.PI * 2 + 0.8 * Math.sin(g * 3)) * (0.5 + 0.5 * Math.sin(g + 2.2));
   const corps = (n - 1) * Math.min(a, b) * 0.96 - fronce - vague;
   const bouts = Math.max(k - LONGUEUR - 0.012, -0.022 - k); // coupé plus bas, au maillage
   return Math.max(corps, bouts);
@@ -152,8 +160,9 @@ function champ(x, y, z) {
   let f = 1;
   for (const g of DOIGT) f = fondre(f, g(x, y, z), 0.0016);
   d = fondre(d, f, 0.0065) + plis(x, y, z);
-  // Le cuir s'arrondit contre la platine ; contre la jante, il est caché.
-  return Math.max(-fondre(-d, platine(x, y, z) - 0.0003, 0.004), 0.0003 - jante(x, y, z));
+  // Le cuir s'arrondit contre la platine. Les bords de la main laissent un peu de jeu à la
+  // jante, pour rouler autour d'elle sans y entrer.
+  return Math.max(-fondre(-d, platine(x, y, z) - 0.0003, 0.004), 0.0003 + 0.9 * y * y - jante(x, y, z));
 }
 
 export const TEINTES = { CLAIR: 0, SOMBRE: 1, COUTURE: 2, VIF: 3 };
@@ -163,8 +172,8 @@ export function modelerMain(maille = 0.0053) {
   const obstacle = (x, y, z) => Math.min(champ(x, y, z), jante(x, y, z));
   const OMBRE = { portee: 0.018, force: 0.85, obstacle };
   const decrire = (teinte) => (p, n) => ({ teinte, ombre: Math.max(0.35, o.ombrage(p, n, OMBRE)), u: p.y / 0.05, v: p.z / 0.05 });
-  const { sommets, triangles } = o.mailler({ min: [-0.052, -0.225, -0.052], max: [0.125, 0.08, 0.18], pas: maille });
-  const nor = sommets.map((p) => o.normale(p, new THREE.Vector3()));
+  const { sommets, triangles } = o.mailler({ min: [-0.052, -0.225, -0.052], max: [0.17, 0.08, 0.17], pas: maille });
+  const nor = sommets.map((p) => o.normale(p, new THREE.Vector3(), 0.002)); // lue à l'échelle des facettes
   // Ombre propre, étalée de proche en proche : douce entre les doigts, jamais en
   // taches d'un sommet à l'autre.
   let omb = sommets.map((p, i) => Math.max(0.35, o.ombrage(p, nor[i], OMBRE)));
