@@ -22,6 +22,7 @@ import { materiauxKart } from "../render/materiaux.js";
 import { piecesMoteur } from "./moteur.js";
 import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
 import { POIGNET, construireMain, construireManchette } from "./gant.js";
+import { construireCarenage } from "./carenage.js";
 import { construireSiege } from "./siege.js";
 import { construireCentreVolant } from "./volant.js";
 import { construireRoue } from "./roues.js";
@@ -251,76 +252,13 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Nez et pontons (voir carrosserie.js), et les deux pattes du nez.
   chassis.add(...construireCarrosserie(M, { limite: a + 0.396 }));
   for (const cote of [-1, 1]) chassis.add(tube(V(0.83, 0.08, cote * 0.265), V(0.83, 0.2, cote * 0.235), 0.008, matAcier));
-  // Carénage de direction : coque galbée, plus étroite en haut, dont les
-  // flancs reviennent vers le pilote.
-  // `creux` donne le galbe : position en x d'un point (y, z) de la coque.
-  const H = 0.3;
-  const P = 0.33;
-  const creux = (y, z) => -1.7 * z * z - 0.045 * Math.pow(Math.max(0, y / H + 0.5), 4);
-  const ancrePlaque = V(0.475, 0.4, 0);
-  const axeZ = V(0, 0, 1);
-  const surPlaque = (maillage, x, y, z) => {
-    maillage.position.set(creux(y, z) + x, y, z).applyAxisAngle(axeZ, 0.5).add(ancrePlaque);
-    maillage.rotation.z += 0.5;
-    chassis.add(maillage);
-    return maillage;
-  };
-  {
-    const brut = new THREE.BoxGeometry(0.016, H, P, 1, 14, 16);
-    brut.deleteAttribute("normal");
-    brut.deleteAttribute("uv");
-    const g = mergeVertices(brut, 1e-5);
-    const pos = g.attributes.position;
-    for (let k = 0; k < pos.count; k++) {
-      const ny = pos.getY(k) / (H / 2);
-      const nz = pos.getZ(k) / (P / 2);
-      // Coins arrondis, puis côtés resserrés vers le haut, puis galbe.
-      const y = pos.getY(k) * (1 - 0.1 * Math.pow(Math.abs(nz), 6));
-      const z = pos.getZ(k) * (1 - 0.1 * Math.pow(Math.abs(ny), 6)) * (0.94 - 0.14 * ny);
-      pos.setXYZ(k, pos.getX(k) + creux(y, z), y, z);
-    }
-    g.computeVertexNormals();
-    const coque = new THREE.Mesh(g, matCoque);
-    coque.position.copy(ancrePlaque);
-    coque.rotation.z = 0.5;
-    chassis.add(coque);
-  }
-  // Côté pilote : raidisseur noir, vis et pattes qui tiennent le carénage.
-  surPlaque(moulee(0.012, 0.022, 0.2, 0.005, matNoir), -0.018, -0.07, 0);
-  for (const cote of [-1, 1]) {
-    for (const [y, z] of [[0.06, 0.085], [-0.07, 0.085]]) {
-      const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.008, 6), matAcier);
-      vis.rotation.z = Math.PI / 2;
-      surPlaque(vis, -0.01, y, cote * z);
-    }
-    chassis.add(tube(V(0.493, 0.334, cote * 0.085), V(0.53, 0.08, cote * 0.16), 0.008, matAcier));
-  }
+  // Carénage de direction et numéro (voir carenage.js), porté par la traverse.
+  chassis.add(...construireCarenage(M, { appuis: V(a - 0.02, 0.1, 0) }));
   // Câble de gaz (à droite) et commande de frein (à gauche), le long du plancher.
   for (const [cote, rayon] of [[1, 0.0045], [-1, 0.006]]) {
     const trajet = new THREE.CatmullRomCurve3([V(0.7, 0.15, cote * 0.2), V(0.58, 0.09, cote * 0.235), V(0.3, 0.085, cote * 0.245), V(-0.05, 0.09, cote * 0.25), V(-0.3, 0.13, cote * 0.27)]);
     chassis.add(new THREE.Mesh(new THREE.TubeGeometry(trajet, 24, rayon, 6), cote > 0 ? matNoir : matAcier));
   }
-  // Numéro de course : choisi pour le jeu, sans rapport avec un kart réel.
-  const toileNumero = document.createElement("canvas");
-  toileNumero.width = 128;
-  toileNumero.height = 96;
-  const dessin = toileNumero.getContext("2d");
-  dessin.fillStyle = "#1b1d21";
-  dessin.fillRect(0, 0, 128, 96);
-  dessin.fillStyle = "#f4f4f0";
-  dessin.font = "bold 76px system-ui, sans-serif";
-  dessin.textAlign = "center";
-  dessin.textBaseline = "middle";
-  dessin.fillText("35", 64, 52);
-  const textureNumero = new THREE.CanvasTexture(toileNumero);
-  textureNumero.colorSpace = THREE.SRGBColorSpace;
-  // La plaque épouse le galbe du carénage.
-  const geoNumero = new THREE.PlaneGeometry(0.19, 0.143, 12, 6).rotateY(Math.PI / 2);
-  const posNumero = geoNumero.attributes.position;
-  for (let k = 0; k < posNumero.count; k++) posNumero.setX(k, creux(posNumero.getY(k) + 0.015, posNumero.getZ(k)) - creux(0.015, 0) + 0.011);
-  geoNumero.computeVertexNormals();
-  surPlaque(new THREE.Mesh(geoNumero, new THREE.MeshStandardMaterial({ map: textureNumero, roughness: 0.5 })), 0, 0.015, 0);
-
   // Réservoir blanc translucide des karts de location, entre les jambes, avec
   // son bouchon.
   // Il reste derrière la colonne de direction, qui descend juste devant.
@@ -391,11 +329,12 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const versPilote = new THREE.Vector3(-0.62, 0.78, 0).normalize();
   // La colonne s'arrête dans le moyeu, derrière la platine.
   chassis.add(tube(V(a - 0.05, 0.1, 0), V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.95), 0.014, matAcier, 18));
-  // Palier de la colonne, tenu par deux jambes de force sur la traverse.
+  // Palier de la colonne, tenu par deux jambes de force sur la traverse
+  // avant : leurs pieds sont les colliers du carénage.
   const palier = V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.5);
   const versVolant = V(0, 0, 0).subVectors(centreVolant, palier).setLength(0.02);
   chassis.add(tube(palier.clone().sub(versVolant), palier.clone().add(versVolant), 0.021, matNoir, 24));
-  for (const cote of [-1, 1]) chassis.add(tube(V(palier.x, palier.y, cote * 0.016), V(0.52, 0.08, cote * 0.13), 0.008, matAcier));
+  for (const cote of [-1, 1]) chassis.add(tube(V(palier.x, palier.y, cote * 0.016), V(a - 0.02, 0.11, cote * 0.108), 0.008, matAcier));
   const supportVolant = new THREE.Group();
   supportVolant.position.copy(centreVolant);
   const haut = new THREE.Vector3(versPilote.y, -versPilote.x, 0); // vers le haut, dans le plan du volant

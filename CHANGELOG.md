@@ -3,6 +3,14 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.44 (2 janvier 2027)
+
+- Carénage de direction redessiné : écran aux arêtes franches, prolongé par une langue vissée sur le nez.
+- Numéro net, posé sur un fond qui suit la forme de l'écran.
+- Les biellettes de direction ne traversent plus les supports de la colonne quand on braque.
+- Un seul orange sur la carrosserie, la combinaison et les gants.
+- Conduite inchangée.
+
 ## 0.5.43 (2 janvier 2027)
 
 - Train arrière refait : vrai étrier de frein sur un disque percé, paliers boulonnés, silencieux posé sur un berceau.

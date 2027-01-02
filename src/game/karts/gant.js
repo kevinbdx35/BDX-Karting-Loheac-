@@ -12,7 +12,7 @@ import { MAIN } from "./pilote-donnees.js";
 const CLAIR = [1, 1, 1];
 const SOMBRE = [0.09, 0.095, 0.105];
 const COUTURE = [0.3, 0.31, 0.33];
-const VIF = [1.25, 0.2, 0.07];
+const VIF = [1.75, 0.23, 0.02]; // même orange que la carrosserie
 
 // Poignet (main droite) : centre, direction de l'avant-bras, côté du pouce.
 export const POIGNET = MAIN.poignet;

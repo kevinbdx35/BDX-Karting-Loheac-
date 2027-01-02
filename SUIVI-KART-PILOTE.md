@@ -18,9 +18,11 @@ Objectif : 95/100 pour le kart et pour le pilote, sans défaut critique.
 | 0.5.43, train arrière, 1re présentation | 69 | - | à corriger : vis contre patte, pignon sans arbre, platines décollées |
 | 0.5.43, train arrière, 2e présentation | 70 | - | à corriger : haubans détachés des platines |
 | 0.5.43, train arrière, confirmation | 71 | - | validé |
+| 0.5.44, carénage de direction, 1re présentation | 72 | 62 | à corriger : biellettes à travers les appuis |
+| 0.5.44, carénage de direction, 2e présentation | 73 | 62 | validé |
 
 Détail du pilote en 0.5.39 : proportions 13/20, géométrie 12/20, matériaux 11/20, détails 7/15, posture 11/15, intégration 8/10.
-Détail du kart en 0.5.43 : proportions 12/20, géométrie 14/20, matériaux 12/20, détails 12/15, assemblages 12/15, intégration 9/10.
+Détail du kart en 0.5.44 : proportions 13/20, géométrie 15/20, matériaux 12/20, détails 12/15, assemblages 13/15, intégration 8/10.
 
 ## Décisions
 
@@ -106,18 +108,27 @@ Jours calculés sur les maillages : chaîne et hauban droit 4,0 mm ; chaîne et 
 
 Temps GPU sur Intel HD 620, 0.5.42 puis 0.5.43 : Élevé 7,50 puis 7,62 ms ; Performance 6,48 puis 6,49 ms. Ultra non mesuré. Triangles : 100 596 puis 105 276. Maillages : 63.
 
+Publié : commit `03db05d`, vérifié sur le site public.
+
+### 6. Carénage de direction (0.5.44) : validé
+
+Écran à deux plis et langue vissée sur le nez (`carenage.js`), barre arrière sur silentblocs, montants cintrés. Les pieds du carénage et de la colonne sont des colliers sur la traverse avant, devant la course des biellettes. Numéro en 512 × 352. Orange unique.
+
+Jours calculés au pire cas, braquage de -0,44 à 0,44 : biellette et jambe de force 16,4 mm ; biellette et montant 23,0 mm ; collier et chaussure 11,0 mm ; langue et nez 1,6 mm.
+
+Temps GPU sur Intel HD 620, 0.5.43 puis 0.5.44 : Élevé 7,61 puis 7,82 ms ; Performance 6,86 puis 7,04 ms. Coût probable d'environ 0,2 ms, à surveiller car il s'ajoute aux 0,12 ms du cycle 5. Ultra non mesuré. Triangles : 105 276 puis 109 936. Maillages : 63.
+
 ## Priorités restantes
 
-1. Carénage de direction gonflé et lisse, numéro flou, jambes de colonne sans pied ; accorder les deux oranges.
+1. Pose des pieds : la traverse avant passe à travers les deux chaussures ; la biellette entre de 12,8 mm dans la jambe près de la butée.
 2. Ceinture : modules et fixations ; pivots de fusée à facettes.
-3. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide.
+3. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide, langue légèrement ondulée.
 4. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
-5. Chaussures et chevilles, traverse avant qui entre dans la chaussure.
-6. Casque et coutures, puis le kart de compétition.
+5. Casque et coutures, puis le kart de compétition.
 
 ## Prochaine étape
 
-Cycle 6 : carénage de direction. Forme à arêtes franches accordée au nez, numéro net, fixations visibles, pieds des jambes de colonne, orange unique.
+Cycle 7 : pieds et chaussures. Chaussure de karting à semelle fine et cheville lisible, talon dégagé de la traverse, tibia au-dessus des biellettes, pédales accordées.
 
 ## Références
 

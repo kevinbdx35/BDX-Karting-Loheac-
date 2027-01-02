@@ -36,7 +36,7 @@ function section(points) {
 
 // Grille de points réunie en surface, lisse entre deux arêtes vives.
 // `retourner` inverse le sens des faces.
-function surface(rangs, aretes, retourner) {
+export function surface(rangs, aretes, retourner) {
   const bandes = [];
   for (let k = 1; k < aretes.length; k++) {
     const m = aretes[k] - aretes[k - 1] + 1;
