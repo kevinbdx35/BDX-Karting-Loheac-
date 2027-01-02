@@ -450,10 +450,10 @@ export function textureMetal() {
 export function textureCadre() {
   const rnd = hasard(6113);
   const N = 512;
-  const t = carreau(N, "#2b2e32", 108);
+  const t = carreau(N, "#3c4046", 74);
   const px = () => rnd() * N;
   for (let i = 0; i < 24; i++) t.voile(px(), px(), 30 + rnd() * 100, "112,98,80", 0.08 + rnd() * 0.2, 210, 0.5, rnd() * 3);
-  for (let i = 0; i < 90; i++) t.griffe(px(), px(), 8 + rnd() * 40, rnd() * Math.PI, (rnd() - 0.5) * 5, 1.2, "150,150,148", 0.1 + rnd() * 0.3, 120);
+  for (let i = 0; i < 90; i++) t.griffe(px(), px(), 8 + rnd() * 40, rnd() * Math.PI, (rnd() - 0.5) * 5, 1.2, "168,168,166", 0.1 + rnd() * 0.3, 120);
   for (let i = 0; i < 70; i++) {
     const [ox, oy, r] = [px(), px(), 1 + rnd() ** 3 * 5];
     t.eclat(ox, oy, r * 1.35, "88,58,40", 0.55, 190, rnd);
@@ -577,10 +577,11 @@ export function textureDecor() {
     k.fill();
     if (!opacite || coin) k.stroke();
   });
-  const texte = (mot, px, py, taille, teinte, angle = 0, italique = false) => {
+  const texte = (mot, px, py, taille, teinte, angle = 0, italique = false, etroit = 1) => {
     x.save();
     x.translate(px, py);
     x.rotate(angle);
+    x.scale(etroit, 1);
     x.fillStyle = teinte;
     x.textAlign = "center";
     x.textBaseline = "middle";
@@ -635,7 +636,7 @@ export function textureDecor() {
   // Mot en lettres bâton droites, tracées : B, D et X ne se confondent pas avec 8 et O
   // même vus de loin. `etire` compense la toile, plus serrée en hauteur qu'en largeur.
   const LETTRES = {
-    B: [[[0, 0], [0.5, 0], "q", [0.94, 0], [0.94, 0.25], "q", [0.94, 0.48], [0.5, 0.48], [0, 0.48]], [[0.5, 0.48], "q", [1, 0.48], [1, 0.74], "q", [1, 1], [0.5, 1], [0, 1], [0, 0]]],
+    B: [[[0, 0], [0.5, 0], "q", [0.94, 0], [0.94, 0.25], "q", [0.94, 0.48], [0.5, 0.48], [0, 0.48]], [[0.5, 0.48], "q", [1, 0.48], [1, 0.74], "q", [1, 1], [0.5, 1], [0, 1], [0, 0], [0.1, 0]]],
     D: [[[0, 0], [0.42, 0], "q", [1, 0], [1, 0.36], [1, 0.64], "q", [1, 1], [0.42, 1], [0, 1], [0, 0], [0.1, 0]]],
     X: [[[0.02, 0], [0.98, 1]], [[0.98, 0], [0.02, 1]]],
   };
@@ -664,7 +665,7 @@ export function textureDecor() {
   };
 
   // Carénage : l'abscisse descend du haut de l'écran vers le nez, l'ordonnée va de
-  // gauche à droite du kart (17 cm de part et d'autre de l'axe).
+  // gauche à droite du kart (20 cm de part et d'autre de l'axe).
   dans("carenage", (l, h) => {
     const m = h / 2;
     const mm = h / 300; // pixels par millimètre en travers
@@ -676,7 +677,7 @@ export function textureDecor() {
     }
     film(sym([[34, 78], [62, 94], [272, 97], [318, 58], [330, 0]]), BLANC, 6);
     film(sym([[44, 74], [68, 88], [266, 90], [306, 54], [316, 0]]), NOIR, 6);
-    texte("35", 166, m, 232, BLANC, -Math.PI / 2);
+    texte("35", 166, m, 246, BLANC, -Math.PI / 2, false, 0.9);
     film(sym([[366, 0], [390, 29], [566, 21], [596, 0]]), NOIR);
     texte("BDX", 462, m, 31, BLANC, -Math.PI / 2, true);
     for (const px of [640, 690, 740]) film(sym([[px, 0], [px + 26, 22], [px + 44, 22], [px + 18, 0]]), NOIR);
@@ -695,7 +696,7 @@ export function textureDecor() {
       film(P([[420, -0.1], [486, -0.1], [556, 1.1], [486, 1.1]]), NOIR);
       film(P([[404, -0.1], [412, -0.1], [478, 1.1], [468, 1.1]]), BLANC);
     }
-    texte("LOHÉAC", m, h * 0.84, 28, BLANC, 0, true);
+    texte("LOHÉAC", m, h * 0.725, 35, BLANC, 0, true);
     vieillir(l, h, 170, () => [rnd() * l, h * (0.72 + rnd() * 0.28)]);
   });
 

@@ -238,6 +238,14 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 
 - 0.6.6 (barre tactile) publiée : commit `b38da36`, vérifiée sur le site public.
 
+- 0.7.0 (mini-carte) publiée : commit `aefa1df`, vérifiée sur le site public.
+
+### 0.7.1 : kart, moteur massif et matières
+
+- Critique indépendant : kart 92/100 (90 avant). Un défaut bloquant, l'équerre du capot qui perçait la coque : corrigé, 4,25 mm de jeu mesurés. Volute du lanceur assombrie selon sa première remarque ; ces deux retouches n'ont pas été renotées.
+- Manches à plus de 45 mm du kart à tous les braquages. Triangles sans pilote : 166 110 (165 364 avant).
+- Reste, selon le critique : usure légère du capot, pointe avant du capot, joue noire du ponton, noirs bouchés, contour du carénage.
+
 ## Priorités restantes
 
 1. Dos et matières de la combinaison ; doigts qui se desserrent quand la main glisse.

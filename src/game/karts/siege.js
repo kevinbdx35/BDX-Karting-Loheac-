@@ -117,7 +117,9 @@ function matiere(l, s) {
   const d = s * LONGUEUR;
   const fin = LONGUEUR - d;
   // Bord roulé sur tout le tour.
-  const tour = Math.max(smoothstep(a, 0.93, 0.975), 1 - smoothstep(Math.min(d, fin), 0.008, 0.02));
+  // Largeur et hauteur du bord varient un peu : moulage, retouches et usure.
+  const ecart = 0.5 * Math.sin(s * 23 + Math.sign(l)) + 0.5 * Math.sin(s * 51 + 2 * Math.sign(l));
+  const tour = (1 + 0.16 * ecart) * Math.max(smoothstep(a, 0.932 + 0.012 * ecart, 0.975 + 0.006 * ecart), 1 - smoothstep(Math.min(d, fin), 0.008, 0.02));
   // Trois nervures montantes dans le dos, et deux plis près des côtes.
   const dos = smoothstep(s, 0.47, 0.54) * (1 - smoothstep(s, 0.86, 0.93));
   const nervure = Math.max(...[0, 0.3, 0.56].map((c) => 1 - smoothstep(Math.abs(a - c), 0.028, 0.062))) * dos;

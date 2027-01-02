@@ -17,6 +17,9 @@ export function materiauxKart() {
   const [metal, epoxy, moule] = [textureMetal(), textureCadre(), textureBaquet()];
   const usage = { map: metal.teinte, roughnessMap: metal.rugosite, vertexColors: true };
   const pente = (v) => new THREE.Vector2(v, v);
+  // Grain moulé du capot : le relief de la ceinture, au pas des toiles projetées.
+  const grain = reliefPlastique();
+  grain.repeat.set(14, 14);
   const m = {
     // Plastique orange teinté dans la masse : base plus foncée et plus jaune que
     // la couleur perçue, peu de vernis. Sinon il rosit sous le ciel et rougit à
@@ -29,11 +32,13 @@ export function materiauxKart() {
     casquePeint: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: textureCasque(), roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 }),
     // Écran fumé à couche miroir : sombre de face, il renvoie le ciel.
     visiere: new THREE.MeshStandardMaterial({ color: 0x3d444d, roughness: 0.07, metalness: 1 }),
-    plastique: new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.7, map: metal.teinte, vertexColors: true }),
-    // Cadre tubulaire : peinture époxy satinée, écaillée par les gravillons.
-    cadre: new THREE.MeshStandardMaterial({ color: 0xffffff, map: epoxy.teinte, roughnessMap: epoxy.rugosite, roughness: 1, metalness: 0.25, vertexColors: true }),
+    plastique: new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.74, map: metal.teinte, vertexColors: true }),
+    // Cadre tubulaire : laque gris acier, brillante, écaillée par les gravillons.
+    cadre: new THREE.MeshStandardMaterial({ color: 0xffffff, map: epoxy.teinte, roughnessMap: epoxy.rugosite, roughness: 1, metalness: 0.45, vertexColors: true }),
     // Baquet : plastique moulé noir, assez brillant pour que ses formes se lisent.
     baquet: new THREE.MeshStandardMaterial({ color: 0xffffff, map: moule.teinte, roughnessMap: moule.rugosite, roughness: 1, metalness: 0 }),
+    // Capot du moteur : plastique gris anthracite, grainé et mat. Sans toile de teinte : ses raccords se verraient sur le galbe.
+    capot: new THREE.MeshStandardMaterial({ color: 0x2c2c2a, normalMap: grain, normalScale: pente(0.26), roughness: 0.6, metalness: 0, vertexColors: true }),
     // Réservoir et durites translucides. La lumière qui traverse la paroi est
     // imitée par une faible émission de la même teinte.
     reservoir: new THREE.MeshStandardMaterial({ color: 0xd9d5c9, map: textureReservoir(), emissive: 0x2b2416, roughness: 0.42 }),
@@ -46,8 +51,12 @@ export function materiauxKart() {
     acier: new THREE.MeshStandardMaterial({ color: 0xa3a5a6, roughness: 0.72, metalness: 0.85, ...usage }),
     jante: new THREE.MeshStandardMaterial({ color: 0xb6b8ba, roughness: 0.7, metalness: 0.8, ...usage }),
     moteur: new THREE.MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.95, metalness: 0.5, ...usage }),
-    // Aluminium coulé du moteur : clair, mat.
-    fonte: new THREE.MeshStandardMaterial({ color: 0x8b8c8c, roughness: 1, metalness: 0.5, ...usage }),
+    // Visserie zinguée : claire, un peu bleue, plus lisse que l'acier brut.
+    zinc: new THREE.MeshStandardMaterial({ color: 0xccd1d6, roughness: 0.5, metalness: 0.95, ...usage }),
+    // Aluminium moulé du bloc et du carburateur : clair, mat, un peu chaud.
+    alu: new THREE.MeshStandardMaterial({ color: 0xb4b2ac, roughness: 0.95, metalness: 0.6, ...usage }),
+    // Fonte des paliers et de l'étrier : sombre, brune et rêche.
+    fonte: new THREE.MeshStandardMaterial({ color: 0x5e5349, roughness: 1.3, metalness: 0.35, ...usage }),
     echappement: new THREE.MeshStandardMaterial({ color: 0x75604e, roughness: 0.85, metalness: 0.7, ...usage }),
     // Gomme : gris très foncé, jamais noir pur, et très rugueuse. La texture
     // éclaircit la bande de roulement, usée et poussiéreuse.
@@ -71,7 +80,7 @@ export function materiauxKart() {
   m.coque.userData.partVernis = 0.3;
   m.bande.userData.partVernis = 0.25;
   // Salissures projetées en mètres sur ces matières, une fois les pièces réunies.
-  for (const mat of [m.acier, m.jante, m.moteur, m.fonte, m.echappement, m.plastique, m.cadre, m.baquet]) mat.userData.projete = true;
+  for (const mat of [m.acier, m.zinc, m.jante, m.moteur, m.alu, m.fonte, m.capot, m.echappement, m.plastique, m.cadre, m.baquet]) mat.userData.projete = true;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
   for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.combiVive, m.cuir, m.grip, m.fil, m.decor, m.gant, m.botte, m.chaussure]) mat.userData.mat = true;

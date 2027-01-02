@@ -98,9 +98,11 @@ export function ruban(lignes, { mi = false, depart = 0 } = {}) {
 
 // `placer(u, z, y)` donne le point du kart pour une section posée à `u`. `noires` :
 // rangs des bandes, entre deux arêtes, faites de plastique noir.
-function coque(profil, stations, placer, { sol, retourner = false, ouvert = false, noires = [] }) {
+function coque(profil, stations, placer, { sol, retourner = false, ouvert = false, noires = [], noirApres = null }) {
   const rangs = stations.map((u) => profil.map(([z, y]) => placer(u, z, y)));
-  const bande = (k) => surface(rangs, [profil.aretes[k], profil.aretes[k + 1]], retourner);
+  const bande = (k, r = rangs) => surface(r, [profil.aretes[k], profil.aretes[k + 1]], retourner);
+  // `noirApres` : rang à partir duquel toute la coque est en plastique noir.
+  const coupe = noirApres === null ? rangs.length - 1 : stations.indexOf(noirApres);
   const bandes = Array.from({ length: profil.aretes.length - 1 }, (_, k) => k);
   // Faces avant et arrière fermées jusqu'au bord inférieur.
   const plat = (rang) => rang.map(([x, , z]) => [x, sol, z]);
@@ -110,6 +112,7 @@ function coque(profil, stations, placer, { sol, retourner = false, ouvert = fals
     const [z1, y1] = profil[k];
     return y0 + ((y1 - y0) * (z - z0)) / (z1 - z0 || 1);
   };
+  const nez = surface([rangs.at(-1), plat(rangs.at(-1))], [0, profil.length - 1], retourner);
   // Point de la coque soulevé de `h` selon la normale.
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
@@ -127,11 +130,11 @@ function coque(profil, stations, placer, { sol, retourner = false, ouvert = fals
   return {
     sur,
     geometrie: mergeGeometries([
-      ...bandes.filter((k) => !noires.includes(k)).map(bande),
+      ...bandes.filter((k) => !noires.includes(k)).map((k) => bande(k, rangs.slice(0, coupe + 1))),
       ...(ouvert ? [] : [surface([plat(rangs[0]), rangs[0]], [0, profil.length - 1], retourner)]),
-      surface([rangs.at(-1), plat(rangs.at(-1))], [0, profil.length - 1], retourner),
+      ...(noirApres === null ? [nez] : []),
     ]),
-    sombre: noires.length ? mergeGeometries(noires.map(bande)) : null,
+    sombre: noires.length ? mergeGeometries([...noires.map((k) => bande(k)), ...(noirApres === null ? [] : [nez, ...bandes.filter((k) => !noires.includes(k)).map((k) => bande(k, rangs.slice(coupe)))])]) : null,
     // Film qui épouse la coque, entre u0 et u1, z0 et z1 : il suit ses plis.
     // `uv(i, j)` : part parcourue de u0 à u1, et de z0 à z1.
     film(u0, u1, z0, z1, uv, h = 0.0007) {
@@ -217,7 +220,7 @@ export function construireCarrosserie(M, { limite, flanc }) {
       const k = Math.max(1, haut.findIndex(([q]) => q >= z));
       const f = Math.min(1, (z - haut[k - 1][0]) / (haut[k][0] - haut[k - 1][0] || 1));
       const arriere = lerp(haut[k - 1][1], haut[k][1], f);
-      const avant = 0.074 + 0.004 * smoothstep(Math.abs(z), 0.3, 0.6);
+      const avant = 0.097 + 0.004 * smoothstep(Math.abs(z), 0.3, 0.6);
       const h = (1 + (avant / arriere - 1) * t ** lerp(1.6, 1, smoothstep(Math.abs(z), 0.3, 0.45))) * (1 - 0.07 * bord(t / 0.05, 2));
       const x0 = 0.767 + 0.02 * Math.min(1, (z / 0.32) ** 2) + 0.01 * smoothstep(Math.abs(z), 0.5, L);
       return [lerp(x0, limite(z) + 0.003, t), sol + y * h, z];
@@ -243,28 +246,33 @@ export function construireCarrosserie(M, { limite, flanc }) {
   }
 
   // Pontons : panneaux presque plats, du caisson noir côté pilote jusqu'à la ceinture, qu'ils
-  // rejoignent par un pli relevé. À droite, l'arrière se resserre pour laisser la place au
+  // rejoignent par un pli relevé. L'avant se creuse autour de la roue, hors de son
+  // débattement, et file le long de la ceinture en une joue de plastique noir. À droite, l'arrière se resserre pour laisser la place au
   // moteur ; à gauche, il reste plein jusqu'à la roue.
   for (const cote of [-1, 1]) {
     const sol = 0.072;
     const W = 0.285;
     const profil = section([[-W, 0], [-W + 0.004, 0.1], [-W + 0.012, 0.122, 0.014], [-0.15, 0.13, 0.09], [-0.052, 0.129], [-0.03, 0.146], [0, 0.149]]);
     const u = [0, 0.003, 0.01, 0.024, 0.045, 0.07, 0.12, 0.17, 0.21, 0.25, 0.29, 0.33, 0.39, 0.46, 0.54, 0.62, 0.68, 0.72, 0.76, 0.8, 0.84, 0.87, 0.9, 0.93, 0.955, 0.975, 0.99, 1];
+    // Creux de l'avant : cercle centré sur l'axe de pivot de la roue.
+    const creux = (z) => 0.6 - Math.sqrt(0.207 ** 2 - Math.min(0.2, Math.max(0, z - 0.445)) ** 2);
     const serre = cote > 0 ? 0.47 : 0.84;
     const placer = (t, z, y) => {
-      const h = bord((t - 0.84) / 0.16) * bord((0.07 - t) / 0.07, 3.4);
+      const h = (1 - 0.16 * (1 - bord((t - 0.86) / 0.14))) * bord((0.07 - t) / 0.07, 3.4);
       const l = (1 - 0.36 * smoothstep(t, 0.66, 1)) * (1 - (1 - serre) * (1 - smoothstep(t, 0.15, 0.44)));
-      const x = lerp(-0.285, 0.382, t);
+      const travers = (x) => lerp(flanc(x) + 0.0015, 0.642 - W * l, -z / W);
+      const droit = lerp(-0.285, 0.39, t);
+      const x = droit + (creux(travers(droit)) - 0.39) * smoothstep(t, 0.7, 1);
       // Du bord intérieur, libre, au flanc de la ceinture.
-      return [x, sol + y * h, cote * lerp(flanc(x) + 0.0015, 0.642 - W * l, -z / W)];
+      return [x, sol + y * h, cote * travers(x)];
     };
-    const ponton = coque(profil, u, placer, { sol, retourner: cote < 0, noires: [0] });
+    const ponton = coque(profil, u, placer, { sol, retourner: cote < 0, noires: [0], noirApres: 0.84 });
     orange.push(ponton.geometrie);
     noir.push(ponton.sombre);
     // Décor, de l'arrière vers l'avant : le mot se lit depuis l'extérieur.
     const nom = cote > 0 ? "pontonD" : "pontonG";
-    decor.push(ponton.film(0.3, 0.9, -0.272, -0.07, (i, j) => dansZone(nom, cote > 0 ? i : 1 - i, j)));
-    decor.push(ponton.usure(0.04, 0.97, -0.03, 0.007, cote), ponton.usure(0.06, 0.95, -0.27, 0.007, 0.8 + cote));
+    decor.push(ponton.film(0.3, 0.84, -0.272, -0.07, (i, j) => dansZone(nom, cote > 0 ? i : 1 - i, j)));
+    decor.push(ponton.usure(0.04, 0.83, -0.03, 0.007, cote), ponton.usure(0.06, 0.83, -0.27, 0.007, 0.8 + cote));
     visser(ponton, [0.2, -0.12], [0.8, -0.16], [0.14, -0.078], [0.78, -0.078]);
   }
 

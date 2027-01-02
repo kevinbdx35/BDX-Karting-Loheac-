@@ -18,6 +18,11 @@ const PROUE = { long: 0.42, n: 2.6 };
 // derrière elles, puis rouverts jusqu'aux roues arrière. Toujours en retrait de la
 // largeur hors tout. [retrait, et sa pente selon x].
 const PINCE = 0.046;
+// Rayon de la face arrière, très ouverte, et rehausses de la bande devant les roues avant
+// et aux angles arrière, en part de sa hauteur.
+const POUPE = 3.6;
+const REHAUSSE = { avant: 0.13, angles: 0.08 };
+const PIED = 0.045;
 const galbe = (x) => {
   const u = THREE.MathUtils.clamp((0.42 - x) / 0.13, 0, 1);
   const v = THREE.MathUtils.clamp((x + 0.2) / 0.42, 0, 1);
@@ -33,8 +38,12 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
   const xp = avant - PROUE.long;
   const dz = demi - rayon;
   const mx = (avant + arriere) / 2;
-  const droit = xp - arriere - rayon;
-  const arc = (rayon * Math.PI) / 2;
+  // Face arrière bombée : arc de grand rayon, tangent aux deux angles.
+  const cx = arriere + POUPE - Math.sqrt((POUPE - rayon) ** 2 - dz ** 2);
+  const ouverture = Math.asin(dz / (POUPE - rayon));
+  const droit = xp - cx;
+  const arc = rayon * (Math.PI / 2 - ouverture);
+  const poupe = POUPE * ouverture;
   // Arc de l'avant, de gauche à droite : [distance, x, z, nx, nz].
   const proue = [];
   for (let i = 0; i <= 400; i++) {
@@ -48,7 +57,7 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
     proue.push([q ? q[0] + Math.hypot(x - q[1], z - q[2]) : 0, x, z, nx / l, nz / l]);
   }
   const tronc = proue.at(-1)[0];
-  const troncons = [tronc, droit, arc, dz * 2, arc, droit];
+  const troncons = [tronc, droit, arc, poupe * 2, arc, droit];
   const total = troncons.reduce((s, l) => s + l, 0);
 
   // Point du tour à la distance `s`, et normale sortante. Départ : naissance de l'arc
@@ -69,16 +78,19 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
       return { x, z, nx, nz };
     }
     if (k === 1 || k === 5) {
-      const x = k === 1 ? xp - s : arriere + rayon + s;
+      const x = k === 1 ? xp - s : cx + s;
       const cote = k === 1 ? 1 : -1;
       const [g, p] = galbe(x);
       const l = Math.hypot(p, 1);
       return { x, z: cote * (demi - g), nx: p / l, nz: cote / l, flanc: true };
     }
-    if (k === 3) return { x: arriere, z: dz - s, nx: -1, nz: 0 };
-    const a = (k === 2 ? Math.PI / 2 : Math.PI) + s / rayon;
+    if (k === 3) {
+      const t = ouverture - s / POUPE;
+      return { x: arriere + POUPE * (1 - Math.cos(t)), z: POUPE * Math.sin(t), nx: -Math.cos(t), nz: Math.sin(t) };
+    }
+    const a = (k === 2 ? Math.PI / 2 : Math.PI + ouverture) + s / rayon;
     const [nx, nz] = [Math.cos(a), Math.sin(a)];
-    return { x: arriere + rayon + nx * rayon, z: (k === 2 ? dz : -dz) + nz * rayon, nx, nz };
+    return { x: cx + nx * rayon, z: (k === 2 ? dz : -dz) + nz * rayon, nx, nz };
   };
 
   const epaisseur = ({ x, nx, nz, flanc: plat }) => {
@@ -95,9 +107,14 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
     [0, 0, 0.184], [0, 0.001, 0.18], [0, 0.005, 0.177], [0, 0.006, 0.173], [0, 0.006, 0.16], [0, 0.006, 0.1585], [0, 0.006, 0.1545], [0, 0.006, 0.1295], [0, 0.006, 0.1255], [0, 0.006, 0.124], [0, 0.006, 0.111], [0, 0.005, 0.107], [0, 0.001, 0.104], [0, 0, 0.1],
     [0, 0, 0.076], [0, 0.003, 0.06], [0, 0.009, 0.049], [0, 0.015, 0.045], [1, 0.008, 0.045], [1, 0.003, 0.049], [1, 0, 0.056],
   ];
+  // Hauteur réelle d'un point de la section donné à la hauteur `y`.
+  const hausse = ({ x, nx, nz }, y) => {
+    const f = REHAUSSE.avant * lisser(x, 0.44, 0.78) + (nx < 0 ? REHAUSSE.angles * lisser(Math.abs(nz), 0.16, 0.6) * (1 - lisser(Math.abs(nz), 0.62, 0.995)) : 0);
+    return PIED + (y - PIED) * (1 + f);
+  };
   // Milieux des faces, pour placer les pièces sans connaître les longueurs, et
   // distance le long du tour du point du flanc situé à l'abscisse `x`.
-  const reperes = { avant: tronc / 2, droite: tronc + xp - mx, arriere: tronc + droit + arc + dz, gauche: total - (xp - mx) };
+  const reperes = { avant: tronc / 2, droite: tronc + xp - mx, arriere: tronc + droit + arc + poupe, gauche: total - (xp - mx) };
   const auFlanc = (x, cote) => {
     if (x <= xp) return cote > 0 ? tronc + xp - x : total - (xp - x);
     const s = proue.find((q) => q[1] >= x)[0]; // sur l'arc, côté gauche
@@ -162,7 +179,7 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
       section.forEach((p, j) => {
         const [retrait, y, decale = 0] = place(p, droit, i, s);
         const q = decale ? situer(s + decale) : droit;
-        pos.push(q.x - q.nx * retrait, y, q.z - q.nz * retrait);
+        pos.push(q.x - q.nx * retrait, hausse(q, y), q.z - q.nz * retrait);
         uv.push(s / total, long[j] / long[m - 1]);
         if (i && j) {
           const c = i * m + j;
@@ -207,5 +224,5 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
     const rang = [[0.008, 0.169], [0.0035, 0.168], [0.0025, 0.164], [0.0025, 0.12], [0.0035, 0.116], [0.008, 0.115]];
     return maille(stations, rang, ([retrait, y], q, i) => [i === 0 || i === stations.length - 1 ? 0.008 : i === 1 || i === stations.length - 2 ? Math.max(retrait, 0.0035) : retrait, y, biais * (y - 0.142)]);
   };
-  return { bande, insert, interieur, interieurFlanc, reperes, auFlanc, joints, situer, epaisseur };
+  return { bande, insert, interieur, interieurFlanc, reperes, auFlanc, joints, situer, epaisseur, hausse };
 }

@@ -62,7 +62,7 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
   for (const c of [-1, 1]) poser(M.plastique, new THREE.BoxGeometry(0.9, 0.012, 0.003).translate(0.215, 0.066, c * 0.2475));
   // Nervures embouties dans la longueur.
   for (const dz of [-0.17, -0.06, 0.06, 0.17]) for (const [x0, x1] of [[0.13, 0.495], [0.545, 0.67]]) poser(M.plastique, new THREE.CapsuleGeometry(0.005, x1 - x0, 2, 6).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate((x0 + x1) / 2, 0.0613, dz));
-  for (const c of [-1, 1]) for (const x of [0.12, 0.3, 0.505, 0.67]) poser(M.acier, boulon(V(x, 0.0614, c * 0.228), Y_, 0.0055, { rondelle: 0.0105 }));
+  for (const c of [-1, 1]) for (const x of [0.12, 0.3, 0.505, 0.67]) poser(M.zinc, boulon(V(x, 0.0614, c * 0.228), Y_, 0.0055, { rondelle: 0.0105 }));
   {
     const [sx, sy, sw, sh] = ZONES.semelle;
     const sale = [];
@@ -101,14 +101,14 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
     }
     // Axe de pivot : vis longue, rondelles de réglage de la hauteur, écrou freiné.
     poser(M.acier, entre(V(a, 0.08, c * 0.445), V(a, 0.17, c * 0.445), 0.0082, 18));
-    poser(M.acier, boulon(V(a, 0.165, c * 0.445), Y_, 0.0112, { rondelle: 0.0155 }), boulon(V(a, 0.085, c * 0.445), Y_.clone().negate(), 0.0105, { rondelle: 0.0145, filet: 0.002 }));
+    poser(M.zinc, boulon(V(a, 0.165, c * 0.445), Y_, 0.0112, { rondelle: 0.0155 }), boulon(V(a, 0.085, c * 0.445), Y_.clone().negate(), 0.0105, { rondelle: 0.0145, filet: 0.002 }));
     poser(M.moteur, new THREE.CylinderGeometry(0.0155, 0.0155, 0.0036, 22).translate(a, 0.1577, c * 0.445));
   }
 
   // Pattes des pare-chocs avant et arrière, du nez et des pontons.
   for (const c of [-1, 1]) {
     tube([[0.755, y, c * z], [0.86, 0.085, c * 0.292], patteAvant(c)], 0.012, [longeron(0.755, c)]);
-    tube([[-0.595, y, c * z], [-0.7, 0.088, c * 0.293], [-b - 0.304, 0.135, c * 0.3]], 0.012, [longeron(-0.595, c)]);
+    tube([[-0.595, y, c * z], [-0.7, 0.088, c * 0.293], [-b - 0.293, 0.135, c * 0.3]], 0.012, [longeron(-0.595, c)]);
     tube([[0.1, y, c * z], [0.1, 0.13, c * patteFlanc]], 0.012, [longeron(0.1, c)]);
     // Supports du ponton : équerres cintrées, sous ses vis.
     for (const [x, h] of [[-0.07, 0.187], [0.285, 0.187]]) tube([[x, y, c * z], [x, y + 0.012, c * 0.5], [x, h, c * 0.52]], 0.009, [longeron(x, c)], 12);
@@ -130,7 +130,7 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
   // Crapaudine du bas, tenue par une patte soudée à la traverse avant.
   poser(M.plastique, entre(sur(-0.018), sur(0.02), 0.0175, 22));
   poser(M.cadre, tole([[-0.02, -0.014], [0.02, -0.014], [0.02, 0.012], [-0.02, 0.012]], 0.022, [], 0.005).applyMatrix4(repere(V(a - 0.045, 0.089, 0), X_, Z_)));
-  poser(M.acier, boulon(sur(-0.018), axe.clone().negate(), 0.0088, { rondelle: 0.0135 }));
+  poser(M.zinc, boulon(sur(-0.018), axe.clone().negate(), 0.0088, { rondelle: 0.0135 }));
   // Palier du milieu : deux demi-coquilles, chape et vis, sur deux jambes de force.
   const milieu = sur(0.5);
   poser(M.plastique, entre(sur(0.462), sur(0.538), 0.0195, 26));
@@ -139,7 +139,7 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
   const normaleCol = V(axe.y, -axe.x, 0); // vers l'avant et le haut
   for (const c of [-1, 1]) {
     poser(M.acier, tole(rectangle(0.022, 0.026), 0.0045, [], 0.004).applyMatrix4(repere(milieu.clone().add(V(0, 0, c * 0.0205)), Z_.clone().multiplyScalar(c), axe)));
-    poser(M.acier, boulon(milieu.clone().add(V(0, 0, c * 0.024)), V(0, 0, c), 0.0058));
+    poser(M.zinc, boulon(milieu.clone().add(V(0, 0, c * 0.024)), V(0, 0, c), 0.0058));
     const q = V(xt, yt + 0.01, c * 0.108);
     tube([milieu.clone().add(V(0, 0, c * 0.019)).addScaledVector(normaleCol, 0.006), q], 0.008, [], 14);
   }
@@ -185,7 +185,7 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
     for (const c of [-1, 1]) {
       poser(M.moteur, tole([[0, 0], [0.05, 0], [0.05, 0.014], [0, 0.026]], 0.003, [], 0.003).translate(0.29, 0.0615, c * 0.0835 - 0.0015));
       poser(M.moteur, tole(rectangle(0.05, 0.022), 0.003, [], 0.003).rotateX(-Math.PI / 2).translate(0.315, 0.0615, c * 0.0945));
-      poser(M.acier, boulon(V(0.315, 0.0645, c * 0.096), Y_, 0.0052));
+      poser(M.zinc, boulon(V(0.315, 0.0645, c * 0.096), Y_, 0.0052));
     }
     // Goulot fileté, bouchon cranté et sa retenue, mise à l'air libre.
     const haut = V(0.254, 0.3325, 0.012);
@@ -228,7 +228,7 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
     poser(M.fonte, entre(le(-0.036), le(0.028), 0.0115, 22), entre(le(0.016), le(0.021), 0.0145, 22));
     poser(M.moteur, entre(le(-0.041), le(-0.035), 0.0095, 6));
     poser(M.cadre, tole(rectangle(0.05, 0.02), 0.014, [], 0.003).rotateX(-Math.PI / 2).translate(0.648, 0.0905, -0.275));
-    for (const d of [-0.018, 0.012]) poser(M.acier, boulon(le(d).add(V(0, 0.0105, 0)), Y_, 0.0045));
+    for (const d of [-0.018, 0.012]) poser(M.zinc, boulon(le(d).add(V(0, 0.0105, 0)), Y_, 0.0045));
     const bocal = le(-0.004).add(V(0, 0.011, 0));
     poser(M.reservoir, uni(tourner([[0.009, 0], [0.0125, 0.004], [0.0125, 0.02], [0, 0.02]], 22).rotateX(-Math.PI / 2).translate(bocal.x, bocal.y, bocal.z)));
     poser(M.plastique, tourner([[0.0138, 0.018], [0.0138, 0.0245], [0.012, 0.0265], [0, 0.0265]], 22).rotateX(-Math.PI / 2).translate(bocal.x, bocal.y, bocal.z));
@@ -254,7 +254,7 @@ export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carb
     // Axe de pédale, du longeron à une patte sur le bout du cadre, avec sa goupille.
     poser(M.acier, entre(V(0.76, y, c * 0.157), V(0.76, y, c * z), 0.0075, 18));
     poser(M.cadre, tole([[-0.014, -0.014], [0.07, -0.011], [0.07, 0.011], [-0.014, 0.014]], 0.005, [], 0.008).translate(0.76, y, c * 0.163 - 0.0025));
-    poser(M.acier, boulon(V(0.76, y, c * 0.1595), V(0, 0, -c), 0.0075));
+    poser(M.zinc, boulon(V(0.76, y, c * 0.1595), V(0, 0, -c), 0.0075));
   }
 
   const sortie = [];

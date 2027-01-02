@@ -194,7 +194,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
         const bas = cote < 0 ? V(-b - 0.004, 0.171, cote * 0.44) : V(-0.535, 0.075, cote * 0.27);
         fixer(tourner([[0.021, 0], [0.021, 0.004], [0.019, 0.006], [0, 0.006]], 28).applyMatrix4(pose(0)), matNoir);
         fixer(tole(rectangle(0.044, 0.04), 0.0045, [], 0.01).applyMatrix4(pose(0.006, V(0, 1, 0))), matAcier);
-        fixer(boulon(sur(0.0105), normale, 0.0072, { rondelle: 0.0135, filet: 0.004 }), matAcier);
+        fixer(boulon(sur(0.0105), normale, 0.0072, { rondelle: 0.0135, filet: 0.004 }), M.zinc);
         // Le hauban est aplati et rabattu sous la platine : il part de son bord bas.
         const depart = sur(0.0125).addScaledVector(V(0, -1, 0).addScaledVector(normale, normale.y).normalize(), 0.018);
         // Le droit est cintré vers l'extérieur pour contourner le protège-chaîne.
@@ -206,7 +206,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
       } else {
         // Assise : patte soudée au longeron, rondelle épaisse contre la coque.
         fixer(tourner([[0.0185, 0], [0.0185, 0.003], [0.017, 0.0045], [0, 0.0045]], 26).applyMatrix4(pose(0)), matNoir);
-        fixer(boulon(sur(0.0078), normale, 0.0068, { rondelle: 0.012 }), matAcier);
+        fixer(boulon(sur(0.0078), normale, 0.0068, { rondelle: 0.012 }), M.zinc);
         const p = sur(0.006);
         const q = V(p.x, 0.083, cote * 0.256);
         fixer(tole([[-0.016, -0.014], [p.distanceTo(q), -0.014], [p.distanceTo(q), 0.014], [-0.016, 0.014]], 0.0035, [], 0.006).applyMatrix4(new THREE.Matrix4().makeBasis(q.clone().sub(p).normalize(), V(-cote, 0, 0).multiplyScalar(-1), q.clone().sub(p).normalize().cross(V(cote, 0, 0))).setPosition(p)), matAcier);
@@ -227,7 +227,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const surCeinture = (geo, mat, s, y, retrait) => {
       const q = ceinture.situer(s);
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(q.x - q.nx * retrait, y, q.z - q.nz * retrait);
+      m.position.set(q.x - q.nx * retrait, ceinture.hausse(q, y), q.z - q.nz * retrait);
       m.rotation.y = -Math.atan2(q.nz, q.nx);
       chassis.add(m);
     };
@@ -249,7 +249,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
       if (plot) surCeinture(new THREE.CylinderGeometry(0.024, 0.024, plot + 0.002, 20).rotateZ(Math.PI / 2), matNoir, s, 0.13, e - plot / 2);
       surCeinture(moulee(0.005, 0.138, 0.052, 0.002, matAcier).geometry, matAcier, s, 0.1435, e + 0.0015);
       // Écrous en face des vis extérieures.
-      for (const y of HAUTEURS_VIS) surCeinture(boulon(V(0, 0, 0), V(-1, 0, 0), 0.0066, { rondelle: 0.0112, filet: 0.004 }), matAcier, s, y, e + 0.004);
+      for (const y of HAUTEURS_VIS) surCeinture(boulon(V(0, 0, 0), V(-1, 0, 0), 0.0066, { rondelle: 0.0112, filet: 0.004 }), M.zinc, s, y, e + 0.004);
       vis(s);
     }
   }

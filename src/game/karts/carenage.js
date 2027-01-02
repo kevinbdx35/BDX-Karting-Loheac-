@@ -15,7 +15,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // filent sans vague.
 const LIGNE = new THREE.CubicBezierCurve3(V(0.398, 0.541, 0), V(0.464, 0.376, 0), V(0.556, 0.287, 0), V(0.905, 0.2585, 0));
 // [part de la longueur, demi-largeur, retrait des bords derrière les deux plis].
-const LARGEURS = [[0, 0.148, 0.02], [0.13, 0.168, 0.032], [0.27, 0.171, 0.043], [0.42, 0.152, 0.047], [0.56, 0.129, 0.041], [0.7, 0.111, 0.024], [0.85, 0.098, 0.009], [1, 0.088, 0.0035]];
+const LARGEURS = [[0, 0.17, 0.024], [0.13, 0.193, 0.038], [0.27, 0.197, 0.05], [0.42, 0.175, 0.053], [0.56, 0.146, 0.045], [0.7, 0.121, 0.026], [0.85, 0.103, 0.01], [1, 0.09, 0.0035]];
 const PLI = 0.68; // position des plis, en part de la demi-largeur
 const EPAISSEUR = 0.0035;
 
@@ -117,7 +117,7 @@ export function construireCarenage(M, { appuis }) {
   const SF = [...S.filter((s) => s > 0.012 && s < longueur - 0.01)];
   const QF = [-0.985, -0.9, -0.79, -PLI, -0.46, -0.23, 0, 0.23, 0.46, PLI, 0.79, 0.9, 0.985];
   const film = SF.map((s) => QF.map((q) => point(s, q, 0.0008)));
-  const decor = [habiller(film, (i, j) => dansZone("carenage", SF[i] / longueur, film[i][j][2] / 0.345 + 0.5))];
+  const decor = [habiller(film, (i, j) => dansZone("carenage", SF[i] / longueur, film[i][j][2] / 0.4 + 0.5))];
   // Usure : tout le tour de la tôle et les deux plis.
   const bords = S.slice(5, -4);
   for (const c of [-1, 1]) {

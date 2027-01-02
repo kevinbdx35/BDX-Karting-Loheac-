@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.7.1 (2 janvier 2027)
+
+- Kart : moteur plus massif, capot allongé, boîte à air posée sur son embase, lanceur orange sur volute sombre.
+- Matières distinctes : aluminium moulé, fonte, zinc, plastique grainé, châssis gris acier.
+- Carénage et plaque plus larges, pare-chocs avant plus haut, pontons creusés autour des roues avant.
+
 ## 0.7.0 (2 janvier 2027)
 
 - Mini-carte du circuit en haut à droite : tracé exact de la piste, ligne de départ, flèches du sens de circulation, nord en haut.
