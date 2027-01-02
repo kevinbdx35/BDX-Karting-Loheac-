@@ -4,10 +4,15 @@
 //   "ultra"       : pour PC puissant. Ombres plus fines et plus lointaines,
 //                   textures plus nettes en biais ; recevra les effets lourds.
 
+//
+// Ombre du kart (lumiere-kart.js) : côté de sa carte, prises par pixel sur le
+// kart, glissement de l'ombre (mètres) et nombre d'images au-delà desquels elle
+// est refaite.
+
 export const PROFILS = {
-  performance: { nom: "Performance", ombres: false, pixels: 1, densite: 0.5, brouillard: 600, anisotropie: 8, particules: 60 },
-  eleve: { nom: "Élevé", ombres: true, carteOmbre: 1536, porteeOmbre: 55, pixels: 2, densite: 1, brouillard: 900, anisotropie: 8, herbe: { densite: 0.85, portee: 38 }, particules: 200 },
-  ultra: { nom: "Ultra AAA", ombres: true, carteOmbre: 4096, porteeOmbre: 80, pixels: 2, densite: 1, brouillard: 900, anisotropie: 16, relief: true, herbe: { densite: 1.7, portee: 60 }, particules: 320 },
+  performance: { nom: "Performance", ombres: false, pixels: 1, densite: 0.5, brouillard: 600, anisotropie: 8, particules: 60, carteKart: 512, prisesKart: 4, deriveKart: 0.05, attenteKart: 30 },
+  eleve: { nom: "Élevé", ombres: true, carteOmbre: 1536, porteeOmbre: 55, pixels: 2, densite: 1, brouillard: 900, anisotropie: 8, herbe: { densite: 0.85, portee: 38 }, particules: 200, carteKart: 1024, prisesKart: 4, deriveKart: 0.03, attenteKart: 12 },
+  ultra: { nom: "Ultra AAA", ombres: true, carteOmbre: 4096, porteeOmbre: 80, pixels: 2, densite: 1, brouillard: 900, anisotropie: 16, relief: true, herbe: { densite: 1.7, portee: 60 }, particules: 320, carteKart: 1536, prisesKart: 8, deriveKart: 0.02, attenteKart: 6, filage: true },
 };
 
 // Seuils du banc d'essai, en millisecondes. Étalon : Intel HD 620, 2,5 à

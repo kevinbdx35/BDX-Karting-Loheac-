@@ -1,9 +1,10 @@
 // Scène, lumière et moteur de rendu, selon le profil graphique (profils.js).
 
 import * as THREE from "three";
-import { REGLAGES, SOLEIL } from "./reglages.js";
+import { REGLAGES, SOLEIL, LUMIERE_CIEL, LUMIERE_SOLEIL } from "./reglages.js";
 import { reglerMateriaux } from "./materiaux.js";
 import { installerEtalonnage } from "./etalonnage.js";
+import { installerAmbiance } from "./ambiance.js";
 import { creerFond, SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
 
 export function creerScene(canvas, textures, q, ciel = null) {
@@ -28,6 +29,9 @@ export function creerScene(canvas, textures, q, ciel = null) {
   // kart (carrosserie, acier, casque) : sur toute la scène, il coûte trop
   // cher aux cartes graphiques modestes.
   const pmrem = new THREE.PMREMGenerator(rendu);
+  // La photo est d'abord complétée par le paysage (ambiance.js).
+  const voute = new THREE.HemisphereLight(new THREE.Color().setRGB(...LUMIERE_CIEL), 0x6f7d58, 1);
+  installerAmbiance(ciel?.hdr, voute, tour.y);
   const ambiance = pmrem.fromEquirectangular(ciel ? ciel.hdr : textures.ciel);
   ciel?.hdr.dispose(); // seule la version préfiltrée sert ensuite
   pmrem.dispose();
@@ -39,8 +43,8 @@ export function creerScene(canvas, textures, q, ciel = null) {
   };
 
   // Lumière d'un après-midi breton : soleil voilé, ciel lumineux.
-  scene.add(new THREE.HemisphereLight(0xd6e6f5, 0x6f7d58, 1.4));
-  const soleil = new THREE.DirectionalLight(0xfff0d6, 3.1);
+  scene.add(voute);
+  const soleil = new THREE.DirectionalLight(new THREE.Color().setRGB(...LUMIERE_SOLEIL), 1);
   soleil.castShadow = q.ombres;
   if (q.ombres) {
     soleil.shadow.mapSize.set(q.carteOmbre, q.carteOmbre);
@@ -54,18 +58,12 @@ export function creerScene(canvas, textures, q, ciel = null) {
   }
   scene.add(soleil, soleil.target);
 
-  // L'ombre suit le kart par bonds : entre deux bonds elle est parfaitement
-  // stable, sans scintillement.
-  //
-  // La carte d'ombre n'est redessinée qu'une image sur deux : le décor est
-  // immobile et l'ombre du kart ne prend qu'une image de retard, invisible.
-  // C'est le poste le plus coûteux du rendu.
+  // L'ombre du décor suit le kart par bonds : entre deux bonds elle est
+  // parfaitement stable, et n'est pas redessinée puisque rien n'y bouge. Le
+  // kart n'y figure pas : il a sa propre carte (lumiere-kart.js).
   const centreOmbre = new THREE.Vector3(1e9, 0, 0);
   rendu.shadowMap.autoUpdate = false;
-  let parite = false;
   function suivre(x, z) {
-    parite = !parite;
-    if (parite) rendu.shadowMap.needsUpdate = true;
     if (Math.abs(x - centreOmbre.x) < 12 && Math.abs(z - centreOmbre.z) < 12) return;
     rendu.shadowMap.needsUpdate = true;
     centreOmbre.set(Math.round(x / 4) * 4, 0, Math.round(z / 4) * 4);

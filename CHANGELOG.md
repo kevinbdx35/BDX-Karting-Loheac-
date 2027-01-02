@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.7.2 (2 janvier 2027)
+
+- Lumière : le kart et le pilote portent une vraie ombre au sol et sur eux-mêmes (bras et volant sur les jambes, casque sur le buste).
+- Creux assombris naturellement sous le kart, autour du moteur et du baquet ; ombres plus neutres, moins bleues.
+- Ultra : léger filé de vitesse. Ombre calculée sur un maillage simplifié pour préserver la fluidité.
+
 ## 0.7.1 (2 janvier 2027)
 
 - Kart : moteur plus massif, capot allongé, boîte à air posée sur son embase, lanceur orange sur volute sombre.

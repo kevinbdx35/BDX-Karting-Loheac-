@@ -13,6 +13,9 @@ import { creerScene } from "./render/scene.js";
 import { kartParId } from "./config/karts/index.js";
 import { preparerToile } from "./karts/corps.js";
 import { construireModele } from "./karts/modele-decouverte.js";
+import { creerEtat } from "./physics/kart.js";
+import { creerLumiereKart } from "./render/lumiere-kart.js";
+import { creerFilage } from "./render/filage.js";
 import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
 import { PROFILS } from "./render/profils.js";
@@ -70,6 +73,27 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   scene.add(modele.groupe);
   refleter(modele.groupe);
   const affichage = creerAffichage(modele, cfg);
+  // Occlusion et ombre du kart, calculées sur le pilote en position de conduite.
+  affichage.mettreAJour(creerEtat(), null, 0, 0);
+  const lumiereKart = creerLumiereKart(rendu, scene, modele.groupe, q, {
+    mobiles: [modele.chassis, modele.volant, ...modele.pivotsAvant, ...modele.pieds.map((p) => p.talon)],
+    exclus: [modele.transmission.pignon, modele.transmission.chaine.maillage, modele.levier, ...modele.biellettes, ...modele.pieds.map((p) => p.pedale)],
+    larges: [...modele.vueExterieure, ...modele.roues],
+    peaux: [modele.gants.maillage],
+    tournantes: [...modele.roues, modele.transmission.arbre, modele.transmission.pignon],
+    volant: modele.volant,
+    caisse: modele.chassis,
+  });
+  lumiereKart.equiper(modele.groupe, "kart");
+  lumiereKart.equiper(maillage, "sol");
+  if (q.ombres) for (const objet of decor.groupe.children) if (objet.receiveShadow) lumiereKart.equiper(objet, "sol");
+  if (herbe) lumiereKart.equiperHerbe(herbe.groupe);
+  let filage = null;
+  if (q.filage) {
+    const sols = new Set();
+    maillage.traverse((o) => o.material?.map && o.receiveShadow && o.material.customProgramCacheKey().startsWith("sol-") && sols.add(o.material));
+    filage = creerFilage(sols);
+  }
   const { avantCG, empattement, voie } = cfg.chassis;
   const arriereCG = avantCG - empattement;
   const particules = creerParticules(q.particules, [[avantCG, -voie * 0.44], [avantCG, voie * 0.44], [arriereCG, -voie / 2], [arriereCG, voie / 2]]);
@@ -165,6 +189,9 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     particules.mettreAJour(e, enPause ? 0 : dt);
     hud.mettreAJour(session, record);
     chronoGpu?.debut();
+    lumiereKart.surHerbe(Math.abs(e.d) > piste.demiLargeur[e.indice] - 1.8);
+    lumiereKart.mettreAJour();
+    filage?.mettreAJour(enPause ? 0 : e.vx, e.cap);
     rendu.render(scene, cameras.active);
     chronoGpu?.fin();
     if (chronoGpu) cpu += (performance.now() - debut - cpu) * 0.05;
@@ -178,6 +205,8 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     cfg,
     rendu,
     scene,
+    lumiereKart,
+    filage,
     particules,
     profil: q,
     reglages: REGLAGES,
@@ -241,6 +270,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
       textures.ciel.dispose();
       textures.bruit.dispose();
       particules.liberer();
+      lumiereKart.liberer();
       liberer(); // reflet du ciel préfiltré
       rendu.dispose();
       rendu.forceContextLoss(); // rend tout de suite la mémoire graphique

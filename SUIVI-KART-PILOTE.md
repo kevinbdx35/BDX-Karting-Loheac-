@@ -246,6 +246,14 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - Manches à plus de 45 mm du kart à tous les braquages. Triangles sans pilote : 166 110 (165 364 avant).
 - Reste, selon le critique : usure légère du capot, pointe avant du capot, joue noire du ponton, noirs bouchés, contour du carénage.
 
+### 0.7.2 : lumière du kart et du pilote
+- 0.7.1 publiée : commit `1cb909d`, Actions réussies, site vérifié.
+- Ombre portée du kart et du pilote, occlusion calculée au chargement, ambiance recalée, filé en Ultra. Première version refusée par le critique (platine 173 → 92, ombre en escalier en Performance), corrigée, puis validée.
+- Luminances en Élevé : platine 134 à 145 volant droit (seuil 120), capot 51 à 55 (seuil 40).
+- Coût : ombre redessinée en 8 appels au lieu de 59 grâce à un maillage simplifié ; GPU +0,14 ms en Performance, +0,21 ms en Élevé, +1,1 ms en Ultra ; chargement en Élevé environ +0,5 s (mesure bruitée).
+- Cadence en roulant, machine chargée, site contre candidate : Élevé 51,9 / 50,3 i/s, Ultra 44,4 / 46,3, Performance 60,0 / 56,2 (un passage à 52,5). Écarts dans la dispersion ; 60 i/s en Élevé toujours pas démontrés sur cette machine, version précédente comprise.
+- Reste : ombre tachetée sur le cache orange du lanceur vue de près, ombre un peu bleue sur la platine braquée à droite, noirs bouchés sous le kart, visière très bleue. Un plantage isolé en Ultra, vu une fois pendant un rendu par script, n'a pas été reproduit ni expliqué.
+
 ## Priorités restantes
 
 1. Dos et matières de la combinaison ; doigts qui se desserrent quand la main glisse.

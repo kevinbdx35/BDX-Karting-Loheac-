@@ -5,6 +5,11 @@
 //   SATURATION : intensité générale des couleurs (1 = inchangée).
 //   OLIVE      : verts trop vifs ramenés vers l'olive ; ne touche pas les
 //                autres teintes, donc ni l'orange du kart ni le rouge.
+//   OMBRES     : la courbe ACES écrase les tons sombres ; on leur rend du
+//                détail sans toucher aux tons moyens.
+//   ORANGE     : la même courbe fait rougir les oranges vifs ; on corrige.
+//   VOILE      : un objectif ne donne jamais un noir absolu.
+//   BRUME      : voile d'air à moyenne distance, avant le brouillard du profil.
 //   CIEL       : intensité des couleurs de la photo de ciel, qui ne passe pas
 //                par la courbe ACES et se règle donc à part.
 //
@@ -16,6 +21,10 @@ import * as THREE from "three";
 
 const SATURATION = 0.94;
 const OLIVE = 0.62;
+const OMBRES = 0.7;
+const ORANGE = 0.3;
+const VOILE = 0.0012;
+const BRUME = { part: 0.42, debut: 20, echelle: 260 };
 const CIEL = 0.78;
 
 const LUMA = "vec3( 0.2126, 0.7152, 0.0722 )";
@@ -31,8 +40,15 @@ export function installerEtalonnage() {
         color = ACESFilmicToneMapping( color );
         float vert = max( 0.0, color.g - max( color.r, color.b ) ) * ${OLIVE.toFixed(3)};
         color += vert * vec3( 0.45, -0.3, 0.12 );
-        return saturate( mix( vec3( dot( color, ${LUMA} ) ), color, ${SATURATION.toFixed(3)} ) );
+        color.g *= 1.0 + ${ORANGE.toFixed(3)} * max( 0.0, color.r - max( color.g, color.b ) ) / ( color.r + 0.06 );
+        float sombre = 1.0 / ( 1.0 + 14.0 * dot( color, ${LUMA} ) );
+        color *= 1.0 + ${OMBRES.toFixed(2)} * sombre * sombre;
+        return ${VOILE} + saturate( mix( vec3( dot( color, ${LUMA} ) ), color, ${SATURATION.toFixed(3)} ) );
       }`,
+    );
+    THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
+      "float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );",
+      `float fogFactor = max( smoothstep( fogNear, fogFar, vFogDepth ), ${BRUME.part} * ( 1.0 - ${BRUME.echelle.toFixed(1)} / ( ${BRUME.echelle.toFixed(1)} + max( 0.0, vFogDepth - ${BRUME.debut.toFixed(1)} ) ) ) );`,
     );
     const fond = THREE.ShaderLib.backgroundCube;
     fond.fragmentShader = fond.fragmentShader.replace(
