@@ -1,7 +1,7 @@
 {
   "name": "bdx-karting-loheac",
   "type": "module",
-  "version": "0.5.44",
+  "version": "0.5.45",
   "private": true,
   "description": "Simulateur de karting 3D en vue cockpit sur le circuit de Lohéac",
   "scripts": {

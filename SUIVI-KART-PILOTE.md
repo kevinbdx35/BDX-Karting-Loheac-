@@ -118,6 +118,17 @@ Jours calculés au pire cas, braquage de -0,44 à 0,44 : biellette et jambe de f
 
 Temps GPU sur Intel HD 620, 0.5.43 puis 0.5.44 : Élevé 7,61 puis 7,82 ms ; Performance 6,86 puis 7,04 ms. Coût probable d'environ 0,2 ms, à surveiller car il s'ajoute aux 0,12 ms du cycle 5. Ultra non mesuré. Triangles : 105 276 puis 109 936. Maillages : 63.
 
+Publié : commit `11f5685`, vérifié sur le site public.
+
+### Cycle 7 : pieds, bottines et pédales (0.5.45)
+
+Publié à la demande de l'utilisateur avant le verdict du critique : avis et notes à reporter ici.
+
+- Bottine modelée (`chaussure.js`), talon sur une barre repose-talon devant la traverse, pédales refaites, câbles passés sous la traverse.
+- Jeux calculés, au pire : chaussure/traverse 8,5 mm, jambe/biellette 23,8 mm, semelle/patin à 0,6 mm près.
+- GPU : Élevé 7,80 → 7,88 ms, Performance 6,74 → 6,73 ms, Ultra non mesuré. Triangles 109 936 → 116 544, maillages 63.
+- Non calculé : patin enfoncé/nez, commandes/longeron, jambe/montant cintré.
+
 ## Priorités restantes
 
 1. Pose des pieds : la traverse avant passe à travers les deux chaussures ; la biellette entre de 12,8 mm dans la jambe près de la butée.
@@ -128,7 +139,7 @@ Temps GPU sur Intel HD 620, 0.5.43 puis 0.5.44 : Élevé 7,61 puis 7,82 ms ; Per
 
 ## Prochaine étape
 
-Cycle 7 : pieds et chaussures. Chaussure de karting à semelle fine et cheville lisible, talon dégagé de la traverse, tibia au-dessus des biellettes, pédales accordées.
+Traiter l'avis du critique sur le cycle 7, puis cycle 8 : boucles et fixations du harnais, axes de fusée facettés.
 
 ## Références
 

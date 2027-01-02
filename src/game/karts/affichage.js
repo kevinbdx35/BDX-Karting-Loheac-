@@ -76,8 +76,8 @@ export function creerAffichage(modele, cfg) {
         const angle = p.repos - p.course * appui;
         if (p.pedale.rotation.z === angle) return;
         p.pedale.rotation.z = angle;
-        p.talon.rotation.z = angle;
-        pli.subVectors(p.cheville, p.talon.position).applyAxisAngle(AXE_Z, angle).add(p.talon.position);
+        p.talon.rotation.z = angle * p.suivi;
+        pli.subVectors(p.cheville, p.talon.position).applyAxisAngle(AXE_Z, angle * p.suivi).add(p.talon.position);
         tendre(p.jambe, p.hanche, pli);
       });
 

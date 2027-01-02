@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.45 (2 janvier 2027)
+
+- Pilote : bottines de karting à semelle fine, avec lacets, bride et bande orange, à la place des blocs arrondis ; bas de pantalon coupé net sur la tige.
+- Pose des pieds : talon sur un repose-talon, devant la traverse avant qui ne passe plus à travers les chaussures ; les biellettes n'entrent plus dans les jambes au braquage.
+- Pédales : patin à reliefs face à la plante du pied, axe tenu par le longeron ; la semelle reste sur le patin pendant toute la course.
+
 ## 0.5.44 (2 janvier 2027)
 
 - Carénage de direction redessiné : écran aux arêtes franches, prolongé par une langue vissée sur le nez.

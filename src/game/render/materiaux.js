@@ -41,6 +41,7 @@ export function materiauxKart() {
     // Revêtement rouge de la jante du volant.
     grip: new THREE.MeshStandardMaterial({ color: 0x9c1f16, normalMap: cuir, normalScale: pente(0.6), roughness: 0.66 }),
     botte: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.78 }),
+    chaussure: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.62, vertexColors: true }),
     // Gants clairs : ils se détachent du volant noir et rouge.
     gant: new THREE.MeshStandardMaterial({ color: 0x9da0a3, normalMap: cuirGant, normalScale: pente(0.35), roughness: 0.78 }),
   };
@@ -48,7 +49,7 @@ export function materiauxKart() {
   m.carrosserie.userData.partVernis = 0.3;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
-  for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.combiVive, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
+  for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.combiVive, m.cuir, m.grip, m.gant, m.botte, m.chaussure]) mat.userData.mat = true;
   return m;
 }
 
