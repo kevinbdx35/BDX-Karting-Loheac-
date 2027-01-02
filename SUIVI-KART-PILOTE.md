@@ -236,6 +236,8 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 
 - 0.6.5 (touches) publiée : commit `5142509`, vérifiée sur le site public.
 
+- 0.6.6 (barre tactile) publiée : commit `b38da36`, vérifiée sur le site public.
+
 ## Priorités restantes
 
 1. Dos et matières de la combinaison ; doigts qui se desserrent quand la main glisse.

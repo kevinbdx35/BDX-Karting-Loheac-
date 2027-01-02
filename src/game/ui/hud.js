@@ -2,6 +2,7 @@
 // réécrit dans la page que lorsqu'il change.
 
 import { formaterTemps } from "../timing/chrono.js";
+import { creerMiniCarte } from "./mini-carte.js";
 
 const CLE_RECORD = (id) => `bdx-karting-loheac:record:${id}`;
 
@@ -34,6 +35,7 @@ export function creerHud(racine) {
     message: el("message"),
     alerte: el("alerte"),
   };
+  const carte = creerMiniCarte(racine.querySelector("[data-carte]"));
   const affiche = {};
   const ecrire = (nom, texte) => {
     if (affiche[nom] !== texte) {
@@ -52,6 +54,7 @@ export function creerHud(racine) {
     },
     mettreAJour(session, record) {
       const { etat, chrono } = session;
+      carte.mettreAJour(etat);
       ecrire("vitesse", String(Math.round(Math.abs(etat.vx) * 3.6)));
       ecrire("temps", chrono.enCours ? formaterTemps(chrono.temps).slice(0, -2) : "Tour de lancement");
       ecrire("tours", String(chrono.tours));

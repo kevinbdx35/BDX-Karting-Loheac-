@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.7.0 (2 janvier 2027)
+
+- Mini-carte du circuit en haut à droite : tracé exact de la piste, ligne de départ, flèches du sens de circulation, nord en haut.
+- Le kart y est une flèche orientée comme lui, mise à jour à chaque image.
+- Taille et place adaptées à l'ordinateur, au téléphone couché et debout. Sur téléphone, la vitesse ne touche plus le bouton Gaz.
+
 ## 0.6.6 (2 janvier 2027)
 
 - Téléphone : barre de direction resserrée à la portée du pouce, avec une réponse plus douce près du centre et un braquage complet en bout de course.

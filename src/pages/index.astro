@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { LOHEAC } from "../game/track/data/loheac.js";
 import { construirePiste } from "../game/track/track.js";
+import { dessinerCircuit } from "../game/ui/mini-carte.js";
 import { clesAllure } from "../game/track/allure.js";
 import { KARTS } from "../game/config/karts/index.js";
 import { PROFILS } from "../game/render/profils.js";
@@ -12,22 +13,7 @@ const kart = KARTS[0];
 
 // Plan du circuit, tracé à partir des données du jeu (nord en haut).
 const piste = construirePiste(LOHEAC);
-let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-for (let i = 0; i < piste.n; i++) {
-  x0 = Math.min(x0, piste.x[i]);
-  x1 = Math.max(x1, piste.x[i]);
-  z0 = Math.min(z0, piste.z[i]);
-  z1 = Math.max(z1, piste.z[i]);
-}
-const marge = 14;
-const cadre = `${(x0 - marge).toFixed(1)} ${(z0 - marge).toFixed(1)} ${(x1 - x0 + 2 * marge).toFixed(1)} ${(z1 - z0 + 2 * marge).toFixed(1)}`;
-let chemin = "";
-for (let i = 0; i < piste.n; i += 2) chemin += `${i ? "L" : "M"}${piste.x[i].toFixed(1)} ${piste.z[i].toFixed(1)}`;
-chemin += "Z";
-const nx = -piste.tz[0];
-const nz = piste.tx[0];
-const demi = piste.demiLargeur[0] + 3;
-const ligne = { x1: piste.x[0] - nx * demi, y1: piste.z[0] - nz * demi, x2: piste.x[0] + nx * demi, y2: piste.z[0] + nz * demi };
+const { cadre, chemin, ligne, fleches } = dessinerCircuit(piste);
 const longueur = Math.round(piste.longueur / 10) * 10;
 // Rythme du faisceau qui parcourt le plan : lent en virage, vif en ligne droite.
 const allure = clesAllure(piste, kart).temps;
@@ -67,7 +53,7 @@ const commandes = [
         </div>
       </div>
       <figure class="plan" data-plan data-allure={JSON.stringify(allure)}>
-        <svg viewBox={cadre} role="img" aria-label={`Plan de la boucle de compétition de Lohéac, ${longueur} mètres, parcourue dans le sens horaire`}>
+        <svg viewBox={cadre.join(" ")} role="img" aria-label={`Plan de la boucle de compétition de Lohéac, ${longueur} mètres, parcourue dans le sens horaire`}>
           <path d={chemin} class="plan__bord" pathLength="1000"></path>
           <path d={chemin} class="plan__piste" pathLength="1000"></path>
           <line {...ligne} class="plan__depart"></line>
@@ -147,6 +133,19 @@ const commandes = [
       <div class="hud__droite">
         <button class="hud__pause" type="button" data-action="pause">Pause</button>
         <p class="hud__tours"><span>Tours</span> <strong data-hud="tours">0</strong></p>
+        <div class="carte" data-carte data-cadre={cadre.join(" ")} role="img" aria-label="Mini-carte : position du kart sur le circuit, nord en haut">
+          <div class="carte__plan" style={`aspect-ratio: ${cadre[2]} / ${cadre[3]}`}>
+            <svg viewBox={cadre.join(" ")} aria-hidden="true">
+              <path d={chemin} class="carte__bord"></path>
+              <path d={chemin} class="carte__piste"></path>
+              <line {...ligne} class="carte__depart"></line>
+              {fleches.map((f) => <path d="M-4-4.5 5 0-4 4.5" class="carte__sens" transform={`translate(${f.x.toFixed(1)} ${f.z.toFixed(1)}) rotate(${f.angle.toFixed(0)})`}></path>)}
+            </svg>
+            <div class="carte__kart" data-carte-kart>
+              <svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M8.5 0-6.5 6.5-3.5 0-6.5-6.5Z"></path></svg>
+            </div>
+          </div>
+        </div>
         <p class="hud__diag" data-hud="diag" hidden></p>
       </div>
       <p class="hud__vitesse"><strong data-hud="vitesse">0</strong> <span>km/h</span></p>
@@ -860,6 +859,69 @@ const commandes = [
   .hud__diag {
     font-size: var(--text-xs);
   }
+
+  /* Mini-carte : le circuit est plus haut que large, sa hauteur commande. */
+  .carte {
+    --carte-haut: clamp(11rem, 36vh, 19rem);
+    padding: 0.35rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: rgb(7 11 16 / 0.58);
+  }
+  .carte__plan {
+    position: relative;
+    height: var(--carte-haut);
+  }
+  .carte__plan > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .carte path,
+  .carte line {
+    fill: none;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .carte .carte__bord {
+    stroke: rgb(7 11 16 / 0.85);
+    stroke-width: 7px;
+  }
+  .carte .carte__piste {
+    stroke: var(--text);
+    stroke-width: 3.5px;
+  }
+  .carte .carte__depart {
+    stroke: var(--accent);
+    stroke-width: 2.5px;
+  }
+  .carte .carte__sens {
+    stroke: var(--text-soft);
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+  }
+  /* Calque aux dimensions du plan : seul son coin, tourné et déplacé, porte
+     le marqueur. Sans transition, pour coller au kart à chaque image. */
+  .carte__kart {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  .carte__kart svg {
+    position: absolute;
+    left: -0.75rem;
+    top: -0.75rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    overflow: visible;
+  }
+  .carte .carte__kart path {
+    fill: var(--accent);
+    stroke: rgb(7 11 16);
+    stroke-width: 2px;
+    paint-order: stroke;
+  }
   /* Panneau de réglage du rendu (mode diagnostic). Créé par le jeu, donc hors
      de la portée des styles du composant : règles globales. */
   :global(.panneau-rendu) {
@@ -942,6 +1004,22 @@ const commandes = [
     .hud__vitesse strong {
       font-size: 2rem;
     }
+    /* La carte passe à gauche des boutons : dessous, elle toucherait la vitesse. */
+    .hud__droite {
+      display: grid;
+      grid-template-columns: auto auto;
+      grid-template-rows: auto auto 1fr;
+      justify-content: end;
+      justify-items: end;
+      align-self: start;
+    }
+    .hud__droite .carte {
+      --carte-haut: min(10.5rem, 46vh);
+      grid-area: 1 / 1 / 4 / 2;
+    }
+    .hud__diag {
+      grid-column: 1 / -1;
+    }
     .voile__boite {
       gap: 0.6rem;
       width: min(100%, 34rem);
@@ -1002,6 +1080,21 @@ const commandes = [
     }
     .hud__tours strong {
       font-size: 1.15rem;
+    }
+    .carte {
+      --carte-haut: clamp(8rem, 20vh, 10.5rem);
+    }
+  }
+
+  /* Petit téléphone couché : les messages restent entre le chrono et la carte,
+     une ligne de plus pousserait la vitesse sur les pédales. */
+  @media (max-width: 600px) and (max-height: 480px) {
+    .hud__centre {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .hud__vitesse {
+      grid-row: 2 / 4;
     }
   }
 
@@ -1100,7 +1193,7 @@ const commandes = [
       display: flex;
     }
     .hud__vitesse {
-      margin-bottom: 5.6rem;
+      margin-bottom: calc(clamp(4.4rem, 11vw, 6rem) + 0.75rem);
     }
   }
 
