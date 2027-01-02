@@ -3,6 +3,16 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.50 (2 janvier 2027)
+
+- Freinage : l'essieu arrière tourne vraiment. Trop de frein le ralentit, puis le bloque, et il repart progressivement quand on relâche.
+- Adhérence : freiner et tourner se partagent une seule réserve ; roues bloquées, l'arrière perd une grande part de sa tenue en virage.
+- Pédale : un appui bref freine peu, un appui tenu monte jusqu'à un freinage ferme, allégé en virage, au clavier comme au tactile. Flèche bas et Espace ensemble bloquent les roues.
+- Aide : au clavier et au tactile, le pied lève quand l'arrière part, par exemple avec deux roues dans l'herbe.
+- Affichage : les roues arrière s'arrêtent de tourner à l'écran quand elles se bloquent.
+- Accélération un peu plus lente (0 à 50 km/h en 7,1 s au lieu de 6,8 s), car le moteur entraîne aussi l'essieu.
+- Tests : distances, charges, virages, herbe, vibreurs et gestes au clavier.
+
 ## 0.5.49 (2 janvier 2027)
 
 - Kart : nez, pontons et carénage griffés, avec des traces de gomme et de la poussière ; dessus de la ceinture usé, visible depuis le cockpit.

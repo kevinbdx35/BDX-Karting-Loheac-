@@ -34,13 +34,36 @@ export const DECOUVERTE = {
     regimeMax: 5600,
   },
 
+  // Un seul disque, sur l'essieu arrière. Aucune valeur constructeur : les
+  // réglages placent la limite des pneus vers les trois quarts de la course.
   freins: {
-    forceMax: 1050, // juste sous le blocage : freinage facile à doser
+    // Effort au sol, pédale à fond (N) : environ 1,3 fois ce que les pneus
+    // tiennent en ligne. Le frein peut donc bloquer l'essieu, comme en vrai.
+    forceMax: 1450,
     repartitionAvant: 0, // frein sur l'essieu arrière uniquement
-    // Aide au freinage en appui (0 à 1) : part de l'adhérence latérale
-    // arrière préservée quand on freine en virage. À 0 (aucune aide), freiner
-    // en appui fait pivoter le kart, comme sur un vrai kart à frein arrière.
-    prioriteLaterale: 0,
+    courseMorte: 0.05, // jeu en début de course
+    progressivite: 1.5, // 1 : effort proportionnel à la course ; plus : début plus doux
+    reponse: 0.05, // retard du circuit et des plaquettes (s)
+    // Ce que le pied obtient au clavier ou au doigt : un appui tenu s'arrête
+    // juste avant le blocage en ligne droite sèche. Ce n'est pas un antiblocage :
+    // en virage ou dans l'herbe, le même appui dépasse la limite.
+    appuiFerme: 0.72,
+    // Le pied allège en virage, selon l'appui latéral que ressent le pilote ou
+    // le volant qu'il tourne. Au plus : 79 % de l'effort ferme, ce que l'ellipse
+    // de friction laisse à un pneu qui tient déjà 62 % de sa limite de côté,
+    // soit 6,8 m/s² ; on y arrive un peu avant, à 6.
+    appuiVirage: 0.62,
+    appuiLateral: 6,
+    // Aide à la conduite, au clavier et au tactile seulement : le joueur ne sent
+    // pas l'arrière partir, alors le pied simulé allège pour lui quand le kart
+    // pivote plus que le volant et la trajectoire ne l'expliquent (deux roues
+    // dans l'herbe). Bloquer les roues reste possible : flèche bas et Espace.
+    // Réglages de jeu, pas des mesures. La physique des pneus n'en sait rien.
+    appuiPivot: 0.2, // pied presque levé
+    // L'aide agit peu à peu entre ces deux vitesses (rad/s) : en tout ou rien,
+    // elle faisait pulser le frein dans un virage sain.
+    pivotDebut: 0.12,
+    pivotFin: 0.4,
   },
 
   pneus: {
@@ -50,21 +73,26 @@ export const DECOUVERTE = {
     equilibreAvant: 0.94,
     raideur: 9, // pente de la courbe de dérive
     forme: 1.35, // > 1 : l'adhérence retombe après le pic (glisse)
-    // Part d'adhérence latérale conservée quand le pneu est saturé en
-    // freinage ou en accélération. Élevée : kart tolérant.
-    conservationLaterale: 0.4,
     // Baisse d'adhérence d'un pneu quand sa charge double (0 : aucune).
     sensibiliteCharge: 0.08,
     // Distance de roulage pour que le pneu réponde (m).
     relaxation: 0.3,
-    // Adhérence perdue par un pneu bloqué ou qui patine.
-    perteEnGlisse: 0.1,
+    // Glissement en long. Le pic d'adhérence tombe vers 13 % de glissement
+    // (mesures publiées : 5 à 20 %) ; roues bloquées, il en reste 78 % sur sol
+    // sec (hypothèse : la valeur dépend du pneu et du revêtement).
+    raideurLong: 13,
+    formeLong: 1.5,
+    // Glissement (sans unité, glissement x raideur) où la gomme commence à
+    // glisser franchement : le pic d'adhérence, tan(pi / 2 / formeLong).
+    decollement: 1.73,
   },
 
   // Essieu arrière rigide, sans différentiel : il s'oppose à la rotation tant
   // que la roue arrière intérieure porte. Elle se déleste au braquage et avec
   // l'appui latéral.
   essieu: {
+    rayon: 0.14, // m, roues arrière
+    inertie: 0.13, // kg.m², roues, arbre, disque et couronne (estimation, sans le moteur)
     couple: 0.4, // part du frottement des roues arrière qui s'oppose à la rotation
     glissement: 0.05, // écart de vitesse relatif entre les roues à partir duquel elles frottent à plein
     levee: 0.8, // part de la charge de la roue arrière intérieure soulevée volant en butée

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { LOHEAC } from "./track/data/loheac.js";
 import { construirePiste } from "./track/track.js";
 import { construireMaillagePiste } from "./track/maillage.js";
+import { ressenti } from "./physics/kart.js";
 import { construireDecor } from "./track/decor.js";
 import { creerBruit } from "./render/bruit.js";
 import { creerTextures } from "./render/textures.js";
@@ -108,6 +109,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   const sensations = creerSensations(cfg);
   let enPause = true;
   const commandes = creerCommandes({
+    freins: cfg.freins,
     actif: () => !enPause,
     surAction(action) {
       if (action === "remise" && !enPause) session.remettreEnPiste();
@@ -139,7 +141,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     const dt = Math.min(duree, 0.1);
     if (!enPause) {
       if (adapter && adaptation.mettreAJour(duree)) reglerEchelle(adaptation.echelle);
-      const c = commandes.lire(dt);
+      const c = commandes.lire(dt, ressenti(session.etat, cfg));
       ordres = c;
       session.avancer(dt, c);
       audio?.mettreAJour(session.etat, c.gaz, sensations.sortie);

@@ -163,6 +163,19 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - GPU contre 0.5.48 : Élevé 8,00 → 8,00 ms, Performance 6,75 → 6,90 ms, Ultra 10,61 → 10,66 ms en médiane (machine chargée, à remesurer au calme). 127 880 triangles, 65 maillages.
 - Reste : plaques blanches et numéro neufs ; usure répartie au hasard ; traits les plus fins crénelés de près.
 
+- Publié : commit `a6c7b34`, vérifié sur le site public.
+
+### Campagne freinage (0.5.50)
+
+- Avant : frein = force proportionnelle à la commande, roues sans vitesse propre, 40 % de la tenue latérale gardée par un pneu saturé.
+- Après : vitesse de l'essieu arrière intégrée (pas implicite), glissement combiné, effort opposé au glissement quand la gomme glisse, pression et pédale progressives. Pas de frein avant ni de suspension ajoutés.
+- Hypothèses, non mesurées sur un vrai kart : pic d'adhérence à 13 % de glissement, 78 % roues bloquées, inertie d'essieu 0,13 kg.m² (sans le moteur), pédale à fond à 1,3 fois la limite des pneus.
+- Distances, appui ferme / meilleur dosage / roues bloquées : 60 km/h 30,1 / 27,5 / 30,9 m ; 50 km/h 21,4 / 19,5 / 21,7 m ; 40 km/h 14,1 / 12,8 / 14,0 m. Limite théorique de l'arrière seul : 4,92 m/s².
+- Première présentation refusée : tête-à-queue au clavier sur un bref coup de volant à 61 km/h et plus. Le pied suit maintenant l'appui latéral : 12 degrés au pire sur 1 440 gestes aléatoires.
+- Test restreint : « aucun tête-à-queue au freinage en virage » ne vaut plus qu'à mi-frein ; pédale à fond, l'arrière bloqué doit partir.
+- Deuxième présentation refusée : deux roues dans l'herbe, frein gardé, demi-tour dès 40 km/h. Le pied simulé (clavier et tactile) lève maintenant quand l'arrière part : aide à la conduite assumée, absente de la physique. Troisième présentation validée, puis aide rendue progressive à la demande du critique, car elle faisait pulser le frein en virage sec. Contrepartie : jusqu'à 2 m de plus sur 32 en chicane à 61 km/h ; départs en bord de piste avec une roue dans l'herbe ramenés de 238 à 84 cas sur 426.
+- Connu : mordre l'herbe et garder le frein à 47 km/h et plus peut encore mettre en tête-à-queue, parfois même volant droit à 58 km/h ; volant droit, relâcher le frein le rattrape. En virage sec, la pression ondule encore un peu (0,39 au plus bas en chicane). Le bouton tactile ne permet pas de bloquer les roues.
+
 ## Priorités restantes
 
 1. Usure des plaques blanches et du numéro, des arêtes et du tour des vis.

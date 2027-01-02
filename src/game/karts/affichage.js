@@ -61,7 +61,8 @@ export function creerAffichage(modele, cfg) {
       modele.volant.rotation.z = -etat.braquage * modele.demultiplication + (sol ? sol.volant * 6 : 0);
       for (const pivot of modele.pivotsAvant) pivot.rotation.y = -etat.braquage;
       modele.roues.forEach((roue, i) => {
-        roue.rotation.z -= (etat.vx / modele.rayons[i]) * dt;
+        // L'essieu arrière a sa propre vitesse : bloqué au freinage, il s'arrête.
+        roue.rotation.z -= ((i >= 2 ? etat.rotationAr : null) ?? etat.vx / modele.rayons[i]) * dt;
       });
       // Transmission : l'arbre tourne avec les roues arrière et entraîne tout.
       const t = modele.transmission;

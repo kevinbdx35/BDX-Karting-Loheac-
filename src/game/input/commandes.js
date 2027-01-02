@@ -1,21 +1,39 @@
 // Commandes du joueur. Chaque source (clavier, tactile, et plus tard manette)
 // fournit les mêmes trois valeurs : direction (-1 à 1), gaz et frein (0 à 1).
-// Le clavier étant tout ou rien, gaz et frein montent sur une courte rampe ;
-// la direction, elle, est déjà progressive dans la physique.
+// Le clavier étant tout ou rien, les gaz montent sur une courte rampe et le
+// frein suit le geste d'un pied (voir doserFrein) ; la direction, elle, est déjà
+// progressive dans la physique.
 //
 // Les touches sont lues par position physique (event.code) : ZQSD sur un
 // clavier AZERTY correspond à WASD sur un QWERTY.
 
 const TOUCHES = {
   ArrowUp: "gaz", KeyW: "gaz",
-  ArrowDown: "frein", KeyS: "frein", Space: "frein",
+  ArrowDown: "frein", KeyS: "frein", Space: "espace",
   ArrowLeft: "gauche", KeyA: "gauche",
   ArrowRight: "droite", KeyD: "droite",
 };
 const ACTIONS = { Escape: "pause", KeyP: "pause", KeyR: "remise", KeyC: "camera", KeyM: "son", KeyF: "ecran" };
 
-export function creerCommandes({ surAction, actif }) {
-  const appuis = { gaz: false, frein: false, gauche: false, droite: false };
+// Position de la pédale de frein, de 0 à 1, après `dt` secondes. Un appui bref
+// freine peu, un appui tenu monte jusqu'à un freinage ferme, que le pied allège
+// en virage : il suit l'appui latéral ressenti (`ay`, m/s²) et pas seulement le
+// volant, car le kart tourne encore quand on vient de lâcher la touche. Il
+// allège davantage si l'arrière part (`pivot`, rad/s) : c'est une aide.
+// `fond` : pédale écrasée, les roues se bloquent. Ce n'est pas un antiblocage :
+// rien ici ne regarde les pneus, et dépasser la limite reste possible.
+export function doserFrein(pedale, { frein, fond, direction, ay = 0, pivot = 0 }, { appuiFerme, appuiVirage, appuiLateral, appuiPivot, pivotDebut, pivotFin }, dt) {
+  const virage = Math.min(1, Math.max(Math.abs(direction), Math.abs(ay) / appuiLateral));
+  const ferme = appuiFerme + (appuiVirage - appuiFerme) * virage;
+  const part = Math.min(1, Math.max(0, (pivot - pivotDebut) / (pivotFin - pivotDebut)));
+  const cible = fond ? 1 : frein ? ferme + (appuiPivot - ferme) * part : 0;
+  if (pedale >= cible) return Math.max(cible, pedale - dt / (frein || fond ? 0.5 : 0.12));
+  const vitesse = fond ? 1 / 0.14 : pedale < 0.35 ? 3.3 : 1.6; // course par seconde
+  return Math.min(cible, pedale + vitesse * dt);
+}
+
+export function creerCommandes({ surAction, actif, freins }) {
+  const appuis = { gaz: false, frein: false, espace: false, gauche: false, droite: false };
   const valeurs = { direction: 0, gaz: 0, frein: 0 };
 
   const surTouche = (e, enfoncee) => {
@@ -104,14 +122,15 @@ export function creerCommandes({ surAction, actif }) {
   }
 
   return {
-    lire(dt) {
+    // `sensation` : ce que le pilote ressent du kart (voir `ressenti`).
+    lire(dt, sensation = {}) {
       const vers = (actuel, cible, duree) => {
         const pas = dt / duree;
         return actuel + Math.max(-pas, Math.min(pas, cible - actuel));
       };
       valeurs.gaz = vers(valeurs.gaz, appuis.gaz ? 1 : 0, appuis.gaz ? 0.18 : 0.1);
-      valeurs.frein = vers(valeurs.frein, appuis.frein ? 1 : 0, appuis.frein ? 0.14 : 0.08);
       valeurs.direction = doigt !== null ? barreValeur : (appuis.droite ? 1 : 0) - (appuis.gauche ? 1 : 0);
+      valeurs.frein = doserFrein(valeurs.frein, { frein: appuis.frein || appuis.espace, fond: appuis.frein && appuis.espace, direction: valeurs.direction, ...sensation }, freins, dt);
       return valeurs;
     },
     relacher,

@@ -74,18 +74,20 @@ verifier(aLat > 0.75 * cfg.pneus.adherence && aLat < 1.05 * cfg.pneus.adherence,
 verifier(Math.abs(droite.lacet + gauche.lacet) < 1e-6 && Math.abs(droite.vy + gauche.vy) < 1e-6, "comportement symétrique gauche et droite");
 verifier(Math.abs(Math.atan2(droite.vy, droite.vx)) < 0.2, "pas de tête-à-queue volant en butée");
 
-// Lever de pied et freinage en appui : le kart Découverte doit rester sain.
+// Freinage en virage : le détail est dans tests/freinage.mjs. Ici, le freinage
+// ferme que donnent le clavier et le tactile volant en butée reste sain.
 const appui = virage(1);
 let deriveMax = 0;
-simuler(appui, { direction: 1, gaz: 0, frein: 1 }, 2, null, (k) => {
+simuler(appui, { direction: 1, gaz: 0, frein: cfg.freins.appuiVirage }, 2, null, (k) => {
   if (k.vx > 3) deriveMax = Math.max(deriveMax, Math.abs(Math.atan2(k.vy, k.vx)));
 });
-console.log(`  freinage en appui : dérive maximale ${((deriveMax * 180) / Math.PI).toFixed(1)} degrés`);
-verifier(deriveMax < 0.35, "freinage en appui sans tête-à-queue");
+console.log(`  freinage ferme en appui : dérive maximale ${((deriveMax * 180) / Math.PI).toFixed(1)} degrés`);
+verifier(deriveMax < 0.35, "freinage ferme en appui sans tête-à-queue");
 
 // Freiner en appui fait pivoter le kart davantage qu'en ligne, de façon
-// progressive, sans tête-à-queue : 18 situations (3 vitesses, 3 angles de
+// progressive, sans tête-à-queue à mi-frein : 18 situations (3 vitesses, 3 angles de
 // volant, demi-frein et frein à fond), volant tenu pendant tout le freinage.
+// Pédale à fond, l'essieu se bloque et l'arrière part (tests/freinage.mjs).
 const derivesFrein = { demi: [], fond: [] };
 for (const v of [8, 12.5, 17]) {
   for (const volant of [0.4, 0.7, 1]) {
@@ -101,10 +103,10 @@ for (const v of [8, 12.5, 17]) {
     }
   }
 }
-const pire = Math.max(...derivesFrein.fond, ...derivesFrein.demi);
+const pire = Math.max(...derivesFrein.demi);
 const moyenne = (t) => t.reduce((x, y) => x + y, 0) / t.length;
-console.log(`  freinage en virage, 18 situations : dérive moyenne ${((moyenne(derivesFrein.demi) * 180) / Math.PI).toFixed(1)} degrés à mi-frein, ${((moyenne(derivesFrein.fond) * 180) / Math.PI).toFixed(1)} à fond, pire cas ${((pire * 180) / Math.PI).toFixed(1)}`);
-verifier(pire < 0.4, "aucun tête-à-queue au freinage en virage, quels que soient la vitesse et le volant");
+console.log(`  freinage en virage, 18 situations : dérive moyenne ${((moyenne(derivesFrein.demi) * 180) / Math.PI).toFixed(1)} degrés à mi-frein, ${((moyenne(derivesFrein.fond) * 180) / Math.PI).toFixed(1)} à fond, pire cas à mi-frein ${((pire * 180) / Math.PI).toFixed(1)}`);
+verifier(pire < 0.4, "aucun tête-à-queue à mi-frein en virage, quels que soient la vitesse et le volant");
 verifier(moyenne(derivesFrein.fond) > 1.15 * moyenne(derivesFrein.demi), "freiner à fond en appui fait pivoter le kart plus qu'à mi-frein");
 
 // Freinage en ligne : le kart reste droit.

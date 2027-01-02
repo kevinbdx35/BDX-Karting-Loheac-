@@ -3,6 +3,8 @@
 // une vitesse plausible en chaque point (ralentir avant un virage, relancer
 // en sortie).
 
+import { freinageLimite } from "../physics/kart.js";
+
 const G = 9.81;
 
 // Vitesse (m/s) à chaque échantillon de la piste, pour un kart `cfg`.
@@ -10,7 +12,7 @@ export function vitessesEstimees(piste, cfg) {
   const { n, pas, courbure } = piste;
   const vMax = cfg.moteur.vitesseRegimeMax;
   const lateral = cfg.pneus.adherence * G * 0.8;
-  const freinage = (cfg.freins.forceMax / cfg.chassis.masse) * 0.8;
+  const freinage = freinageLimite(cfg) * 0.75;
   const v = new Float64Array(n);
   // Limite en virage, sur une courbure moyennée : l'axe a de petites ondulations.
   const demi = Math.max(1, Math.round(5 / pas));
