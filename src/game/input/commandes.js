@@ -43,6 +43,15 @@ export function lirePedale({ frein, espace, bas }, vx = 0) {
   return { frein: frein || espace || recule, fond: espace && bas, maintien: espace };
 }
 
+// Braquage demandé par la barre tactile, selon la position du curseur (-1 à 1).
+// La barre est courte, à portée de pouce : une petite zone neutre tient la ligne
+// droite, et la réponse est plus douce près du centre, pleine en bout de course.
+const ZONE_NEUTRE = 0.06;
+export function lireBarre(position) {
+  const course = Math.max(0, (Math.min(1, Math.abs(position)) - ZONE_NEUTRE) / (1 - ZONE_NEUTRE));
+  return Math.sign(position) * course * (0.6 + 0.4 * course) || 0;
+}
+
 export function creerCommandes({ surAction, actif, freins }) {
   const appuis = { gaz: false, frein: false, espace: false, bas: false, gauche: false, droite: false };
   const valeurs = { direction: 0, gaz: 0, frein: 0, maintien: false };
@@ -103,10 +112,7 @@ export function creerCommandes({ surAction, actif, freins }) {
     const cadre = barre.getBoundingClientRect();
     const course = (cadre.width - curseur.offsetWidth) / 2;
     const brut = Math.max(-1, Math.min(1, (e.clientX - cadre.left - cadre.width / 2) / course));
-    // Petite zone neutre au centre, pour tenir la ligne droite sans effort.
-    const neutre = 0.06;
-    const valeur = Math.abs(brut) < neutre ? 0 : (Math.sign(brut) * (Math.abs(brut) - neutre)) / (1 - neutre);
-    poserCurseur(valeur, brut * course);
+    poserCurseur(lireBarre(brut), brut * course);
   };
   const barreBas = (e) => {
     e.preventDefault();

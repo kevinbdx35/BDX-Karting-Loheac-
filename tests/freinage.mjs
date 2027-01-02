@@ -10,7 +10,7 @@ import { LOHEAC } from "../src/game/track/data/loheac.js";
 import { construirePiste } from "../src/game/track/track.js";
 import { DECOUVERTE as cfg } from "../src/game/config/karts/decouverte.js";
 import { creerEtat, placer, avancer, effortFrein, freinageLimite, ressenti } from "../src/game/physics/kart.js";
-import { doserFrein, lirePedale } from "../src/game/input/commandes.js";
+import { doserFrein, lireBarre, lirePedale } from "../src/game/input/commandes.js";
 import { verifier, bilan } from "./helpers/verif.mjs";
 
 console.log("Freinage, kart Découverte");
@@ -324,6 +324,14 @@ verifier(herbeFond.d > arret(40, 1).d, "on s'arrête plus long sur l'herbe");
   verifier(lire({ espace: true }, 12) === "101" && lire({ espace: true }, 0) === "101", "Espace freine, et tient le kart à l'arrêt");
   verifier(lire({ bas: true }, 12) === "000" && lire({ bas: true }, 0) === "100", "flèche bas : rien en roulant, recule une fois arrêté");
   verifier(lire({ espace: true, bas: true }, 12) === "111" && lire({ frein: true }, 0) === "100", "les deux bloquent les roues ; le bouton tactile freine puis recule");
+}
+
+// Barre de direction tactile : neutre au centre, douce autour, pleine au bout.
+{
+  const v = [0, 0.05, 0.25, 0.5, 0.75, 1, 1.4].map(lireBarre);
+  verifier(v[0] === 0 && v[1] === 0 && v[5] === 1 && v[6] === 1, "barre tactile : neutre au centre, braquage plein en bout de course");
+  verifier(v.slice(1, 6).every((x, i) => i === 0 || x > v[i]) && v[3] > 0.3 && v[3] < 0.45, `réponse progressive (${(v[3] * 100).toFixed(0)} % à mi-course)`);
+  verifier(lireBarre(-0.6) === -lireBarre(0.6), "même réponse à gauche et à droite");
 }
 
 bilan("Freinage");

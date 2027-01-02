@@ -3,6 +3,10 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.6 (2 janvier 2027)
+
+- Téléphone : barre de direction resserrée à la portée du pouce, avec une réponse plus douce près du centre et un braquage complet en bout de course.
+
 ## 0.6.5 (2 janvier 2027)
 
 - Commandes : la barre d'espace est le frein, et tient le kart à l'arrêt sans jamais le faire reculer.
