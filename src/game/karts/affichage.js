@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 import { tendre } from "./modele-decouverte.js";
+import { plierManchette } from "./gant.js";
 import { formaterTemps } from "../timing/chrono.js";
 
 const main = new THREE.Vector3();
@@ -10,6 +11,9 @@ const epaule = new THREE.Vector3();
 const coude = new THREE.Vector3();
 const axe = new THREE.Vector3();
 const pli = new THREE.Vector3();
+const sortie = new THREE.Vector3(); // de la main vers l'avant-bras
+const large = new THREE.Vector3(); // côté large du poignet
+const repere = new THREE.Matrix4();
 
 export function creerAffichage(modele, cfg) {
   let dernierEcran = -1;
@@ -81,11 +85,15 @@ export function creerAffichage(modele, cfg) {
         pli.addScaledVector(axe, -pli.dot(axe)).normalize();
         coude.copy(epaule).addScaledVector(axe, d / 2).addScaledVector(pli, fleche);
         tendre(modele.bras[i], epaule, coude);
-        tendre(modele.avantBras[i], coude, main);
         modele.coudes[i].position.copy(coude);
-        // Manchette : les huit derniers centimètres avant le poignet.
+        // Manchette : elle sort de la main et rejoint la manche 9 cm plus
+        // loin, en pliant avec le poignet ; la manche s'arrête à l'intérieur.
         axe.subVectors(coude, main).normalize();
-        tendre(modele.manchettes[i], pli.copy(main).addScaledVector(axe, 0.075), axe.multiplyScalar(-0.008).add(main));
+        tendre(modele.avantBras[i], coude, pli.copy(main).addScaledVector(axe, 0.062));
+        repere.copy(modele.chassis.matrixWorld).invert().multiply(m.matrixWorld);
+        sortie.set(0, -0.06, 1).transformDirection(repere);
+        large.set(0, 1, 0).transformDirection(repere);
+        plierManchette(modele.manchettes[i], main, sortie, pli.copy(main).addScaledVector(axe, 0.09), axe, large);
       });
 
       if (temps - dernierEcran > 0.1) {

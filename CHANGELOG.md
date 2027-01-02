@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.37 (2 janvier 2027)
+
+- Pilote : mains et gants refaits, doigts séparés et pliés, renforts, coutures et bande de serrage.
+- Pilote : le poignet plie avec le volant, les bras sont à la bonne longueur et les doigts ne
+  traversent plus la platine. Conduite inchangée.
+
 ## 0.5.36 (2 janvier 2027)
 
 - Pilote : proportions corrigées, buste plus long et incliné, jambes plus courtes et genoux pliés.

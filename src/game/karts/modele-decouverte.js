@@ -18,6 +18,7 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 import { materiauxKart } from "../render/materiaux.js";
 import { piecesMoteur } from "./moteur.js";
 import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
+import { POIGNET, construireMain, construireManchette } from "./gant.js";
 import { construireSiege } from "./siege.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -70,7 +71,7 @@ function profilee(l, h, p, rayon, mat, profil) {
 }
 
 // Volume souple tendu sur une suite d'anneaux [centre, demi-hauteur,
-// demi-épaisseur], aux deux bouts arrondis : doigts, pouce, dos de la main.
+// demi-épaisseur], aux deux bouts arrondis : les jambes.
 function balayage(anneaux, secteurs = 12) {
   const centres = new THREE.CatmullRomCurve3(anneaux.map(([c]) => c));
   const n = anneaux.length - 1;
@@ -152,6 +153,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const matMoteur = M.moteur;
   const matEchappement = M.echappement;
   const matGant = M.gant;
+  matGant.vertexColors = true; // empiècements du gant (voir gant.js)
   const matCasque = M.casque;
 
   // Ombre de contact : tache sombre et floue sous le châssis, qui ancre le
@@ -471,49 +473,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const mains = [];
   const poignets = []; // où s'arrête l'avant-bras
   for (const cote of [-1, 1]) {
-    // Gant refermé sur la jante. Repère : x vers l'extérieur du volant,
-    // y vers le haut, z vers le pilote ; la jante passe à l'origine.
-    const V3 = (x, y, z) => new THREE.Vector3(cote * x, y, z);
-    const pieces = [];
-    // Dos de la main : large et plat aux phalanges, rond au poignet.
-    pieces.push(
-      balayage([
-        [V3(0.033, 0.002, 0.004), 0.038, 0.011],
-        [V3(0.041, 0.001, 0.014), 0.044, 0.0165],
-        [V3(0.046, -0.003, 0.03), 0.043, 0.0185],
-        [V3(0.046, -0.011, 0.05), 0.038, 0.02],
-        [V3(0.041, -0.021, 0.07), 0.031, 0.0225],
-        [V3(0.035, -0.029, 0.088), 0.027, 0.024],
-      ]),
-    );
-    // Quatre doigts enroulés par l'avant, du dos de la main au creux du
-    // volant ; l'index et l'auriculaire sont plus courts et plus fins.
-    for (const [y, r, portee] of [[0.0335, 0.0112, 222], [0.0115, 0.0118, 240], [-0.0105, 0.0115, 236], [-0.0315, 0.0101, 214]]) {
-      const anneaux = [];
-      for (let k = 0; k <= 9; k++) {
-        const angle = THREE.MathUtils.degToRad(-38 + (portee + 38) * (k / 9));
-        // Articulations légèrement marquées, bout affiné.
-        const noeud = 1 + 0.07 * Math.cos((k / 9) * Math.PI * 6);
-        const rayon = r * noeud * (1 - 0.14 * (k / 9));
-        const d = 0.0215 + rayon * 0.92 + 0.006 * Math.pow(1 - k / 9, 2);
-        anneaux.push([V3(Math.cos(angle) * d, y * (1 - 0.05 * (k / 9)) + 0.002, -Math.sin(angle) * d), rayon, rayon]);
-      }
-      pieces.push(balayage(anneaux));
-    }
-    // Pouce : il part de la paume et se pose sur la jante, côté pilote.
-    pieces.push(
-      balayage([
-        [V3(0.036, -0.014, 0.05), 0.017, 0.016],
-        [V3(0.025, 0.006, 0.045), 0.0165, 0.0155],
-        [V3(0.013, 0.024, 0.0385), 0.0138, 0.013],
-        [V3(0.002, 0.041, 0.035), 0.0136, 0.0125],
-        [V3(-0.007, 0.055, 0.0325), 0.0118, 0.0105],
-      ]),
-    );
-    const main = new THREE.Mesh(mergeGeometries(pieces), matGant);
-    pieces.forEach((g) => g.dispose());
+    const main = new THREE.Mesh(construireMain(cote), matGant);
     const poignet = new THREE.Object3D();
-    poignet.position.copy(V3(0.036, -0.028, 0.084));
+    poignet.position.set(cote * POIGNET[0], POIGNET[1], POIGNET[2]);
     main.add(poignet);
     poignets.push(poignet);
     main.position.set(cote * 0.15, 0, 0);
@@ -532,12 +494,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const avantBras = mains.map(() => membre(galbeAvantBras()));
   // Arrondi de l'épaule : il suit le bras quand elle avance vers le volant.
   const deltoides = mains.map(() => membre(bouleEpaule()));
-  // Manchette du gant, par-dessus la manche : évasée, avec un ourlet.
+  // Manchette du gant, par-dessus la manche : elle plie avec le poignet.
   const manchettes = mains.map(() => {
-    const profil = [[0.034, -0.5], [0.0425, -0.5], [0.0438, -0.45], [0.042, -0.38], [0.0395, 0], [0.034, 0.22], [0.0312, 0.3], [0.0318, 0.38], [0.027, 0.5]];
-    const m = new THREE.Mesh(new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), 20), matGant);
-    const grain = m.geometry.attributes.uv;
-    for (let i = 0; i < grain.count; i++) grain.setXY(i, grain.getX(i) * 5, grain.getY(i) * 2);
+    const m = construireManchette(matGant);
     chassis.add(m);
     return m;
   });
@@ -607,7 +566,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     coudes,
     epaules,
     deltoides,
-    longueurBras: 0.62, // épaule au poignet, bras tendu
+    longueurBras: 0.58, // épaule au poignet, bras tendu
     avanceEpaule: 0.09, // ce que l'épaule gagne quand la main s'éloigne
     // Angle du volant pour un radian de braquage des roues.
     demultiplication: 2.6,
