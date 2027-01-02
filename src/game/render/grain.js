@@ -1,6 +1,6 @@
-// Reliefs fins du kart, calculés par le code : cuir du volant et des gants,
-// tissu plissé de la combinaison, gomme usée des pneus. Chaque relief est une
-// carte de normales raccordable, tirée d'une fonction de hauteur.
+// Reliefs fins, calculés par le code : cuir du volant et des gants, tissu
+// plissé de la combinaison, gomme usée des pneus, dents des vibreurs. Chaque
+// relief est une carte de normales raccordable, tirée d'une fonction de hauteur.
 
 import * as THREE from "three";
 import { hasard } from "./textures.js";
@@ -60,6 +60,22 @@ export function reliefTissu() {
     const pli = Math.pow(0.5 + 0.5 * Math.sin(onde * TAU), 3);
     const pli2 = Math.pow(0.5 + 0.5 * Math.sin((v * 5 - u + 0.1 * Math.sin(u * 2 * TAU)) * TAU), 5);
     return trame + pli * 3.4 * (0.6 + 0.4 * Math.sin(u * TAU)) + pli2 * 2 * (0.5 + 0.5 * Math.sin(u * TAU + 2));
+  });
+}
+
+const marche = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// Vibreur : quatre dents par répétition, calées sur les crêtes de la peinture.
+export function reliefVibreur() {
+  const rnd = hasard(606);
+  const eclats = Array.from({ length: 32 * 64 }, () => (rnd() < 0.12 ? rnd() : 0));
+  return relief(64, 256, 2, (u, v) => {
+    const s = ((1 - v) * 4) % 1;
+    const dent = marche(0, 0.22, s) * (1 - marche(0.6, 1, s));
+    return dent * 1.15 - 0.16 * eclats[Math.floor(v * 64) * 32 + Math.floor(u * 32)];
   });
 }
 

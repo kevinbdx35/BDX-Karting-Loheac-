@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.31 (2 janvier 2027)
+
+- Vibreurs : léger relief des dents et des éclats de peinture sous le soleil.
+- Physique : le kart ne s'arrête plus net quand il part en glissade ou en
+  tête-à-queue ; il perd sa vitesse progressivement.
+
 ## 0.5.30 (1er janvier 2027)
 
 - Sol : bruit procédural au pixel près. La pelouse alterne herbe grasse et plages jaunies, touffes

@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { hasard } from "../render/textures.js";
 import { varier } from "../render/bruit.js";
+import { reliefVibreur } from "../render/grain.js";
 import { MOTIF } from "../render/photos.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner } from "./track.js";
@@ -444,7 +445,7 @@ export function construireMaillagePiste(piste, textures, { ombres = true } = {})
   geoVibreurs.computeVertexNormals();
   const vibreurs = new THREE.Mesh(
     geoVibreurs,
-    new THREE.MeshStandardMaterial({ vertexColors: true, map: textures.vibreur, roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, map: textures.vibreur, normalMap: reliefVibreur(), roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
   );
   vibreurs.receiveShadow = ombres;
   vibreurs.name = "vibreurs";
