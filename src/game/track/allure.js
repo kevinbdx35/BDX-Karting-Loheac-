@@ -32,17 +32,19 @@ export function vitessesEstimees(piste, cfg) {
   return v;
 }
 
-// Même allure sous forme de courbe CSS `linear()` : part du tour parcourue en
-// fonction du temps écoulé, toutes deux de 0 à 1.
-export function courbeAllure(piste, cfg, etapes = 64) {
+// Même allure pour une animation SVG `animateMotion` : part du tour parcourue
+// (`points`) à chaque part du temps écoulé (`temps`), de 0 à 1.
+export function clesAllure(piste, cfg, etapes = 64) {
   const v = vitessesEstimees(piste, cfg);
   const { n, pas } = piste;
-  const temps = new Float64Array(n + 1);
-  for (let i = 0; i < n; i++) temps[i + 1] = temps[i] + (2 * pas) / (v[i] + v[(i + 1) % n]);
-  const arrets = [];
+  const cumul = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) cumul[i + 1] = cumul[i] + (2 * pas) / (v[i] + v[(i + 1) % n]);
+  const points = [];
+  const temps = [];
   for (let k = 0; k <= etapes; k++) {
     const i = Math.round((k / etapes) * n);
-    arrets.push(`${+(i / n).toFixed(4)} ${+((temps[i] / temps[n]) * 100).toFixed(2)}%`);
+    points.push(+(i / n).toFixed(4));
+    temps.push(+(cumul[i] / cumul[n]).toFixed(4));
   }
-  return `linear(${arrets.join(", ")})`;
+  return { points, temps };
 }

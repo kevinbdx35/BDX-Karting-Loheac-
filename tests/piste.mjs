@@ -3,7 +3,7 @@
 
 import { LOHEAC } from "../src/game/track/data/loheac.js";
 import { construirePiste, longueurFermee, SURFACE } from "../src/game/track/track.js";
-import { courbeAllure, vitessesEstimees } from "../src/game/track/allure.js";
+import { clesAllure, vitessesEstimees } from "../src/game/track/allure.js";
 import { DECOUVERTE } from "../src/game/config/karts/decouverte.js";
 import { verifier, bilan } from "./helpers/verif.mjs";
 
@@ -100,9 +100,10 @@ verifier(piste.surface(lv.i, lv.d, pv.x, pv.z) === SURFACE.VIBREUR, "un vibreur 
 const allure = vitessesEstimees(piste, DECOUVERTE);
 console.log(`  allure estimée : ${(Math.min(...allure) * 3.6).toFixed(0)} à ${(Math.max(...allure) * 3.6).toFixed(0)} km/h`);
 verifier(allure.every((v) => v > 3 && v <= DECOUVERTE.moteur.vitesseRegimeMax), "allure estimée plausible en tout point");
-const arrets = courbeAllure(piste, DECOUVERTE).slice(7, -1).split(", ").map((a) => a.split(" ").map(parseFloat));
+const cles = clesAllure(piste, DECOUVERTE);
+const croissante = (t) => t[0] === 0 && t.at(-1) === 1 && t.every((v, i) => !i || v > t[i - 1]);
 verifier(
-  arrets[0].join() === "0,0" && arrets.at(-1).join() === "1,100" && arrets.every((a, i) => !i || (a[0] > arrets[i - 1][0] && a[1] > arrets[i - 1][1])),
+  cles.points.length === cles.temps.length && croissante(cles.points) && croissante(cles.temps),
   "la courbe d'allure boucle un tour sans jamais reculer",
 );
 

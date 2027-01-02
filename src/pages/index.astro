@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { LOHEAC } from "../game/track/data/loheac.js";
 import { construirePiste } from "../game/track/track.js";
-import { courbeAllure } from "../game/track/allure.js";
+import { clesAllure } from "../game/track/allure.js";
 import { KARTS } from "../game/config/karts/index.js";
 import { PROFILS } from "../game/render/profils.js";
 import { VERSION, VERSION_TEXTE } from "../version.js";
@@ -29,8 +29,8 @@ const nz = piste.tx[0];
 const demi = piste.demiLargeur[0] + 3;
 const ligne = { x1: piste.x[0] - nx * demi, y1: piste.z[0] - nz * demi, x2: piste.x[0] + nx * demi, y2: piste.z[0] + nz * demi };
 const longueur = Math.round(piste.longueur / 10) * 10;
-// Rythme du point qui parcourt le plan : lent en virage, vif en ligne droite.
-const allure = `--allure: ${courbeAllure(piste, kart)}`;
+// Rythme du kart qui parcourt le plan : lent en virage, vif en ligne droite.
+const allure = clesAllure(piste, kart);
 
 const commandes = [
   ["Accélérer", "Flèche haut ou Z"],
@@ -65,14 +65,25 @@ const commandes = [
         </div>
       </div>
       <figure class="plan" data-plan>
-        <svg viewBox={cadre} role="img" aria-label={`Plan de la boucle de compétition de Lohéac, ${longueur} mètres, parcourue dans le sens horaire`} style={allure}>
+        <svg viewBox={cadre} role="img" aria-label={`Plan de la boucle de compétition de Lohéac, ${longueur} mètres, parcourue dans le sens horaire`}>
           <path d={chemin} class="plan__bord" pathLength="1000"></path>
           <path d={chemin} class="plan__piste" pathLength="1000"></path>
           <line {...ligne} class="plan__depart"></line>
+          <!-- Petit kart vu de dessus, avant vers la droite : roues, coque, casque. -->
           <g class="plan__kart" aria-hidden="true">
-            <path d={chemin} class="plan__trainee plan__trainee--longue" pathLength="1000"></path>
-            <path d={chemin} class="plan__trainee plan__trainee--courte" pathLength="1000"></path>
-            <path d={chemin} class="plan__point" pathLength="1000"></path>
+            <path class="plan__roues" d="M-7.5-6.2h5v3h-5zM-7.5 3.2h5v3h-5zM3-5.6h4v2.4h-4zM3 3.2h4v2.4h-4z"></path>
+            <path class="plan__coque" d="M-7-3H-1L3-2.2H6.5L9-3.6V3.6L6.5 2.2H3L-1 3H-7z"></path>
+            <circle class="plan__casque" cx="-2.5" r="2"></circle>
+            <animateMotion
+              path={chemin}
+              dur="8s"
+              begin="1.1s"
+              repeatCount="indefinite"
+              rotate="auto"
+              calcMode="linear"
+              keyPoints={allure.points.join(";")}
+              keyTimes={allure.temps.join(";")}
+            />
           </g>
         </svg>
         <figcaption class="mention">
@@ -281,7 +292,12 @@ const commandes = [
   // Le plan du circuit ne s'anime que s'il est visible ; en jeu, l'accueil est
   // masqué et l'animation n'existe plus.
   const plan = document.querySelector<HTMLElement>("[data-plan]")!;
-  new IntersectionObserver(([vue]) => plan.toggleAttribute("data-arret", !vue.isIntersecting)).observe(plan);
+  const dessinPlan = plan.querySelector("svg")!;
+  new IntersectionObserver(([vue]) => {
+    plan.toggleAttribute("data-arret", !vue.isIntersecting);
+    if (vue.isIntersecting) dessinPlan.unpauseAnimations();
+    else dessinPlan.pauseAnimations();
+  }).observe(plan);
 
   // Profil graphique : choix mémorisé ; en automatique, la carte est essayée
   // une fois, au premier lancement.
@@ -512,31 +528,20 @@ const commandes = [
     stroke: var(--accent);
     stroke-width: 3;
   }
-  /* Le kart sur le plan : des tirets de longueur fixe qui glissent le long du
-     tracé (longueur ramenée à 1000). Un tiret nul à bouts ronds fait le point. */
   .plan__kart {
     display: none;
-    fill: none;
+  }
+  .plan__roues {
+    fill: var(--text-soft);
+  }
+  .plan__coque {
+    fill: var(--accent);
     stroke: var(--accent);
-    stroke-linecap: round;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
   }
-  .plan__trainee {
-    --tiret: 26px;
-    stroke-width: 3;
-    opacity: 0.35;
-  }
-  .plan__trainee--courte {
-    --tiret: 12px;
-    stroke-width: 4;
-    opacity: 0.6;
-  }
-  .plan__point {
-    --tiret: 0px;
-    stroke: var(--accent-strong);
-    stroke-width: 9;
-  }
-  .plan__kart path {
-    stroke-dasharray: var(--tiret) calc(1000px - var(--tiret));
+  .plan__casque {
+    fill: var(--text);
   }
   @media (prefers-reduced-motion: no-preference) {
     .plan__bord,
@@ -546,14 +551,6 @@ const commandes = [
     .plan__kart {
       display: block;
       animation: plan-apparait 300ms var(--ease-out) 1.1s backwards;
-    }
-    .plan__kart path {
-      animation: plan-tour 19s linear 1.1s infinite backwards;
-    }
-    @supports (animation-timing-function: linear(0, 1)) {
-      .plan__kart path {
-        animation-timing-function: var(--allure);
-      }
     }
     .plan[data-arret] * {
       animation-play-state: paused;
@@ -572,14 +569,6 @@ const commandes = [
   @keyframes plan-apparait {
     from {
       opacity: 0;
-    }
-  }
-  @keyframes plan-tour {
-    from {
-      stroke-dashoffset: var(--tiret);
-    }
-    to {
-      stroke-dashoffset: calc(var(--tiret) - 1000px);
     }
   }
   .plan figcaption {
