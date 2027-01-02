@@ -210,6 +210,17 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - GPU, 0.6.1 → 0.6.2 : Élevé 8,09 → 8,10 ms, Performance 7,29 → 7,27 ms, Ultra 10,31 → 10,32 ms.
 - Reste : volant droit, la flexion se lit peu depuis le cockpit (4° d'angle apparent) ; poignet bas en butée ; haut du dos lisse ; index décollé de la jante.
 
+- Publié : commit `e3bfdf5`, vérifié sur le site public.
+
+### Silhouette et moteur du kart (0.6.3)
+
+- Critique : 85 → 87 (refusé, capot traversé par le lanceur, le fil de bougie et le conduit) → validé 90/100.
+- Écart traité en premier : pontons bombés et nez en retrait, séparés de la ceinture par un vide. Formes et proportions estimées sur la photo de référence, pas des cotes officielles.
+- Conflit trouvé à la fusion, invisible pour les tests : le nouveau capot entrait de 3 mm dans la manche droite à +0,44 rad. Capot, culasse et conduit abaissés ; marge mesurée 31,8 mm au pire cas. Garder l'avant du capot à cette hauteur.
+- Modèle sans pilote : 165 364 triangles pour 170 000 au plus. Jeux mobiles inchangés (roue et chape 9,0 mm, biellette 5,9, chaîne 7,1).
+- GPU, 0.6.2 → 0.6.3 : Élevé 7,56 → 7,66 ms, Performance 7,25 → 7,43 ms, Ultra 10,35 → 10,43 ms. En roulant, Élevé : 58,8 → 59,1 i/s, mesurés avant la retouche du capot.
+- Reste : moteur encore menu, métaux et noirs trop proches, carénage et plaque étroits, avant de ceinture bas, ponton sans retour de roue, « LOHÉAC » flou de près.
+
 ## Priorités restantes
 
 1. Coudes plus écartés, pour que la flexion se voie volant droit depuis le cockpit ; poignet bas à 60° au plus en butée.

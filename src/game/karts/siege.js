@@ -29,7 +29,37 @@ const formes = new THREE.CatmullRomCurve3(LIGNE.map(([, , l, h]) => new THREE.Ve
 const LONGUEUR = profil.getLength();
 const c0 = new THREE.Vector3();
 const t0 = new THREE.Vector3();
+const t1 = new THREE.Vector3();
 const f0 = new THREE.Vector3();
+
+// Sens de relevage des flancs, lissé le long de la ligne. Pris au plus court, il tourne
+// trop vite au pli de l'assise et du dossier : les flancs, plus hauts que le rayon du
+// pli, s'y replieraient sur eux-mêmes.
+const LISSE = 0.28; // demi-fenêtre, en part de la ligne
+const SENS = Array.from({ length: 201 }, (_, i) => {
+  const d = new THREE.Vector3();
+  for (let k = -10; k <= 10; k++) {
+    const t = THREE.MathUtils.clamp(i / 200 + (k / 10) * LISSE, 0, 1);
+    d.addScaledVector(profil.getTangent(t, t0), (1 - (k / 10) ** 2) ** 2);
+  }
+  return d.normalize();
+});
+
+// Ligne de pied des flancs, arrondie de même : leur bord passe le pli sans cran.
+const PIEDS = Array.from({ length: 201 }, (_, i) => {
+  const t = i / 200;
+  const large = Math.min(0.13, t, 1 - t);
+  const [m, f] = [new THREE.Vector3(), new THREE.Vector3()];
+  let poids = 0;
+  for (let k = -10; k <= 10; k++) {
+    const w = (1 - (k / 10) ** 2) ** 2;
+    const u = THREE.MathUtils.clamp(t + (k / 10) * large, 0, 1);
+    m.addScaledVector(profil.getPoint(u, t0), w);
+    f.addScaledVector(formes.getPoint(u, t0), w);
+    poids += w;
+  }
+  return m.divideScalar(poids).setZ(f.y / poids);
+});
 
 // Point de la coque sans épaisseur : `l` va d'un flanc (-1) à l'autre (1).
 function peau(l, s, cible) {
@@ -38,8 +68,18 @@ function peau(l, s, cible) {
   profil.getTangent(t, t0);
   formes.getPoint(t, f0);
   const a = Math.min(1, Math.abs(l));
+  const k = Math.min(199, Math.floor(t * 200));
+  const flanc = THREE.MathUtils.smoothstep(a, 0.82, 1);
+  if (flanc) {
+    t1.lerpVectors(PIEDS[k], PIEDS[k + 1], t * 200 - k);
+    c0.x += (t1.x - c0.x) * flanc;
+    c0.y += (t1.y - c0.y) * flanc;
+    f0.y += (t1.z - f0.y) * flanc;
+  }
   // Le fond reste plat, puis la coque remonte franchement sur les côtés.
   const leve = f0.y * Math.pow(a, 3.4);
+  // L'assise et le dossier, où le pilote s'appuie, gardent la perpendiculaire exacte.
+  t0.lerp(t1.lerpVectors(SENS[k], SENS[k + 1], t * 200 - k), THREE.MathUtils.smoothstep(a, 0.45, 0.8)).normalize();
   const z = Math.sign(l) * f0.x * (1 - Math.pow(1 - a, 1.7));
   // Vers le pilote : perpendiculaire à la ligne, du côté de l'occupant.
   return cible.set(c0.x + t0.y * leve, c0.y - t0.x * leve, z);

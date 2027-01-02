@@ -70,8 +70,14 @@ function fusionner(parent, garder = []) {
 function vieillir(groupe, chassis) {
   groupe.traverse((o) => {
     if (!o.isMesh || !o.material.userData.projete) return;
-    if (!o.isInstancedMesh) o.geometry = projeter(o.geometry);
-    if (o.material.vertexColors) salir(o.geometry, o.parent === chassis && !o.isInstancedMesh);
+    if (!o.isInstancedMesh) o.geometry = projeter(o.geometry, 0.25, Boolean(o.parent.userData.teinte));
+    if (o.material.vertexColors) {
+      salir(o.geometry, o.parent === chassis && !o.isInstancedMesh);
+      // Nuance propre à un ensemble : tous les aciers n'ont pas le même aspect.
+      const c = o.geometry.attributes.color;
+      const t = o.parent.userData.teinte;
+      if (t) for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * t[0], c.getY(i) * t[1], c.getZ(i) * t[2]);
+    }
   });
 }
 
@@ -159,11 +165,20 @@ export function construireModele(cfg, { ombres = true } = {}) {
     return { appuiTalon, surPied, axePedale, plante, repos, course, teton, embout };
   };
 
+  // Pare-chocs enveloppant d'un seul tenant, comme sur un kart de location.
+  const ceinture = construireCeinture({ avant: a + 0.466, arriere: -b - 0.366, demi: cfg.chassis.largeur / 2, rayon: 0.216, essieu: -b });
+  // Bout d'une patte avant : noyé dans le plot de caoutchouc, derrière la ceinture.
+  const patteAvant = (cote) => {
+    const q = ceinture.situer(ceinture.reperes.avant + cote * 0.3);
+    const e = ceinture.epaisseur(q) + 0.006;
+    return V(q.x - q.nx * e, 0.13, q.z - q.nz * e);
+  };
+
   // Moteur à droite du siège, échappement, chaîne et frein (voir moteur.js).
   const transmission = piecesMoteur(M, -b);
   for (const piece of transmission.pieces) chassis.add(piece);
   // Cadre, plancher, train avant, réservoir et commandes (voir chassis.js).
-  chassis.add(...construireChassis(M, { a, b, banjo: transmission.banjo, carburateur: transmission.carburateur, pedale: (cote) => pedalier(cote).embout }));
+  chassis.add(...construireChassis(M, { a, b, patteAvant, patteFlanc: ceinture.interieurFlanc(0.1) + 0.01, banjo: transmission.banjo, carburateur: transmission.carburateur, pedale: (cote) => pedalier(cote).embout }));
 
   // Haubans et pattes du siège, boulonnés à travers la coque sur de grandes rondelles.
   for (const cote of [-1, 1]) {
@@ -199,13 +214,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     });
   }
 
-  // Pare-chocs enveloppant d'un seul tenant, comme sur un kart de location,
-  // et ses pattes de fixation au châssis.
+  // La ceinture, ses bandes et ses pattes de fixation au châssis.
   {
-    const xAv = a + 0.42;
-    const xAr = -b - 0.32;
-    const demi = cfg.chassis.largeur / 2;
-    const ceinture = construireCeinture({ avant: xAv + 0.046, arriere: xAr - 0.046, demi, rayon: 0.216, essieu: -b });
     chassis.add(new THREE.Mesh(ceinture.bande, M.ceinture));
     // Bandes de couleur, dans la gorge de la ceinture : avant et flancs.
     const { avant, droite, gauche } = ceinture.reperes;
@@ -239,12 +249,12 @@ export function construireModele(cfg, { ombres = true } = {}) {
       if (plot) surCeinture(new THREE.CylinderGeometry(0.024, 0.024, plot + 0.002, 20).rotateZ(Math.PI / 2), matNoir, s, 0.13, e - plot / 2);
       surCeinture(moulee(0.005, 0.138, 0.052, 0.002, matAcier).geometry, matAcier, s, 0.1435, e + 0.0015);
       // Écrous en face des vis extérieures.
-      for (const y of HAUTEURS_VIS) surCeinture(new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 6).rotateZ(Math.PI / 2), matAcier, s, y, e + 0.005);
+      for (const y of HAUTEURS_VIS) surCeinture(boulon(V(0, 0, 0), V(-1, 0, 0), 0.0066, { rondelle: 0.0112, filet: 0.004 }), matAcier, s, y, e + 0.004);
       vis(s);
     }
   }
   // Nez et pontons (voir carrosserie.js).
-  chassis.add(...construireCarrosserie(M, { limite: a + 0.396 }));
+  chassis.add(...construireCarrosserie(M, { limite: ceinture.interieur, flanc: ceinture.interieurFlanc }));
   // Carénage de direction et numéro (voir carenage.js), porté par la traverse.
   chassis.add(...construireCarenage(M, { appuis: V(a - 0.02, 0.1, 0) }));
 

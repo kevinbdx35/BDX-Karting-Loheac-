@@ -552,7 +552,7 @@ export function modelerCorps(pas = 0.0125) {
   for (const [nom, v, ref] of tableau) console.log(`  ${nom.padEnd(26)} ${v.toFixed(1).padStart(6)} | ${ref}`);
 
   // Dégagements : réservoir, et coque du siège.
-  const reservoir = (x, y, z) => { const d = [Math.abs(x - 0.31) - 0.11, Math.abs(y - 0.1625) - 0.0775, Math.abs(z) - 0.085]; return Math.hypot(...d.map((v) => Math.max(v, 0))) + Math.min(0, Math.max(...d)); };
+  const reservoir = (x, y, z) => { const d = [Math.abs(x - 0.31) - 0.11, Math.abs(y - 0.2025) - 0.1305, Math.abs(z) - 0.085]; return Math.hypot(...d.map((v) => Math.max(v, 0))) + Math.min(0, Math.max(...d)); };
   let [dR, dS] = [1, 1];
   cotes.forEach((c, k) => sommets.forEach((p, i) => { const nn = nues[i].clone().multiplyScalar(c[i].h).add(p); dR = Math.min(dR, reservoir(nn.x, nn.y, nn.z)); dS = Math.min(dS, baquet(nn.x, nn.y, nn.z)); }));
   console.log(`dégagements (mm) : réservoir ${(dR * 1e3).toFixed(0)}, coque du siège ${(dS * 1e3).toFixed(1)}`);

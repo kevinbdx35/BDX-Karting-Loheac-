@@ -109,10 +109,10 @@ export function texturePneu() {
     ligne(rnd() * l, h * (0.37 + rnd() * 0.26), 30 + rnd() * 240, 0.8 + rnd() * 1.8, sombre ? `rgba(44,43,42,${0.05 + rnd() * 0.17})` : `rgba(214,209,200,${0.04 + rnd() * 0.13})`);
   }
   // Grainage : rides courtes en travers, surtout aux épaules.
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 420; i++) {
     const cote = rnd() < 0.5 ? -1 : 1;
     const py = h * (0.5 + cote * (0.065 + rnd() * 0.06));
-    x.strokeStyle = `rgba(36,35,34,${0.1 + rnd() * 0.25})`;
+    x.strokeStyle = `rgba(36,35,34,${0.05 + rnd() * 0.13})`;
     x.lineWidth = 0.8 + rnd();
     const px = rnd() * l;
     x.beginPath();
@@ -121,11 +121,11 @@ export function texturePneu() {
     x.stroke();
   }
   // Boulettes de gomme ramassées au bord de la trajectoire.
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 34; i++) {
     const cote = rnd() < 0.5 ? -1 : 1;
-    x.fillStyle = `rgba(26,25,25,${0.4 + rnd() * 0.45})`;
+    x.fillStyle = `rgba(26,25,25,${0.14 + rnd() * 0.2})`;
     x.beginPath();
-    x.ellipse(rnd() * l, h * (0.5 + cote * (0.1 + rnd() * 0.035)), 2 + rnd() * 7, 0.9 + rnd() * 1.6, (rnd() - 0.5) * 0.7, 0, TAU);
+    x.ellipse(rnd() * l, h * (0.5 + cote * (0.1 + rnd() * 0.035)), 8 + rnd() * 16, 0.9 + rnd() * 1.2, (rnd() - 0.5) * 0.1, 0, TAU);
     x.fill();
   }
   // Poussière de piste sur les flancs.
@@ -176,7 +176,7 @@ export function reliefPneu() {
     const epaule = marche(0.34, 0.375, w) * (1 - marche(0.42, 0.46, w));
     const ride = Math.sin((u * 210 + 5 * lisse((u * 3) % 1) + 9 * w + 3 * lisse((w * 7) % 1)) * TAU) * epaule * (0.3 + lisse((u * 2 + 0.3) % 1));
     const bourrelet = cran(w, 0.362, 0.014) * Math.max(0, lisse((u * 0.5 + w) % 1) * 2.2 - 0.9);
-    return nervures * 0.9 + ride * 0.17 + bourrelet * 0.55 + (w > 0.38 ? lisse((v * 11) % 1) * 0.5 : 0);
+    return nervures * 0.9 + ride * 0.1 + bourrelet * 0.18 + (w > 0.38 ? lisse((v * 11) % 1) * 0.5 : 0);
   });
 }
 
@@ -664,7 +664,7 @@ export function textureDecor() {
   };
 
   // Carénage : l'abscisse descend du haut de l'écran vers le nez, l'ordonnée va de
-  // gauche à droite du kart (15 cm de part et d'autre de l'axe).
+  // gauche à droite du kart (17 cm de part et d'autre de l'axe).
   dans("carenage", (l, h) => {
     const m = h / 2;
     const mm = h / 300; // pixels par millimètre en travers
@@ -684,18 +684,18 @@ export function textureDecor() {
     ecaille(212, m + 139, 5);
   });
 
-  // Nez, lu depuis l'avant : un mètre de large, le bord arrière en haut.
+  // Nez, lu depuis l'avant : 1,25 m de large, le bord arrière en haut.
   dans("nez", (l, h) => {
     const m = l / 2;
     for (const s of [-1, 1]) {
-      const P = (pts) => pts.map(([px, py]) => [m + s * px, py * h]);
+      const P = (pts) => pts.map(([px, py]) => [m + s * px * 0.81, py * h]);
       film(P([[0, -0.1], [150, -0.1], [118, 1.1], [0, 1.1]]), NOIR);
       film(P([[162, -0.1], [226, -0.1], [330, 1.1], [132, 1.1]]), BLANC);
       film(P([[238, -0.1], [262, -0.1], [372, 1.1], [344, 1.1]]), NOIR);
-      film(P([[420, -0.1], [540, -0.1], [540, 1.1], [486, 1.1]]), NOIR);
+      film(P([[420, -0.1], [486, -0.1], [556, 1.1], [486, 1.1]]), NOIR);
       film(P([[404, -0.1], [412, -0.1], [478, 1.1], [468, 1.1]]), BLANC);
     }
-    texte("LOHÉAC", m, h * 0.66, 34, BLANC, 0, true);
+    texte("LOHÉAC", m, h * 0.84, 28, BLANC, 0, true);
     vieillir(l, h, 170, () => [rnd() * l, h * (0.72 + rnd() * 0.28)]);
   });
 
@@ -748,7 +748,7 @@ export function textureDecor() {
   }
   // Semelles : plancher poli et rayé d'avant en arrière, terre sèche.
   dans("semelle", (l, h) => {
-    x.fillStyle = "#5f564a";
+    x.fillStyle = "#4f4a42";
     x.fillRect(0, 0, l, h);
     for (let i = 0; i < 12; i++) {
       const [px, py, r] = [l * (0.25 + rnd() * 0.5), h * (0.3 + rnd() * 0.4), 24 + rnd() * 46];
@@ -758,13 +758,14 @@ export function textureDecor() {
       a.rotate((rnd() - 0.5) * 0.5);
       a.scale(1.9, 0.45);
       const g = a.createRadialGradient(0, 0, 0, 0, 0, r);
-      g.addColorStop(0, `rgba(255,255,255,${0.08 + rnd() * 0.13})`);
+      g.addColorStop(0, `rgba(255,255,255,${0.06 + rnd() * 0.09})`);
       g.addColorStop(1, "rgba(255,255,255,0)");
       a.fillStyle = g;
       a.fillRect(-r, -r, 2 * r, 2 * r);
       a.restore();
     }
-    for (let i = 0; i < 120; i++) griffe(l * (0.5 + (rnd() + rnd() - 1) * 0.42), h * (0.5 + (rnd() + rnd() - 1) * 0.42), 10 + rnd() * 40, (rnd() - 0.5) * 1.5, rnd() * 5, 1 + rnd() * 1.6, rnd() < 0.5 ? "#77716a" : "#574d41", 1, 0.06 + rnd() * 0.16);
+    // Frottements larges et presque parallèles : la semelle glisse d'avant en arrière.
+    for (let i = 0; i < 46; i++) griffe(l * (0.5 + (rnd() + rnd() - 1) * 0.36), h * (0.5 + (rnd() + rnd() - 1) * 0.4), 30 + rnd() * 70, (rnd() - 0.5) * 0.16, 0, 2.5 + rnd() * 4.5, rnd() < 0.5 ? "#6c6760" : "#4d463d", 1, 0.04 + rnd() * 0.07);
   });
   // Jauge du réservoir : 41,2 cm de toile pour 18,2 cm, un trait par litre d'après le
   // volume de la forme, un demi-trait entre deux.

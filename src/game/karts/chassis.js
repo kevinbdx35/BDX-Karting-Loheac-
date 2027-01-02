@@ -23,9 +23,10 @@ const uni = (g) => {
 
 export const CADRE = { y: 0.075, z: 0.27, r: 0.017, arriere: -0.67, avant: 0.83 };
 
-// `avantCG` : x de l'essieu avant. `banjo`, `carburateur` : bouts de la durite de frein
+// `patteAvant(cote)` : où finit une patte du pare-chocs avant ; `patteFlanc` : cote où
+// finissent celles des flancs. `avantCG` : x de l'essieu avant. `banjo`, `carburateur` : bouts de la durite de frein
 // et du câble de gaz, côté moteur (voir moteur.js).
-export function construireChassis(M, { a, b, banjo, carburateur, pedale }) {
+export function construireChassis(M, { a, b, patteAvant, patteFlanc, banjo, carburateur, pedale }) {
   const pieces = new Map();
   const poser = (mat, ...g) => {
     if (!pieces.has(mat)) pieces.set(mat, []);
@@ -106,16 +107,13 @@ export function construireChassis(M, { a, b, banjo, carburateur, pedale }) {
 
   // Pattes des pare-chocs avant et arrière, du nez et des pontons.
   for (const c of [-1, 1]) {
-    const ceinture = (x, h, zc) => [V(x, h, zc), Y_, 0.002];
-    tube([[0.755, y, c * z], [0.86, 0.085, c * 0.292], [a + 0.404, 0.13, c * 0.3]], 0.012, [longeron(0.755, c), ceinture(a + 0.404, 0.13, c * 0.3)]);
+    tube([[0.755, y, c * z], [0.86, 0.085, c * 0.292], patteAvant(c)], 0.012, [longeron(0.755, c)]);
     tube([[-0.595, y, c * z], [-0.7, 0.088, c * 0.293], [-b - 0.304, 0.135, c * 0.3]], 0.012, [longeron(-0.595, c)]);
-    tube([[0.1, y, c * z], [0.1, 0.13, c * 0.668]], 0.012, [longeron(0.1, c)]);
-    // Passe-tube en caoutchouc là où cette patte sort du ponton.
-    poser(M.plastique, new THREE.TorusGeometry(0.0145, 0.004, 8, 24).applyMatrix4(repere(V(0.1, 0.1265, c * 0.6435), V(0, 0.055, c * 0.398))));
+    tube([[0.1, y, c * z], [0.1, 0.13, c * patteFlanc]], 0.012, [longeron(0.1, c)]);
     // Supports du ponton : équerres cintrées, sous ses vis.
-    for (const [x, h] of [[-0.07, 0.205], [0.285, 0.19]]) tube([[x, y, c * z], [x, y + 0.012, c * 0.5], [x, h, c * 0.52]], 0.009, [longeron(x, c)], 12);
+    for (const [x, h] of [[-0.07, 0.187], [0.285, 0.187]]) tube([[x, y, c * z], [x, y + 0.012, c * 0.5], [x, h, c * 0.52]], 0.009, [longeron(x, c)], 12);
     // Pattes du nez, soudées au bout du cadre.
-    tube([[avant, y, c * 0.17], [avant + 0.012, 0.14, c * 0.18], [avant, 0.212, c * 0.235]], 0.008, [[V(avant, y, c * 0.17), Z_, r]], 12);
+    tube([[avant, y, c * 0.17], [avant + 0.012, 0.14, c * 0.18], [avant, 0.205, c * 0.235]], 0.008, [[V(avant, y, c * 0.17), Z_, r]], 12);
   }
 
   // Berceau du moteur : tube cintré à l'extérieur du longeron droit. La platine du
@@ -149,7 +147,7 @@ export function construireChassis(M, { a, b, banjo, carburateur, pedale }) {
   // Réservoir central en polyéthylène, entre les jambes et derrière la colonne. Sa face
   // avant suit l'inclinaison de la colonne.
   {
-    const profil = [[0.205, 0.072], [0.43, 0.072], [0.43, 0.185], [0.332, 0.293], [0.212, 0.293], [0.198, 0.27]];
+    const profil = [[0.205, 0.072], [0.43, 0.072], [0.43, 0.185], [0.296, 0.333], [0.212, 0.333], [0.198, 0.308]];
     const forme = new THREE.Shape();
     const rc = 0.026;
     profil.forEach(([px, py], i) => {
@@ -169,7 +167,7 @@ export function construireChassis(M, { a, b, banjo, carburateur, pedale }) {
     const habiller = (n) => {
       const p = n.attributes.position;
       const uv = new Float32Array(p.count * 2);
-      for (let i = 0; i < p.count; i++) uv.set([THREE.MathUtils.clamp((p.getX(i) - 0.19) / 0.28 + p.getZ(i) * 0.6, 0.02, 0.9), (p.getY(i) - 0.072) / 0.224], i * 2);
+      for (let i = 0; i < p.count; i++) uv.set([THREE.MathUtils.clamp((p.getX(i) - 0.19) / 0.28 + p.getZ(i) * 0.6, 0.02, 0.9), (p.getY(i) - 0.072) / 0.264], i * 2);
       n.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       return n;
     };
@@ -190,14 +188,14 @@ export function construireChassis(M, { a, b, banjo, carburateur, pedale }) {
       poser(M.acier, boulon(V(0.315, 0.0645, c * 0.096), Y_, 0.0052));
     }
     // Goulot fileté, bouchon cranté et sa retenue, mise à l'air libre.
-    const haut = V(0.262, 0.2925, 0.012);
+    const haut = V(0.254, 0.3325, 0.012);
     poser(M.reservoir, uni(new THREE.CylinderGeometry(0.0245, 0.029, 0.012, 28).translate(haut.x, haut.y + 0.004, haut.z)));
     poser(M.plastique, tourner([[0.029, 0.008], [0.029, 0.024], [0.0268, 0.0275], [0.011, 0.0275], [0.0095, 0.0305], [0, 0.0305]], 30).rotateX(-Math.PI / 2).translate(haut.x, haut.y, haut.z));
     for (let k = 0; k < 12; k++) {
       const t = (k / 12) * Math.PI * 2;
       poser(M.plastique, new THREE.BoxGeometry(0.0026, 0.0135, 0.0036).rotateY(-t).translate(haut.x + Math.cos(t) * 0.0294, haut.y + 0.0165, haut.z + Math.sin(t) * 0.0294));
     }
-    const event = [[haut.x, haut.y + 0.03, haut.z], [haut.x, haut.y + 0.045, haut.z], [0.245, 0.337, 0.03], [0.222, 0.325, 0.058], [0.208, 0.25, 0.088], [0.208, 0.12, 0.093], [0.208, 0.066, 0.094]];
+    const event = [[haut.x, haut.y + 0.03, haut.z], [haut.x, haut.y + 0.045, haut.z], [0.238, 0.377, 0.03], [0.216, 0.363, 0.058], [0.206, 0.28, 0.088], [0.208, 0.12, 0.093], [0.208, 0.066, 0.094]];
     poser(M.plastique, profiler(souple(event, 32), 0.0034, 7));
     // Alimentation : du bas du réservoir au longeron droit, filtre, puis le moteur.
     const essence = [[0.215, 0.1, 0.05], [0.185, 0.096, 0.06], [0.165, 0.08, 0.11], [0.155, 0.083, 0.2], [0.14, 0.1, 0.25], [0.09, 0.1032, 0.262], [0.02, 0.1032, 0.262], [-0.07, 0.105, 0.264], [-0.115, 0.125, 0.3], [-0.14, 0.175, 0.36], [-0.155, 0.22, 0.392]];

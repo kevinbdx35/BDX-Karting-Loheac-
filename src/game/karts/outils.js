@@ -180,7 +180,7 @@ export function tole(contour, epaisseur, trous = [], coin = 0.004) {
   f.closePath();
   for (const [x, y, r] of trous) f.holes.push(new THREE.Path().absarc(x, y, r, 0, T, true));
   const c = Math.min(0.0008, epaisseur * 0.25);
-  return new THREE.ExtrudeGeometry(f, { depth: epaisseur - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelOffset: -c, bevelSegments: 1, curveSegments: 5 }).translate(0, 0, c);
+  return new THREE.ExtrudeGeometry(f, { depth: epaisseur - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelOffset: -c, bevelSegments: 1, curveSegments: trous.some(([, , r]) => r > 0.009) ? 12 : 5 }).translate(0, 0, c);
 }
 export const rectangle = (l, h) => [[-l / 2, -h / 2], [l / 2, -h / 2], [l / 2, h / 2], [-l / 2, h / 2]];
 
@@ -207,7 +207,9 @@ export function boulon(p, normale, r, { rondelle = r * 1.5, filet = 0 } = {}) {
 
 // Coordonnées de texture en mètres : chaque triangle est projeté selon l'axe dont
 // il est le plus proche. Sert aux salissures, dont les raccords ne se voient pas.
-export function projeter(g, echelle = 0.25) {
+// `tourne` : pièce de révolution autour de z, déroulée autour de son axe au lieu d'être
+// projetée, sinon des raccords droits courent sur toute sa longueur.
+export function projeter(g, echelle = 0.25, tourne = false) {
   const n = g.index ? g.toNonIndexed() : g;
   const p = n.attributes.position;
   const uv = new Float32Array(p.count * 2);
@@ -216,7 +218,13 @@ export function projeter(g, echelle = 0.25) {
     [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, t + k));
     const f = b.clone().sub(a).cross(c.clone().sub(a));
     const [nx, ny, nz] = [Math.abs(f.x), Math.abs(f.y), Math.abs(f.z)];
+    const a0 = Math.atan2(a.y, a.x);
     [a, b, c].forEach((v, k) => {
+      if (tourne && nz < nx + ny) {
+        let d = Math.atan2(v.y, v.x);
+        d += Math.round((a0 - d) / T) * T;
+        return uv.set([d / T, v.z / echelle], (t + k) * 2);
+      }
       const [x, y] = nz > nx && nz > ny ? [v.x, v.y + 0.37] : ny >= nx ? [v.x + 0.11, v.z] : [v.z + 0.23, v.y + 0.71];
       uv.set([x / echelle, y / echelle], (t + k) * 2);
     });

@@ -11,41 +11,78 @@ import * as THREE from "three";
 
 const lisser = THREE.MathUtils.smoothstep;
 
+// Avant en arc continu, d'après les photos : bombé au milieu, il rejoint les flancs
+// sans angle. Les dimensions hors tout ne changent pas.
+const PROUE = { long: 0.42, n: 2.6 };
+// Galbe des flancs, d'après les photos : pleine largeur autour des roues avant, pincés
+// derrière elles, puis rouverts jusqu'aux roues arrière. Toujours en retrait de la
+// largeur hors tout. [retrait, et sa pente selon x].
+const PINCE = 0.046;
+const galbe = (x) => {
+  const u = THREE.MathUtils.clamp((0.42 - x) / 0.13, 0, 1);
+  const v = THREE.MathUtils.clamp((x + 0.2) / 0.42, 0, 1);
+  const f = (t) => t * t * (3 - 2 * t);
+  const d = (t) => 6 * t * (1 - t);
+  return [PINCE * f(u) * f(v), PINCE * ((-d(u) / 0.13) * f(v) + (f(u) * d(v)) / 0.42)];
+};
+
 // `avant`, `arriere` : x des faces extérieures ; `demi` : demi-largeur hors
-// tout ; `rayon` : arrondi des angles ; `essieu` : x des roues arrière.
+// tout ; `rayon` : arrondi des angles arrière ; `essieu` : x des roues arrière.
 export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
-  // Tour de la face extérieure : droites et quarts de cercle.
-  const dx = (avant - arriere) / 2 - rayon;
+  // Tour de la face extérieure : l'arc de l'avant, puis droites et quarts de cercle.
+  const xp = avant - PROUE.long;
   const dz = demi - rayon;
   const mx = (avant + arriere) / 2;
+  const droit = xp - arriere - rayon;
   const arc = (rayon * Math.PI) / 2;
-  const troncons = [dz * 2, arc, dx * 2, arc, dz * 2, arc, dx * 2, arc];
+  // Arc de l'avant, de gauche à droite : [distance, x, z, nx, nz].
+  const proue = [];
+  for (let i = 0; i <= 400; i++) {
+    const t = (i / 400) * Math.PI;
+    const [c, s] = [-Math.cos(t), Math.sin(t)];
+    const [u, w] = [s ** (2 / PROUE.n), Math.abs(c) ** (2 / PROUE.n)];
+    const [x, z] = [xp + PROUE.long * u, demi * w * Math.sign(c)];
+    const [nx, nz] = [u ** (PROUE.n - 1) / PROUE.long, (w ** (PROUE.n - 1) / demi) * Math.sign(c)];
+    const l = Math.hypot(nx, nz);
+    const q = proue.at(-1);
+    proue.push([q ? q[0] + Math.hypot(x - q[1], z - q[2]) : 0, x, z, nx / l, nz / l]);
+  }
+  const tronc = proue.at(-1)[0];
+  const troncons = [tronc, droit, arc, dz * 2, arc, droit];
   const total = troncons.reduce((s, l) => s + l, 0);
 
-  // Point du tour à la distance `s`, et normale sortante. Départ : face avant,
-  // côté gauche ; puis flanc droit, arrière, flanc gauche.
+  // Point du tour à la distance `s`, et normale sortante. Départ : naissance de l'arc
+  // avant, à gauche ; puis flanc droit, arrière, flanc gauche.
   const situer = (s) => {
     s = ((s % total) + total) % total;
     let k = 0;
-    while (k < 7 && s > troncons[k]) s -= troncons[k++];
-    const cote = Math.floor(k / 2);
-    const a = cote * (Math.PI / 2) + (k % 2 ? s / rayon : 0);
-    const nx = Math.cos(a);
-    const nz = Math.sin(a);
-    const sx = [1, -1, -1, 1][cote];
-    const sz = [1, 1, -1, -1][cote];
-    let cx = mx + sx * dx;
-    let cz = sz * dz;
-    if (k % 2 === 0) {
-      cx = mx + [1, 1, -1, -1][cote] * dx;
-      cz = [-1, 1, 1, -1][cote] * dz;
-      cx += -nz * s;
-      cz += nx * s;
+    while (k < 5 && s > troncons[k]) s -= troncons[k++];
+    if (k === 0) {
+      let [i, j] = [0, 400];
+      while (j - i > 1) {
+        const m = (i + j) >> 1;
+        if (proue[m][0] > s) j = m;
+        else i = m;
+      }
+      const f = (s - proue[i][0]) / (proue[j][0] - proue[i][0]);
+      const [, x, z, nx, nz] = proue[i].map((v, c) => v + (proue[j][c] - v) * f);
+      return { x, z, nx, nz };
     }
-    return { x: cx + nx * rayon, z: cz + nz * rayon, nx, nz };
+    if (k === 1 || k === 5) {
+      const x = k === 1 ? xp - s : arriere + rayon + s;
+      const cote = k === 1 ? 1 : -1;
+      const [g, p] = galbe(x);
+      const l = Math.hypot(p, 1);
+      return { x, z: cote * (demi - g), nx: p / l, nz: cote / l, flanc: true };
+    }
+    if (k === 3) return { x: arriere, z: dz - s, nx: -1, nz: 0 };
+    const a = (k === 2 ? Math.PI / 2 : Math.PI) + s / rayon;
+    const [nx, nz] = [Math.cos(a), Math.sin(a)];
+    return { x: arriere + rayon + nx * rayon, z: (k === 2 ? dz : -dz) + nz * rayon, nx, nz };
   };
 
-  const epaisseur = ({ x, nx, nz }) => {
+  const epaisseur = ({ x, nx, nz, flanc: plat }) => {
+    if (plat) [nx, nz] = [0, 1];
     // Seuil : sur le flanc gauche, `nx` est un zéro légèrement négatif.
     const flanc = nx < -0.001 ? THREE.MathUtils.lerp(0.07, 0.024, lisser(Math.abs(nz), 0.1, 1)) : THREE.MathUtils.lerp(0.07, 0.044, lisser(Math.abs(nz), 0.1, 1));
     return nx < -0.001 ? flanc : THREE.MathUtils.lerp(0.024, flanc, lisser(x - essieu, 0.16, 0.7));
@@ -60,8 +97,32 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
   ];
   // Milieux des faces, pour placer les pièces sans connaître les longueurs, et
   // distance le long du tour du point du flanc situé à l'abscisse `x`.
-  const reperes = { avant: dz, droite: dz * 2 + arc + dx, arriere: dz * 3 + arc * 2 + dx * 2, gauche: dz * 4 + arc * 3 + dx * 3 };
-  const auFlanc = (x, cote) => (cote > 0 ? reperes.droite - (x - mx) : reperes.gauche + (x - mx));
+  const reperes = { avant: tronc / 2, droite: tronc + xp - mx, arriere: tronc + droit + arc + dz, gauche: total - (xp - mx) };
+  const auFlanc = (x, cote) => {
+    if (x <= xp) return cote > 0 ? tronc + xp - x : total - (xp - x);
+    const s = proue.find((q) => q[1] >= x)[0]; // sur l'arc, côté gauche
+    return cote > 0 ? tronc - s : s;
+  };
+  // Point intérieur de la ceinture, à l'avant, pour la cote `z`.
+  const interieur = (z) => {
+    for (let i = 200; i < 400; i++) {
+      const [, x, qz, nx, nz] = proue[i];
+      const e = epaisseur({ x, nx, nz });
+      if (qz - nz * e >= Math.abs(z)) return x - nx * e;
+    }
+    return xp;
+  };
+  // Cote de la face intérieure du flanc à l'abscisse `x`.
+  const dedans = Array.from({ length: 201 }, (_, i) => {
+    const q = situer(tronc + (droit * i) / 200);
+    const e = epaisseur(q);
+    return [q.x - q.nx * e, q.z - q.nz * e];
+  });
+  const interieurFlanc = (x) => {
+    const i = Math.max(1, dedans.findIndex((q) => q[0] <= x));
+    const [p, q] = [dedans[i - 1], dedans[i]];
+    return p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0]);
+  };
   // Joints entre modules : devant la roue avant, derrière la dernière bande.
   const joints = [1, -1].flatMap((cote) => [auFlanc(0.795, cote), auFlanc(-0.53, cote)]);
   // Fentes moulées au fond de la gorge, entre les bandes de couleur.
@@ -76,7 +137,7 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
   let pas = [];
   let depart = 0;
   troncons.forEach((l, k) => {
-    const n = k % 2 ? 14 : k % 4 === 0 ? 6 : 16;
+    const n = [44, 30, 14, 6, 14, 30][k];
     for (let i = 0; i < n; i++) pas.push(depart + (l * i) / n);
     depart += l;
   });
@@ -146,5 +207,5 @@ export function construireCeinture({ avant, arriere, demi, rayon, essieu }) {
     const rang = [[0.008, 0.169], [0.0035, 0.168], [0.0025, 0.164], [0.0025, 0.12], [0.0035, 0.116], [0.008, 0.115]];
     return maille(stations, rang, ([retrait, y], q, i) => [i === 0 || i === stations.length - 1 ? 0.008 : i === 1 || i === stations.length - 2 ? Math.max(retrait, 0.0035) : retrait, y, biais * (y - 0.142)]);
   };
-  return { bande, insert, reperes, auFlanc, joints, situer, epaisseur };
+  return { bande, insert, interieur, interieurFlanc, reperes, auFlanc, joints, situer, epaisseur };
 }

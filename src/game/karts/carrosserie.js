@@ -82,6 +82,15 @@ export function habiller(rangs, uv) {
 export function ruban(lignes, { mi = false, depart = 0 } = {}) {
   const a = lignes[0];
   const n = lignes.length - 1;
+  // Les deux bouts se resserrent en pointe : l'usure s'éteint au lieu d'être coupée net.
+  const cible = mi ? lignes[0] : lignes[n >> 1];
+  const cumul = a.map(() => 0);
+  for (let i = 1; i < a.length; i++) cumul[i] = cumul[i - 1] + Math.hypot(...a[i].map((v, k) => v - a[i - 1][k]));
+  const fondu = Math.min(0.05, cumul.at(-1) * 0.3);
+  lignes = lignes.map((l) => l.map((p, i) => {
+    const f = Math.min(1, Math.min(cumul[i], cumul.at(-1) - cumul[i]) / fondu);
+    return p.map((v, k) => cible[i][k] + (v - cible[i][k]) * f);
+  }));
   const long = [depart];
   for (let i = 1; i < a.length; i++) long.push(long[i - 1] + Math.hypot(...a[i].map((v, k) => v - a[i - 1][k])));
   return habiller(a.map((_, i) => lignes.map((l) => l[i])), (i, j) => [long[i] / 0.55, dansZone("arete", 0, mi ? 0.5 + j / n / 2 : j / n)[1]]);
@@ -177,8 +186,9 @@ export function reunirCoques(liste, { pente = false } = {}) {
   return g;
 }
 
-// `limite` : x à ne pas dépasser vers l'avant (face intérieure de la ceinture).
-export function construireCarrosserie(M, { limite }) {
+// Face intérieure de la ceinture, que les coques viennent toucher : `limite(z)` en donne
+// l'abscisse à l'avant, `flanc(x)` la cote sur les côtés.
+export function construireCarrosserie(M, { limite, flanc }) {
   const orange = [];
   const noir = [];
   const acier = [];
@@ -192,30 +202,35 @@ export function construireCarrosserie(M, { limite }) {
     });
   };
 
-  // Nez : tablier posé sur les tubes avant, devant les pédales et les roues. Partie
-  // centrale relevée qui reçoit le carénage, deux ailes basses jusqu'à la ceinture.
+  // Nez : tablier posé sur les tubes avant, devant les pédales et les roues. Il touche la
+  // ceinture sur tout son arc et remonte vers elle sur les côtés ; sa partie centrale,
+  // relevée, reçoit le carénage.
   {
     const sol = 0.15;
-    const x0 = 0.787;
-    const x1 = limite - 0.032; // les platines de la ceinture passent devant
-    const L = 0.505;
-    const profil = section([[-L, 0], [-L, 0.04, 0.02], [-0.3, 0.066, 0.06], [-0.178, 0.078], [-0.145, 0.108], [0, 0.113, 0.07], [0.145, 0.108], [0.178, 0.078], [0.3, 0.066, 0.06], [L, 0.04, 0.02], [L, 0]]);
-    const u = [0, 0.004, 0.012, 0.03, 0.06, 0.15, 0.28, 0.42, 0.55, 0.64, 0.72, 0.79, 0.85, 0.9, 0.94, 0.97, 0.99, 1];
+    const L = 0.625;
+    const demi = [[0, 0.1, 0.07], [0.145, 0.095], [0.178, 0.074], [0.33, 0.046, 0.07], [0.48, 0.02, 0.06], [L, 0.01, 0.003], [L, 0]];
+    const profil = section([...demi.slice(1).reverse().map(([z, ...q]) => [-z, ...q]), ...demi]);
+    const u = [0, 0.004, 0.012, 0.03, 0.06, 0.15, 0.28, 0.42, 0.56, 0.7, 0.82, 0.92, 1];
+    const haut = profil.slice(1, -1);
     const placer = (t, z, y) => {
-      const h = (1 - 0.3 * t * t) * bord((t - 0.72) / 0.28) * (1 - 0.07 * bord(t / 0.05, 2));
-      // Le bord avant suit l'arrondi de la ceinture.
-      const coin = 0.058 * THREE.MathUtils.smoothstep(Math.abs(z), 0.34, 0.56) * t;
-      return [lerp(x0, x1, t) + 0.02 * Math.max(0, 1 - (z / 0.32) ** 2) * (t - 1) - coin, sol + y * h, z * (1 - 0.02 * t ** 2)];
+      // Hauteur de la coque au bord arrière, puis au contact de la ceinture.
+      const k = Math.max(1, haut.findIndex(([q]) => q >= z));
+      const f = Math.min(1, (z - haut[k - 1][0]) / (haut[k][0] - haut[k - 1][0] || 1));
+      const arriere = lerp(haut[k - 1][1], haut[k][1], f);
+      const avant = 0.074 + 0.004 * smoothstep(Math.abs(z), 0.3, 0.6);
+      const h = (1 + (avant / arriere - 1) * t ** lerp(1.6, 1, smoothstep(Math.abs(z), 0.3, 0.45))) * (1 - 0.07 * bord(t / 0.05, 2));
+      const x0 = 0.767 + 0.02 * Math.min(1, (z / 0.32) ** 2) + 0.01 * smoothstep(Math.abs(z), 0.5, L);
+      return [lerp(x0, limite(z) + 0.003, t), sol + y * h, z];
     };
     const nez = coque(profil, u, placer, { sol, ouvert: true });
     orange.push(nez.geometrie);
-    visser(nez, [0.24, -0.243], [0.24, 0.243], [0.3, -0.44], [0.3, 0.44]);
+    visser(nez, [0.24, -0.243], [0.24, 0.243], [0.4, -0.53], [0.4, 0.53]);
     // Le film commence après le bord retourné : plus raide, il percerait le carénage posé dessus.
-    decor.push(nez.film(0.055, 0.965, -L + 0.012, L - 0.012, (i, j) => dansZone("nez", 1 - (j * (2 * L - 0.024) + 0.012) / (2 * L), i)));
+    decor.push(nez.film(0.055, 0.985, -L + 0.012, L - 0.012, (i, j) => dansZone("nez", 1 - (j * (2 * L - 0.024) + 0.012) / (2 * L), i)));
     // Bord avant, qui frotte contre la ceinture, et les deux arêtes centrales.
-    for (const [z0, z1] of [[-0.48, -0.19], [-0.135, 0.135], [0.19, 0.48]]) {
+    for (const [z0, z1] of [[-0.58, -0.19], [-0.135, 0.135], [0.19, 0.58]]) {
       const zs = Array.from({ length: 13 }, (_, i) => lerp(z0, z1, i / 12));
-      decor.push(ruban([0.995, 0.965, 0.92, 0.86].map((u) => zs.map((z) => nez.sur(u, z, 0.0012))), { depart: z0 + 1 }));
+      decor.push(ruban([0.99, 0.95, 0.9, 0.84].map((u) => zs.map((z) => nez.sur(u, z, 0.0012))), { depart: z0 + 1 }));
     }
     for (const c of [-1, 1]) decor.push(nez.usure(0.03, 0.95, c * 0.145, 0.011, 0.3 + c * 0.2));
     // Arrière ouvert : bord retourné, et le fond sombre de la coque en retrait.
@@ -227,28 +242,30 @@ export function construireCarrosserie(M, { limite }) {
     noir.push(surface([retrait.map(([x, , z]) => [x, sol, z]), retrait], bouts));
   }
 
-  // Pontons : caisson noir côté pilote, capot bombé vers l'intérieur qui retombe contre
-  // la ceinture. À droite, l'arrière se resserre pour laisser la place au moteur ; à
-  // gauche, il reste plein jusqu'à la roue.
+  // Pontons : panneaux presque plats, du caisson noir côté pilote jusqu'à la ceinture, qu'ils
+  // rejoignent par un pli relevé. À droite, l'arrière se resserre pour laisser la place au
+  // moteur ; à gauche, il reste plein jusqu'à la roue.
   for (const cote of [-1, 1]) {
     const sol = 0.072;
     const W = 0.285;
-    const profil = section([[-W, 0], [-W + 0.004, 0.105], [-W + 0.01, 0.134, 0.016], [-0.225, 0.172, 0.036], [-0.07, 0.15], [-0.046, 0.13], [0, 0.117, 0.016], [0, 0]]);
-    const u = [0, 0.003, 0.01, 0.024, 0.045, 0.08, 0.12, 0.155, 0.18, 0.205, 0.23, 0.255, 0.28, 0.305, 0.33, 0.36, 0.42, 0.52, 0.62, 0.67, 0.7, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88, 0.91, 0.94, 0.965, 0.985, 0.995, 1];
+    const profil = section([[-W, 0], [-W + 0.004, 0.1], [-W + 0.012, 0.122, 0.014], [-0.15, 0.13, 0.09], [-0.052, 0.129], [-0.03, 0.146], [0, 0.149]]);
+    const u = [0, 0.003, 0.01, 0.024, 0.045, 0.07, 0.12, 0.17, 0.21, 0.25, 0.29, 0.33, 0.39, 0.46, 0.54, 0.62, 0.68, 0.72, 0.76, 0.8, 0.84, 0.87, 0.9, 0.93, 0.955, 0.975, 0.99, 1];
     const serre = cote > 0 ? 0.47 : 0.84;
     const placer = (t, z, y) => {
-      const h = (1 - 0.24 * smoothstep(t, 0.5, 1)) * bord((t - 0.82) / 0.18) * bord((0.07 - t) / 0.07, 3.4);
-      const l = (1 - 0.42 * smoothstep(t, 0.66, 1)) * (1 - (1 - serre) * (1 - smoothstep(t, 0.15, 0.44)));
-      return [lerp(-0.285, 0.405, t), sol + y * h, cote * (0.642 + z * l)];
+      const h = bord((t - 0.84) / 0.16) * bord((0.07 - t) / 0.07, 3.4);
+      const l = (1 - 0.36 * smoothstep(t, 0.66, 1)) * (1 - (1 - serre) * (1 - smoothstep(t, 0.15, 0.44)));
+      const x = lerp(-0.285, 0.382, t);
+      // Du bord intérieur, libre, au flanc de la ceinture.
+      return [x, sol + y * h, cote * lerp(flanc(x) + 0.0015, 0.642 - W * l, -z / W)];
     };
     const ponton = coque(profil, u, placer, { sol, retourner: cote < 0, noires: [0] });
     orange.push(ponton.geometrie);
     noir.push(ponton.sombre);
     // Décor, de l'arrière vers l'avant : le mot se lit depuis l'extérieur.
     const nom = cote > 0 ? "pontonD" : "pontonG";
-    decor.push(ponton.film(0.3, 0.9, -0.262, -0.073, (i, j) => dansZone(nom, cote > 0 ? i : 1 - i, j)));
-    decor.push(ponton.usure(0.04, 0.97, -0.07, 0.01, cote), ponton.usure(0.04, 0.96, -0.046, 0.007, 0.4 + cote), ponton.usure(0.06, 0.95, -0.006, 0.006, 0.8 + cote));
-    visser(ponton, [0.2, -0.12], [0.86, -0.13], [0.42, -0.025], [0.7, -0.025]);
+    decor.push(ponton.film(0.3, 0.9, -0.272, -0.07, (i, j) => dansZone(nom, cote > 0 ? i : 1 - i, j)));
+    decor.push(ponton.usure(0.04, 0.97, -0.03, 0.007, cote), ponton.usure(0.06, 0.95, -0.27, 0.007, 0.8 + cote));
+    visser(ponton, [0.2, -0.12], [0.8, -0.16], [0.14, -0.078], [0.78, -0.078]);
   }
 
   return [

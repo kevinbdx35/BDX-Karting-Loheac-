@@ -3,6 +3,15 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.3 (2 janvier 2027)
+
+- Kart, silhouette : ceinture de protection resserrée derrière les roues avant puis rouverte vers l'arrière, avant en arc continu ; l'encombrement ne change pas.
+- Pontons plus plats et nez en arc, raccordés à la ceinture sans vide ; carénage porte-numéro plus large et plus creusé.
+- Moteur : capot redessiné avec de vraies ouïes, boîte à air sur embase et patte percée, lanceur ouvert, échancrures pour l'échappement et la poignée du lanceur.
+- Siège : bord sans repli ; réservoir plus présent.
+- Finitions : usures effilées, pneus nettoyés, arbre arrière sans raccord visible, surpiqûres du volant plus fines.
+- Le coude droit garde plus de 30 mm d'écart avec le moteur sur toute la course du volant.
+
 ## 0.6.2 (2 janvier 2027)
 
 - Bras du pilote : coudes fléchis sur toute la course du volant, 67° volant droit et 44° au moins en butée ; poignets presque dans l'axe de l'avant-bras volant droit.

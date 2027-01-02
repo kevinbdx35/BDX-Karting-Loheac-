@@ -115,15 +115,25 @@ export function construireJante(volant, M) {
   // Couture de fermeture, sur l'intérieur de la jante, un peu vers le pilote : points
   // croisés en fil gris, au-dessus d'un léger sillon.
   const coutures = [];
-  const N = 84;
+  const N = 150;
   const face = 2.55; // angle dans la section, 0 vers l'extérieur
   const surJante = (a, f, h = 0) => {
     const r = RAYON + Math.cos(f) * (SECTION + h);
     return V(Math.cos(a) * r, Math.sin(a) * r, Math.sin(f) * (SECTION + h));
   };
+  // Un point : ruban de fil de 0,9 mm, tourné vers `dehors`.
+  const point = (p, q, dehors) => {
+    const n = dehors.sub(p).normalize();
+    const l = q.clone().sub(p).cross(n).setLength(0.00045);
+    const coins = [p.clone().add(l), q.clone().add(l), q.clone().sub(l), p.clone().add(l), q.clone().sub(l), p.clone().sub(l)];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(coins.flatMap((v) => v.toArray()), 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(coins.flatMap(() => n.toArray()), 3));
+    return g;
+  };
   for (let k = 0; k < N; k++) {
     const a = (k / N) * T;
-    for (const c of [-1, 1]) coutures.push(entre(surJante(a - 0.014, face - 0.1 * c, 0.0001), surJante(a + 0.014, face + 0.1 * c, 0.0001), 0.00055, 4, 0.0006, true));
+    for (const c of [-1, 1]) coutures.push(point(surJante(a - 0.0125, face - 0.075 * c, 0.0005), surJante(a + 0.0125, face + 0.075 * c, 0.0005), surJante(a, face, 1)));
   }
   ajouter(reunir([...plis, new THREE.TorusGeometry(RAYON + Math.cos(face) * (SECTION - 0.0004), 0.0009, 4, 64).translate(0, 0, Math.sin(face) * (SECTION - 0.0004))]), M.plastique);
   ajouter(reunir(coutures), M.fil);
