@@ -11,17 +11,20 @@
 //   roues           quatre maillages à faire tourner (rotation.z)
 //   transmission    arbre, pignon, chaine : tournent avec les roues arrière
 //   levier, biellettes, rotules : suivent le volant et les pivots avant
-//   pieds           pédale, chaussure et jambe de chaque côté (frein, gaz)
+//   pieds           pédale, chaussure et cheville de chaque côté (frein, gaz)
 //   ecran           { canvas, ctx, texture } : tableau de bord
-//   vueExterieure   objets à masquer en vue cockpit (casque, buste)
-//   mains, epaules  pour tendre les bras du pilote vers le volant
+//   vueExterieure   objets à masquer en vue cockpit (casque)
+//   corps, gants    peau du pilote et ses articulations (corps.js, gant.js)
+//   mains, poignets repères fixés au volant, que suivent gants et bras
 
 import * as THREE from "three";
-import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { materiauxKart } from "../render/materiaux.js";
 import { piecesMoteur } from "./moteur.js";
-import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
-import { POIGNET, construireMain, construireManchette } from "./gant.js";
+import { construireCasque } from "./casque.js";
+import { construireCorps } from "./corps.js";
+import { POIGNET, construireGants } from "./gant.js";
+import { longueurTibia } from "./bras.js";
 import { construireCarenage } from "./carenage.js";
 import { construireChaussure } from "./chaussure.js";
 import { FIXATIONS, appuiSiege, construireSiege, usureSiege } from "./siege.js";
@@ -72,58 +75,6 @@ function vieillir(groupe, chassis) {
   });
 }
 
-// Volume souple tendu sur une suite d'anneaux [centre, demi-hauteur,
-// demi-épaisseur], aux deux bouts arrondis : les jambes. `fin` : part
-// d'arrondi au dernier bout, 0 pour un ourlet coupé net.
-function balayage(anneaux, secteurs = 12, fin = 1) {
-  const centres = new THREE.CatmullRomCurve3(anneaux.map(([c]) => c));
-  const n = anneaux.length - 1;
-  const pas = n * 3;
-  const pos = [];
-  const uv = [];
-  const idx = [];
-  const t3 = new THREE.Vector3();
-  const u = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  const anneau = (t, retrait, avance, longueur) => {
-    const k = Math.min(n - 1, Math.floor(t * n));
-    const f = t * n - k;
-    const ha = THREE.MathUtils.lerp(anneaux[k][1], anneaux[k + 1][1], f);
-    const ep = THREE.MathUtils.lerp(anneaux[k][2], anneaux[k + 1][2], f);
-    centres.getPoint(t, c);
-    centres.getTangent(t, t3);
-    // Le grand axe reste proche de la verticale du volant.
-    u.set(0, 1, 0).addScaledVector(t3, -t3.y).normalize();
-    v.crossVectors(t3, u);
-    c.addScaledVector(t3, avance * ep);
-    for (let s = 0; s <= secteurs; s++) {
-      const a = (s / secteurs) * Math.PI * 2;
-      pos.push(...["x", "y", "z"].map((e) => c[e] + (u[e] * Math.cos(a) * ha + v[e] * Math.sin(a) * ep) * retrait));
-      uv.push((s / secteurs) * 2, longueur / 0.05);
-    }
-  };
-  const total = centres.getLength();
-  const tranches = [];
-  for (const a of [0.02, 0.5, 0.85]) tranches.push([0, a, -Math.sqrt(1 - a * a)]);
-  for (let i = 0; i <= pas; i++) tranches.push([i / pas, 1, 0]);
-  for (const a of [0.85, 0.5, 0.02]) tranches.push([1, a, Math.sqrt(1 - a * a) * fin]);
-  tranches.forEach(([t, retrait, avance]) => anneau(t, retrait, avance, t * total + avance * 0.01));
-  for (let i = 0; i < tranches.length - 1; i++) {
-    for (let s = 0; s < secteurs; s++) {
-      const a = i * (secteurs + 1) + s;
-      const b = a + secteurs + 1;
-      idx.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
 // Pente du bas de la vue du pilote : regard horizontal, demi-champ de 36° et 6° de marge.
 const BAS_DU_CHAMP = Math.tan((42 * Math.PI) / 180);
 
@@ -147,9 +98,6 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const M = materiauxKart();
   const matNoir = M.plastique;
   const matAcier = M.acier;
-  const matCombi = M.combinaison;
-  const matGant = M.gant;
-  matGant.vertexColors = true; // empiècements du gant (voir gant.js)
 
   // Ombre de contact : tache sombre et floue sous le châssis, qui ancre le
   // kart au sol (l'ombre du soleil seule le laisse flotter). Le dégradé est
@@ -428,11 +376,12 @@ export function construireModele(cfg, { ombres = true } = {}) {
   texture.colorSpace = THREE.SRGBColorSpace;
   const dalle = construireCentreVolant(volant, M, texture);
 
-  // Pilote. Les mains suivent le volant ; les bras sont retendus à chaque image.
+  // Pilote. Les mains suivent le volant ; gants et bras s'y plient à chaque
+  // image (voir affichage.js).
   const mains = [];
   const poignets = []; // où s'arrête l'avant-bras
   for (const cote of [-1, 1]) {
-    const main = new THREE.Mesh(construireMain(cote), matGant);
+    const main = new THREE.Object3D();
     const poignet = new THREE.Object3D();
     poignet.position.set(cote * POIGNET[0], POIGNET[1], POIGNET[2]);
     main.add(poignet);
@@ -441,63 +390,16 @@ export function construireModele(cfg, { ombres = true } = {}) {
     volant.add(main);
     mains.push(main);
   }
-  // Bras en deux segments articulés au coude (épaule, coude, poignet) : vus
-  // du siège, seuls les avant-bras entrent dans le champ, comme en vrai.
-  const epaules = [new THREE.Vector3(-0.435, 0.585, -0.22), new THREE.Vector3(-0.435, 0.585, 0.22)];
-  const membre = (geometrie) => {
-    const m = new THREE.Mesh(geometrie, matCombi);
-    chassis.add(m);
-    return m;
-  };
-  const bras = mains.map(() => membre(galbeBras()));
-  const avantBras = mains.map(() => membre(galbeAvantBras()));
-  // Arrondi de l'épaule : il suit le bras quand elle avance vers le volant.
-  const deltoides = mains.map(() => membre(bouleEpaule()));
-  // Manchette du gant, par-dessus la manche : elle plie avec le poignet.
-  const manchettes = mains.map(() => {
-    const m = construireManchette(matGant);
-    chassis.add(m);
-    return m;
-  });
-  const coudes = mains.map(() => {
-    const c = new THREE.Mesh(bouleCoude(), matCombi);
-    chassis.add(c);
-    return c;
-  });
+  // Sans ombres (profil Performance), la planche de la combinaison est deux
+  // fois moins fine.
+  const corps = construireCorps(M.combinaison, { allege: !ombres });
+  const gants = construireGants(M.gant);
+  chassis.add(corps.maillage, gants.maillage);
   const pieds = []; // gauche : frein ; droite : gaz
-  // Jambes : 43 cm de la hanche au genou, autant du genou à la cheville, d'un
-  // seul tenant pour que le tissu passe le genou sans raccord.
   for (const cote of [-1, 1]) {
-    const hanche = V(-0.18, 0.18, cote * 0.1);
-    const genou = V(0.2, 0.335, cote * 0.235);
     // Le talon s'appuie devant la traverse avant ; la cheville passe au-dessus.
     const { appuiTalon, surPied, axePedale, plante, repos, course, teton } = pedalier(cote);
     const cheville = surPied(0.059, 0.124); // ourlet du pantalon, sur la tige
-    const entre = (p, q, t) => p.clone().lerp(q, t);
-    const jambe = balayage(
-      [
-        [hanche, 0.088, 0.088],
-        [entre(hanche, genou, 0.4), 0.083, 0.083],
-        [entre(hanche, genou, 0.8), 0.069, 0.068],
-        [genou, 0.066, 0.064],
-        [entre(genou, cheville, 0.25), 0.062, 0.061],
-        [entre(genou, cheville, 0.6), 0.054, 0.052],
-        [entre(genou, cheville, 0.88), 0.053, 0.047],
-        [cheville, 0.054, 0.046],
-      ],
-      20,
-      0.05,
-    );
-    // Même échelle de tissu que les bras : un motif tous les 36 cm environ.
-    const uv = jambe.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * 0.05) / 0.4);
-    // Ramenée à une longueur de 1 entre hanche et cheville, pour que
-    // `tendre` la fasse suivre le pied (voir affichage.js).
-    const maillageJambe = new THREE.Mesh(jambe, matCombi);
-    tendre(maillageJambe, hanche, cheville);
-    maillageJambe.updateMatrix();
-    jambe.applyMatrix4(maillageJambe.matrix.clone().invert());
-    chassis.add(maillageJambe);
     // Le pied bascule autour du talon, posé sur la barre repose-talon.
     const talon = new THREE.Group();
     talon.position.copy(appuiTalon);
@@ -535,25 +437,23 @@ export function construireModele(cfg, { ombres = true } = {}) {
     // `suivi` : la plante est plus loin du talon que le patin de son axe, mesurés
     // le long de la semelle ; le pied tourne donc un peu moins que la pédale.
     const suivi = (plante.x * Math.cos(PENTE) + plante.y * Math.sin(PENTE)) / 0.185;
-    pieds.push({ pedale, talon, suivi, jambe: maillageJambe, hanche, cheville, repos, course });
+    pieds.push({ pedale, talon, suivi, cheville, tibia: longueurTibia(cheville), repos, course });
   }
-  const hautDuCorps = construireBuste(M);
   const casque = construireCasque(M);
   casque.position.set(-0.45, 0.83, 0);
-  chassis.add(hautDuCorps, casque);
+  chassis.add(casque);
 
   fusionner(casque);
-  fusionner(hautDuCorps);
-  const animes = [...bras, ...avantBras, ...manchettes, ...coudes, ...deltoides, ...biellettes, ...pieds.map((p) => p.jambe), transmission.chaine.maillage];
+  const animes = [corps.maillage, gants.maillage, ...biellettes, transmission.chaine.maillage];
   fusionner(chassis, animes);
-  fusionner(volant, [...mains, dalle]);
+  fusionner(volant, [dalle]);
   vieillir(groupe, chassis);
 
   // Pièces du kart rangées pour la carte graphique (voir decoupe.js). Une pièce est hors
   // champ si elle est sous le bord bas de la vue du pilote, marge comprise.
   const [xOeil, yOeil] = cfg.camera.oeil;
   const sousLeChamp = ([, , , x, y]) => y < yOeil - 0.06 - BAS_DU_CHAMP * (x - xOeil);
-  const entiers = new Set([...mains, ...manchettes, dalle, transmission.chaine.maillage]);
+  const entiers = new Set([corps.maillage, gants.maillage, dalle, transmission.chaine.maillage]);
   const aRanger = [];
   chassis.traverse((o) => o.isMesh && !entiers.has(o) && aRanger.push(o));
   for (const o of aRanger) alleger(o, o.parent === chassis && !animes.includes(o) ? sousLeChamp : null);
@@ -581,17 +481,11 @@ export function construireModele(cfg, { ombres = true } = {}) {
     pieds,
     rayons: [0.125, 0.125, 0.14, 0.14],
     ecran: { canvas, ctx: canvas.getContext("2d"), texture },
-    vueExterieure: [casque, hautDuCorps, ...deltoides],
+    vueExterieure: [casque],
+    corps,
+    gants,
     mains,
     poignets,
-    manchettes,
-    bras,
-    avantBras,
-    coudes,
-    epaules,
-    deltoides,
-    longueurBras: 0.58, // épaule au poignet, bras tendu
-    avanceEpaule: 0.09, // ce que l'épaule gagne quand la main s'éloigne
     // Angle du volant pour un radian de braquage des roues.
     demultiplication: 2.6,
   };

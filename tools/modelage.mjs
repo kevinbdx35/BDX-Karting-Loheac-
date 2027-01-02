@@ -102,7 +102,8 @@ export function outils(champ) {
     for (let t = 0; t <= tours; t++) {
       const suite = sommets.map((p, i) => {
         const q = p.clone();
-        if (t < tours) {
+        // Hors de la zone maillée, un sommet n'a pas de voisin.
+        if (t < tours && voisins[i].size) {
           moy.set(0, 0, 0);
           for (const j of voisins[i]) moy.add(sommets[j]);
           moy.multiplyScalar(1 / voisins[i].size).sub(p);
@@ -116,7 +117,13 @@ export function outils(champ) {
       suite.forEach((q, i) => sommets[i].copy(q));
     }
     if (symetrie) triangles = triangles.filter((t) => t.every((i) => sommets[i].z >= 0));
-    return { sommets, triangles };
+    // Seuls les sommets employés sont rendus.
+    const neuf = new Map();
+    triangles = triangles.map((t) => t.map((i) => {
+      if (!neuf.has(i)) neuf.set(i, neuf.size);
+      return neuf.get(i);
+    }));
+    return { sommets: [...neuf.keys()].map((i) => sommets[i]), triangles };
   };
 
   // Ombre propre : ce que les volumes voisins cachent du ciel, de 0 à 1.
@@ -132,6 +139,36 @@ export function outils(champ) {
     return 1 - Math.min(1, (force * o) / poids);
   };
   return { champ, normale, plaquer, mailler, ombrage };
+}
+
+// Renumérote les sommets de proche en proche, puis range les triangles dans cet
+// ordre : chaque indice est alors voisin du plus grand déjà vu, et s'écrit le
+// plus souvent sur un octet. `groupes` : listes de triangles à garder à la suite.
+// Rend l'ordre des sommets (nouveau vers ancien) et les indices en octets.
+export function ranger(groupes, n) {
+  const voisins = Array.from({ length: n }, () => []);
+  for (const t of groupes.flat()) for (let k = 0; k < 3; k++) voisins[t[k]].push(t[(k + 1) % 3], t[(k + 2) % 3]);
+  const neuf = new Int32Array(n).fill(-1);
+  const ordre = [];
+  for (const [d] of groupes.flat()) {
+    if (neuf[d] >= 0) continue;
+    neuf[d] = ordre.push(d) - 1;
+    for (let k = neuf[d]; k < ordre.length; k++) for (const v of voisins[ordre[k]]) if (neuf[v] < 0) neuf[v] = ordre.push(v) - 1;
+  }
+  const octets = [];
+  let haut = 0;
+  for (const g of groupes) {
+    const suite = g.map((t) => t.map((i) => neuf[i])).sort((a, b) => Math.max(...a) - Math.max(...b));
+    for (const i of suite.flat()) {
+      const d = haut - i;
+      let v = d < 0 ? -d * 2 - 1 : d * 2;
+      // Un sommet tout juste suivant est le cas courant.
+      while (v > 127) { octets.push((v & 127) | 128); v >>= 7; }
+      octets.push(v);
+      haut = Math.max(haut, i);
+    }
+  }
+  return { ordre, indices: Uint8Array.from(octets) };
 }
 
 // Réunit des pièces { p, n, uv, teinte, ... } et les écrit en données
@@ -154,6 +191,8 @@ export class Peau {
   }
   exporter(extra = {}) {
     this.nettoyer();
+    const { ordre, indices } = ranger([this.t], this.s.length);
+    this.s = ordre.map((i) => this.s[i]);
     const n = this.s.length;
     if (n > 65535) throw new Error("trop de sommets");
     const lo = ["x", "y", "z"].map((k) => Math.min(...this.s.map((s) => s.p[k])));
@@ -174,20 +213,21 @@ export class Peau {
       W[i * 2 + 1] = Math.round((s.poids?.[1] ?? 0) * 255);
     });
     const b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString("base64");
-    const r = { lo: lo.map((x) => +x.toFixed(6)), pas, n, p: b64(P), no: b64(N), uv: b64(U), c: b64(C), i: b64(new Uint16Array(this.t.flat())), ...extra };
+    const r = { lo: lo.map((x) => +x.toFixed(6)), pas, n, p: b64(P), no: b64(N), uv: b64(U), c: b64(C), ni: this.t.length * 3, i: b64(indices), ...extra };
     if (this.s.some((s) => s.poids)) r.w = b64(W);
     return r;
   }
 }
 
 // Empiècement : nappe `trace(u, v)` plaquée à l'épaisseur `e`, dont le
-// pourtour rentre dans la peau. `decrire(p, n)` complète chaque sommet.
-export function empiecement(peau, o, trace, e, nu, nv, decrire) {
+// pourtour descend à `pied` (sous la peau, sauf avis contraire). `decrire(p, n)`
+// complète chaque sommet.
+export function empiecement(peau, o, trace, e, nu, nv, decrire, pied = -0.0005) {
   const serrer = (i, n) => (i === 0 ? 0 : i === n ? 1 : 0.025 + (0.95 * (i - 1)) / (n - 2));
   const grille = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const bord = i === 0 || j === 0 || i === nu || j === nv;
-    const p = o.plaquer(new THREE.Vector3(...trace(serrer(i, nu), serrer(j, nv))), bord ? -0.0005 : e, 8);
+    const p = o.plaquer(new THREE.Vector3(...trace(serrer(i, nu), serrer(j, nv))), bord ? pied : e, 8);
     const n = o.normale(p, new THREE.Vector3());
     grille.push(peau.sommet({ p, n, ...decrire(p, n) }));
   }
@@ -223,7 +263,7 @@ export function couture(peau, o, points, rayon, n, decrire) {
   }
   for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) {
     const [x, y, z, w] = [rangs[k][a], rangs[k][a + 1], rangs[k + 1][a + 1], rangs[k + 1][a]];
-    peau.triangle(x, y, z);
-    peau.triangle(x, z, w);
+    peau.triangle(x, z, y);
+    peau.triangle(x, w, z);
   }
 }

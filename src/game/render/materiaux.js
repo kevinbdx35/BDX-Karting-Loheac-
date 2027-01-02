@@ -6,7 +6,7 @@
 // une peinture métallisée : peu de métal, mais une couche de vernis.
 
 import * as THREE from "three";
-import { reliefCuir, reliefPlastique, reliefPneu, reliefTissu, textureBande, textureBaquet, textureCadre, textureCeinture, textureCoque, textureDecor, textureMetal, texturePneu, textureReservoir } from "./grain.js";
+import { reliefCuir, reliefPlastique, reliefPneu, reliefTissu, textureBande, textureBaquet, textureCadre, textureCasque, textureCeinture, textureCoque, textureDecor, textureMetal, texturePneu, textureReservoir } from "./grain.js";
 
 export function materiauxKart() {
   const cuir = reliefCuir();
@@ -26,7 +26,9 @@ export function materiauxKart() {
     // teinte et la rugosité finales.
     coque: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: coque.teinte, roughnessMap: coque.rugosite, roughness: 1, metalness: 0, specularIntensity: 0.55, clearcoat: 1, clearcoatRoughness: 0.06 }),
     casque: new THREE.MeshPhysicalMaterial({ color: 0xeef2f4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
-    visiere: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 }),
+    casquePeint: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: textureCasque(), roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    // Écran fumé à couche miroir : sombre de face, il renvoie le ciel.
+    visiere: new THREE.MeshStandardMaterial({ color: 0x3d444d, roughness: 0.07, metalness: 1 }),
     plastique: new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.7, map: metal.teinte, vertexColors: true }),
     // Cadre tubulaire : peinture époxy satinée, écaillée par les gravillons.
     cadre: new THREE.MeshStandardMaterial({ color: 0xffffff, map: epoxy.teinte, roughnessMap: epoxy.rugosite, roughness: 1, metalness: 0.25, vertexColors: true }),
@@ -60,7 +62,7 @@ export function materiauxKart() {
     // Fil des coutures du volant.
     fil: new THREE.MeshStandardMaterial({ color: 0x757470, roughness: 0.9 }),
     botte: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.78 }),
-    chaussure: new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.62, vertexColors: true }),
+    chaussure: new THREE.MeshStandardMaterial({ color: 0x24272c, normalMap: cuir, normalScale: pente(0.28), roughness: 0.62, vertexColors: true }),
     // Gants clairs : ils se détachent du volant noir et rouge.
     gant: new THREE.MeshStandardMaterial({ color: 0x9da0a3, normalMap: cuirGant, normalScale: pente(0.35), roughness: 0.78 }),
   };
@@ -76,7 +78,7 @@ export function materiauxKart() {
   return m;
 }
 
-const VERNIS = new Set(["carrosserie", "coque", "bande", "casque"]);
+const VERNIS = new Set(["carrosserie", "coque", "bande", "casque", "casquePeint"]);
 
 // Applique les réglages aux matériaux d'un modèle, d'après leur nom.
 export function reglerMateriaux(objet, reglages, reflet = null, tour = null) {

@@ -11,7 +11,9 @@ const CUIR = [1, 1, 1];
 const GOMME = [0.5, 0.5, 0.52];
 const CHANT = [3.2, 3.2, 3.3];
 const BRIDE = [2.6, 2.7, 2.9];
-const LACET = [9, 9, 9.2];
+const LACET = [7, 7, 7.2];
+const OEILLET = [5, 5.1, 5.3];
+const FIL = [5.2, 5.2, 5.4];
 const VIF = [34, 4.2, 0.1]; // orange de la carrosserie
 
 // Lecture lissée d'une table [abscisse, valeur].
@@ -81,16 +83,62 @@ export function construireChaussure(cote) {
   bande([[0.096, 0], [0.0965, 0.0024], [0.1115, 0.0024], [0.112, 0]], tour, BRIDE);
   bande([[0.012, 0.0004], [0.013, 0.002], [0.04, 0.002], [0.056, 0.0018], [0.057, 0]], plage(Math.PI * 0.72, Math.PI * 1.28, 14), BRIDE);
   bande([[0.052, 0], [0.053, 0.0022], [0.066, 0.0024], [0.08, 0.0024], [0.094, 0.0022], [0.095, 0]], plage(-0.5, 0.5, 8), BRIDE);
-  for (const y of [0.057, 0.065, 0.075, 0.087]) bande([[y, 0.0024], [y + 0.0004, 0.0042], [y + 0.0026, 0.0042], [y + 0.003, 0.0024]], plage(-0.42, 0.42, 6), LACET);
-  // Flamme de couleur sur les deux flancs.
+  // Ruban posé sur le cuir, bombé, effilé aux bouts si `pointu` : lacets,
+  // coutures, flammes. `chemin` : suite de [hauteur, angle].
+  const p0 = new THREE.Vector3();
+  const p1 = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const sens = new THREE.Vector3();
+  const ruban = (chemin, large, d, bosse, teinte, { pas = 14, pointu = false } = {}) => {
+    const ligne = new THREE.CatmullRomCurve3(chemin.map(([y, a]) => new THREE.Vector3(y, a, 0)), false, "centripetal").getPoints(pas);
+    const base = pos.length / 3;
+    ligne.forEach((q, i) => {
+      const av = ligne[Math.min(i + 1, pas)];
+      const ar = ligne[Math.max(i - 1, 0)];
+      sens.set(...point(av.x, av.y, d)).sub(p1.set(...point(ar.x, ar.y, d))).normalize();
+      p0.set(...point(q.x, q.y, d));
+      // Normale du cuir : le long du tour, croisé avec la montée.
+      n.set(...point(q.x, q.y + 0.03, d)).sub(p0).cross(p1.set(...point(q.x + 0.002, q.y, d)).sub(p0)).normalize();
+      const dehors = p1.set(...point(q.x, q.y, d + 0.01)).sub(p0);
+      if (n.dot(dehors) < 0) n.negate();
+      const travers = new THREE.Vector3().crossVectors(sens, n).normalize();
+      const l = large * (pointu ? Math.sin((Math.PI * (i + 0.15)) / (pas + 0.3)) ** 0.7 : 1);
+      for (const [t, h] of [[-1, -0.0006], [-0.6, bosse * 0.8], [0, bosse], [0.6, bosse * 0.8], [1, -0.0006]]) {
+        pos.push(...p0.clone().addScaledVector(travers, t * l).addScaledVector(n, h).toArray());
+        teintes.push(...teinte);
+      }
+    });
+    for (let i = 0; i < pas; i++) {
+      for (let j = 0; j < 4; j++) {
+        const c = base + i * 5 + j;
+        idx.push(c, c + 1, c + 5, c + 1, c + 6, c + 5);
+      }
+    }
+  };
+  // Lacets croisés entre deux rangs d'œillets.
+  const rangs = [0.055, 0.063, 0.072, 0.082, 0.092];
   for (const s of [-1, 1]) {
-    const a = s > 0 ? plage(1.05, 1.95, 10) : plage(-1.95, -1.05, 10);
-    bande([[0.021, 0.0008], [0.028, 0.0008], [0.035, 0.0008]], a, VIF);
+    for (let k = 1; k < rangs.length; k++) {
+      const h = (rangs[k - 1] + rangs[k]) / 2;
+      ruban([[rangs[k - 1], -0.4 * s], [h, 0.02 * s], [rangs[k], 0.4 * s]], 0.0019, 0.0026, s > 0 ? 0.0019 : 0.0011, LACET, { pas: 8 });
+    }
+    for (const y of rangs) ruban([[y - 0.0022, 0.42 * s], [y + 0.0022, 0.42 * s]], 0.0026, 0.0022, 0.0009, OEILLET, { pas: 3 });
+    // Coutures : bout renforcé, quartier, contrefort.
+    ruban([[0.013, 1.02 * s], [0.027, 0.9 * s], [0.037, 0.74 * s], [0.0435, 0.54 * s], [0.0475, 0.3 * s], [0.049, 0]], 0.0006, 0.0002, 0.0005, FIL, { pas: 44 });
+    ruban([[0.013, 1.3 * s], [0.035, 1.22 * s], [0.055, 0.95 * s], [0.075, 0.72 * s], [0.094, 0.66 * s]], 0.0006, 0.0002, 0.0005, FIL, { pas: 32 });
+    ruban([[0.06, Math.PI * (1 - 0.3 * s)], [0.0625, Math.PI * (1 - 0.15 * s)], [0.063, Math.PI]], 0.0006, 0.0004, 0.0005, FIL, { pas: 10 });
+    // Flammes de couleur des flancs, derrière la couture du quartier.
+    ruban([[0.0255, 1.38 * s], [0.032, 1.56 * s], [0.043, 1.8 * s], [0.06, 2.06 * s]], 0.0052, 0.0003, 0.0007, VIF, { pas: 24, pointu: true });
+    ruban([[0.016, 1.42 * s], [0.021, 1.66 * s], [0.032, 1.95 * s]], 0.0032, 0.0003, 0.0007, VIF, { pas: 14, pointu: true });
   }
 
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(teintes, 3));
+  // Grain du cuir, 2 cm par motif : de côté sur les flancs, en travers dessus.
+  const uv = [];
+  for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 0.02, (pos[i + 1] + Math.abs(pos[i + 2])) / 0.02);
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;

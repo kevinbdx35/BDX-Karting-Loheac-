@@ -187,10 +187,21 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - Contrôle de `decoupe.js` par le critique : mêmes triangles et mêmes normales avec et sans rangement ; aucune pièce écartée à tort sur 35 vues.
 - Reste : flanc du baquet replié sur lui-même au pli assise/dossier (défaut ancien, hors de la vue cockpit), patte de boîte à air trop nue, usures en ruban coupées net, flancs de pneus tachetés, coutures du volant trop grosses. Proportions 14/20 : critère le plus faible.
 
+- Publié : commit `22698f9`, vérifié sur le site public.
+
+### Campagne pilote (0.6.1)
+
+- `corps.js` (peau unique animée par 11 os), `tenue.js` (patron de la combinaison), `bras.js` (pose des membres, partagée avec le modeleur), `casque.js`. Données produites par `npm run pilote`.
+- Première présentation refusée, 78/100 : peinture du casque cassée sur les reliefs, raccords de toile en dents de scie. Deuxième présentation validée, 84/100 (68 au départ).
+- Bras, avant → après : coude fléchi de 39 → 66° volant droit, 0 → 31° pour la main haute en butée ; longueur constante (le bras s'allongeait de 58 à 62 cm).
+- Mensurations, toile comprise : bras 33,0 cm, épaules 51,4, bassin 41,9. Référence ANSUR II, hommes de 1,72 à 1,78 m, peau nue ; le bassin reste 2,4 cm au-dessus du 75e centile.
+- GPU, 0.6.0 → 0.6.1 : Élevé 7,37 → 7,79 ms, Performance 6,81 → 7,06 ms, Ultra 10,11 → 10,48 ms. Lancement plus long d'environ 0,6 s en Performance et 1,2 s en Élevé : la planche de la combinaison est calculée au démarrage.
+- Reste : pli du coude en facettes, aisselle froissée en butée, avant-bras à 5 à 8 mm de la cuisse en butée, haut du dos trop lisse, poignet encore plié volant droit.
+
 ## Priorités restantes
 
-1. Posture des bras en vue cockpit, demandée par l'utilisateur. Mesuré en 0.6.0 : coude fléchi de 39° volant droit, 0° en butée, bras allongé de 58 à 62 cm.
-2. Pilote : corps d'une seule peau, gants, casque et bottines, en cours de validation.
+1. Posture des bras en vue cockpit, demandée par l'utilisateur : coudes plus ouverts, poignets dans l'axe, avant-bras mieux visibles.
+2. Temps de lancement : planche de la combinaison.
 3. Finitions du kart listées ci-dessus, proportions en tête.
 4. Rendu : lumière, ombres, reflets ; puis le kart de compétition.
 

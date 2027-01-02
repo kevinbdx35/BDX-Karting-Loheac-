@@ -1,13 +1,28 @@
-// Lit les formes modelées à l'avance par tools/modeler-pilote.mjs : mains et
-// haut du corps du pilote.
+// Lit les formes modelées à l'avance par tools/modeler-pilote.mjs : gants et
+// corps du pilote.
 
 import * as THREE from "three";
 
-function octets(b64) {
+export function octets(b64) {
   const s = atob(b64);
   const t = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) t[i] = s.charCodeAt(i);
   return t.buffer;
+}
+
+// Indices des triangles : écart au plus grand déjà lu, sur un octet ou plus.
+export function lireIndices(b64, n) {
+  const t = new Uint8Array(octets(b64));
+  const ix = new Uint16Array(n);
+  let haut = 0;
+  for (let i = 0, k = 0; i < n; i++) {
+    let v = 0;
+    let d = 0;
+    do v |= (t[k] & 127) << d, d += 7; while (t[k++] & 128);
+    ix[i] = haut - (v & 1 ? -((v + 1) >> 1) : v >> 1);
+    haut = Math.max(haut, ix[i]);
+  }
+  return ix;
 }
 
 // `d` : données d'une forme. `teintes` : couleur de chaque matière, multipliée
@@ -34,7 +49,7 @@ export function lirePeau(d, teintes) {
   g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(N, (v) => v / 127), 3));
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(octets(d.i)), 1));
+  g.setIndex(new THREE.BufferAttribute(lireIndices(d.i, d.ni), 1));
   return g;
 }
 

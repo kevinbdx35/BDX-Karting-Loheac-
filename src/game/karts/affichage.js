@@ -4,17 +4,17 @@
 
 import * as THREE from "three";
 import { tendre } from "./modele-decouverte.js";
-import { LARGE, SORTIE, plierManchette } from "./gant.js";
+import { placerBras, placerJambe, tenirJante } from "./bras.js";
 import { formaterTemps } from "../timing/chrono.js";
 
 const main = new THREE.Vector3();
 const epaule = new THREE.Vector3();
 const coude = new THREE.Vector3();
-const axe = new THREE.Vector3();
-const pli = new THREE.Vector3();
-const sortie = new THREE.Vector3(); // de la main vers l'avant-bras
-const large = new THREE.Vector3(); // côté large du poignet
+const hanche = new THREE.Vector3();
+const genou = new THREE.Vector3();
+const pli = new THREE.Vector3(); // où pointe le coude ou le genou
 const repere = new THREE.Matrix4();
+const prise = new THREE.Matrix4();
 const AXE_Z = new THREE.Vector3(0, 0, 1);
 
 export function creerAffichage(modele, cfg) {
@@ -78,10 +78,12 @@ export function creerAffichage(modele, cfg) {
         if (p.pedale.rotation.z === angle) return;
         p.pedale.rotation.z = angle;
         p.talon.rotation.z = angle * p.suivi;
-        pli.subVectors(p.cheville, p.talon.position).applyAxisAngle(AXE_Z, angle * p.suivi).add(p.talon.position);
-        tendre(p.jambe, p.hanche, pli);
+        main.subVectors(p.cheville, p.talon.position).applyAxisAngle(AXE_Z, angle * p.suivi).add(p.talon.position);
+        placerJambe(main, i === 0 ? -1 : 1, p.tibia, hanche, genou, pli);
+        modele.corps.plierJambe(i, hanche, genou, main, pli);
       });
 
+      const descente = modele.mains.map((m, i) => tenirJante(m, i === 0 ? -1 : 1, i === 0 ? -etat.braquage : etat.braquage));
       // Bras : de l'épaule au poignet, dans le repère du châssis.
       modele.chassis.updateMatrixWorld(true);
       repere.copy(modele.chassis.matrixWorld).invert();
@@ -90,35 +92,12 @@ export function creerAffichage(modele, cfg) {
         tendre(biellette, main.setFromMatrixPosition(levier.matrixWorld).applyMatrix4(repere), coude.setFromMatrixPosition(roue.matrixWorld).applyMatrix4(repere));
       });
       modele.mains.forEach((m, i) => {
-        modele.poignets[i].getWorldPosition(main);
-        modele.chassis.worldToLocal(main);
-        // Le coude se place pour que bras et avant-bras gardent leur
-        // longueur : il plie vers le bas et l'extérieur.
-        // Bras presque tendu (grand braquage) : l'épaule avance vers le
-        // volant, comme celle d'un vrai pilote, au lieu d'allonger le bras.
-        epaule.copy(modele.epaules[i]);
-        axe.subVectors(main, epaule);
-        const manque = axe.length() - modele.longueurBras * 0.97;
-        if (manque > 0) epaule.addScaledVector(axe.normalize(), Math.min(manque, modele.avanceEpaule));
-        modele.deltoides[i].position.copy(epaule);
-        axe.subVectors(main, epaule);
-        const d = axe.length();
-        axe.divideScalar(d);
-        const demi = Math.max(modele.longueurBras / 2, d / 2);
-        const fleche = Math.sqrt(Math.max(0, demi * demi - (d / 2) * (d / 2)));
-        pli.set(0, -0.55, i === 0 ? -0.85 : 0.85);
-        pli.addScaledVector(axe, -pli.dot(axe)).normalize();
-        coude.copy(epaule).addScaledVector(axe, d / 2).addScaledVector(pli, fleche);
-        tendre(modele.bras[i], epaule, coude);
-        modele.coudes[i].position.copy(coude);
-        // Manchette : elle sort de la main et rejoint la manche 9 cm plus
-        // loin, en pliant avec le poignet ; la manche s'arrête à l'intérieur.
-        axe.subVectors(coude, main).normalize();
-        tendre(modele.avantBras[i], coude, pli.copy(main).addScaledVector(axe, 0.062));
-        repere.copy(modele.chassis.matrixWorld).invert().multiply(m.matrixWorld);
-        sortie.copy(SORTIE).transformDirection(repere);
-        large.copy(LARGE).transformDirection(repere);
-        plierManchette(modele.manchettes[i], i === 0 ? -1 : 1, main, sortie, pli.copy(main).addScaledVector(axe, 0.09), axe, large);
+        main.setFromMatrixPosition(modele.poignets[i].matrixWorld).applyMatrix4(repere);
+        // Bras et avant-bras gardent leur longueur : le coude plie vers le bas
+        // et l'extérieur. Volant très braqué, l'épaule avance (voir bras.js).
+        placerBras(main, i === 0 ? -1 : 1, epaule, coude, pli, descente[i]);
+        modele.corps.plierBras(i, epaule, coude, main, pli);
+        modele.gants.plier(i, prise.multiplyMatrices(repere, m.matrixWorld), coude);
       });
 
       if (temps - dernierEcran > 0.1) {
@@ -128,6 +107,7 @@ export function creerAffichage(modele, cfg) {
     },
     vueCockpit(active) {
       for (const o of modele.vueExterieure) o.visible = !active;
+      modele.corps.membresSeuls(active);
     },
   };
 }

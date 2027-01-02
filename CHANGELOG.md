@@ -3,6 +3,15 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.1 (2 janvier 2027)
+
+- Pilote refait d'une seule peau, du col aux chevilles : épaules, coudes, bassin et genoux plient sans raccord, et les membres gardent leur longueur.
+- Bras : coudes nettement plus fléchis en vue cockpit, et jamais tendus, même volant en butée.
+- Gants d'une seule pièce avec leur manchette ; le pouce se referme sur la jante, et la main glisse un peu sur le volant très braqué.
+- Combinaison dessinée comme un vrai patron : coutures, genouillères, coudières, ceinture, passepoils orange.
+- Nouveau casque avec aileron, prises d'air et écran fumé ; bottines en cuir fin, lacées.
+- Tests : peau sans trou, longueur constante des membres, étirement de la toile.
+
 ## 0.6.0 (2 janvier 2027)
 
 - Kart redessiné : châssis en tubes cintrés et soudés, moteur avec capot, lanceur, boîte à air et conduit, échappement sous tôle ajourée, frein hydraulique avec durite, baquet nervuré sur ses fixations.

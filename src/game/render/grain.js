@@ -829,3 +829,73 @@ export function textureDecor() {
   t.needsUpdate = true;
   return t;
 }
+
+// Décor peint du casque, déplié : l'avant au milieu, la nuque aux deux bords, le
+// cou en bas. Dessin d'origine, symétrique.
+export function textureCasque() {
+  const rnd = hasard(351);
+  const [L, H] = [1536, 768];
+  const c = document.createElement("canvas");
+  c.width = L;
+  c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = "#e9ecec";
+  x.fillRect(0, 0, L, H);
+  // Forme donnée à droite par [angle depuis l'avant, rang de la coupe], lissée
+  // puis recopiée à gauche.
+  const forme = (points, teinte) => {
+    for (const cote of [-1, 1]) {
+      const p = points.map(([az, v]) => [L / 2 + (cote * az * L) / (Math.PI * 2), (1 - v) * H]);
+      const milieu = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      x.fillStyle = teinte;
+      x.beginPath();
+      x.moveTo(...milieu(p.at(-1), p[0]));
+      p.forEach((q, i) => x.quadraticCurveTo(...q, ...milieu(q, p[(i + 1) % p.length])));
+      x.fill();
+    }
+  };
+  const NUIT = "#1b2430";
+  const ORANGE = "#d2570a";
+  const GRIS = "#9aa3aa";
+  // Calotte sombre qui descend en pointe vers la nuque, liseré orange. Ses bords
+  // passent au-dessus des prises d'air et sous l'aileron : un motif qui traverse
+  // une pièce en relief se décale dès qu'on le regarde de biais.
+  forme([[-0.3, 1.1], [-0.3, 0.835], [0.1, 0.83], [0.5, 0.84], [1.0, 0.85], [1.5, 0.79], [1.85, 0.53], [2.6, 0.45], [3.4, 0.34], [3.4, 1.1]], ORANGE);
+  forme([[-0.3, 1.1], [-0.3, 0.868], [0.1, 0.863], [0.5, 0.873], [1.05, 0.883], [1.62, 0.82], [1.95, 0.585], [2.65, 0.515], [3.4, 0.41], [3.4, 1.1]], NUIT);
+  x.fillStyle = NUIT;
+  x.fillRect(0, 0, L, H * 0.06); // le sommet, où toutes les colonnes se rejoignent
+  forme([[1.0, 0.94], [1.7, 0.9], [2.5, 0.72], [3.3, 0.6], [3.3, 0.64], [2.5, 0.765], [1.7, 0.925]], ORANGE);
+  // Flèche des joues, du pivot de visière vers la nuque.
+  forme([[0.3, 0.13], [0.9, 0.16], [1.7, 0.3], [2.3, 0.42], [3.3, 0.24], [3.3, 0.12], [2.2, 0.22], [1.4, 0.13], [0.8, 0.08]], NUIT);
+  forme([[0.42, 0.2], [1.0, 0.235], [1.75, 0.375], [2.25, 0.465], [1.9, 0.36], [1.1, 0.195]], ORANGE);
+  forme([[1.62, 0.44], [2.0, 0.53], [2.5, 0.43], [3.3, 0.285], [3.3, 0.265], [2.45, 0.4], [2.0, 0.495]], GRIS);
+  // Bas de coque noir, comme un jonc peint.
+  x.fillStyle = "#15181c";
+  x.fillRect(0, H * 0.95, L, H * 0.05);
+  // Vie du casque : impacts de gravillons devant, micro-rayures partout.
+  for (let i = 0; i < 90; i++) {
+    const px = L / 2 + (rnd() + rnd() - 1) * L * 0.22;
+    const py = H * (0.25 + rnd() * 0.62);
+    x.fillStyle = `rgba(60,58,56,${0.15 + rnd() * 0.35})`;
+    x.beginPath();
+    x.ellipse(px, py, 0.5 + rnd() * 1.1, 0.5 + rnd() * 0.8, rnd() * 3, 0, Math.PI * 2);
+    x.fill();
+  }
+  for (let i = 0; i < 160; i++) {
+    const px = rnd() * L;
+    const py = H * (0.2 + rnd() * 0.73);
+    const a = rnd() * Math.PI;
+    const l = 8 + rnd() * 34;
+    x.strokeStyle = `rgba(${rnd() < 0.5 ? "255,255,255" : "90,92,96"},${0.05 + rnd() * 0.12})`;
+    x.lineWidth = 0.8;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l);
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
