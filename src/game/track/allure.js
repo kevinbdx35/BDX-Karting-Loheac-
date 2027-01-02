@@ -32,7 +32,7 @@ export function vitessesEstimees(piste, cfg) {
   return v;
 }
 
-// Même allure pour une animation SVG `animateMotion` : part du tour parcourue
+// Même allure en images clés : part du tour parcourue
 // (`points`) à chaque part du temps écoulé (`temps`), de 0 à 1.
 export function clesAllure(piste, cfg, etapes = 64) {
   const v = vitessesEstimees(piste, cfg);

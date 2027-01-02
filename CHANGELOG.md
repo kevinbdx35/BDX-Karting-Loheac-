@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.35 (2 janvier 2027)
+
+- Accueil : un faisceau lumineux parcourt le plan du circuit et allume les deux bords de la piste, à
+  la place du petit kart. Un tour dure 6,5 secondes.
+
 ## 0.5.34 (2 janvier 2027)
 
 - Accueil : un petit kart vu de dessus remplace le point sur le plan du circuit. Il s'oriente dans
