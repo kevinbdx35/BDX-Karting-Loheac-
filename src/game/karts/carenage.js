@@ -1,49 +1,52 @@
-// Carénage de direction : écran large derrière le volant, qui porte le numéro
-// et se resserre en une langue vissée sur le nez. Coque mince à arêtes
+// Carénage de direction : écran large derrière le volant, qui porte le numéro,
+// descend entre les jambes et se resserre jusqu'au nez, où il est vissé. Coque mince à arêtes
 // franches, comme le nez. Forme générique, sans modèle précis.
 //
 // Repère du kart : x vers l'avant, y vers le haut, z vers la droite.
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { reunirCoques, surface } from "./carrosserie.js";
+import { dansZone, habiller, reunirCoques, ruban, surface } from "./carrosserie.js";
+import { profiler, reunir } from "./outils.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// Ligne médiane, du haut de l'écran au nez : x, y, demi-largeur, et retrait
-// des bords derrière les deux plis.
-const LIGNE = [
-  [0.398, 0.541, 0.13, 0.02],
-  [0.437, 0.47, 0.148, 0.03],
-  [0.475, 0.4, 0.15, 0.034],
-  [0.508, 0.345, 0.128, 0.034],
-  [0.54, 0.31, 0.088, 0.028],
-  [0.59, 0.288, 0.058, 0.02],
-  [0.67, 0.279, 0.05, 0.015],
-  [0.745, 0.2762, 0.05, 0.009],
-  [0.785, 0.2745, 0.05, 0.0035],
-  [0.838, 0.27, 0.05, 0.003],
-];
+// Ligne médiane : une seule courbe, du haut de l'écran au nez, pour que les reflets
+// filent sans vague.
+const LIGNE = new THREE.CubicBezierCurve3(V(0.398, 0.541, 0), V(0.482, 0.381, 0), V(0.54, 0.3, 0), V(0.838, 0.2702, 0));
+// [part de la longueur, demi-largeur, retrait des bords derrière les deux plis].
+const LARGEURS = [[0, 0.13, 0.02], [0.13, 0.147, 0.029], [0.27, 0.15, 0.034], [0.42, 0.131, 0.034], [0.56, 0.106, 0.029], [0.7, 0.088, 0.021], [0.85, 0.078, 0.011], [1, 0.073, 0.0035]];
 const PLI = 0.68; // position des plis, en part de la demi-largeur
 const EPAISSEUR = 0.0035;
 
 // `appuis` : x, y de la traverse qui porte les pieds. C'est celle de l'avant :
 // les biellettes de direction balaient l'espace derrière elle.
 export function construireCarenage(M, { appuis }) {
-  const axe = new THREE.CatmullRomCurve3(LIGNE.map(([x, y]) => V(x, y, 0)), false, "centripetal");
+  const axe = LIGNE;
   axe.arcLengthDivisions = 400;
-  const mesures = new THREE.CatmullRomCurve3(LIGNE.map(([, , l, r]) => V(l, r, 0)), false, "centripetal");
+  const mesures = (u) => {
+    let k = 1;
+    while (k < LARGEURS.length - 1 && LARGEURS[k][0] < u) k++;
+    const [p0, p1, p2, p3] = [k - 2, k - 1, k, k + 1].map((i) => LARGEURS[THREE.MathUtils.clamp(i, 0, LARGEURS.length - 1)]);
+    const d = p2[0] - p1[0];
+    const t = (u - p1[0]) / d;
+    // Hermite : pentes prises entre les deux voisins.
+    return [1, 2].map((i) => {
+      const m1 = ((p2[i] - p0[i]) / (p2[0] - p0[0] || 1)) * d;
+      const m2 = ((p3[i] - p1[i]) / (p3[0] - p1[0] || 1)) * d;
+      return (2 * t ** 3 - 3 * t * t + 1) * p1[i] + (t ** 3 - 2 * t * t + t) * m1 + (3 * t * t - 2 * t ** 3) * p2[i] + (t ** 3 - t * t) * m2;
+    });
+  };
   const longueur = axe.getLength();
 
   // Repère local à la distance `s` du haut, en mètres.
   const repere = (s) => {
     const u = THREE.MathUtils.clamp(s / longueur, 0, 1);
     const t = axe.getTangentAt(u);
-    // Les largeurs suivent le même paramètre que la ligne.
-    const m = mesures.getPoint(axe.getUtoTmapping(u));
+    const [plein, r] = mesures(u);
     // Coins arrondis aux deux bouts.
     const coin = (d, r) => (d < r ? r - Math.sqrt(r * r - (r - d) ** 2) : 0);
-    return { c: axe.getPointAt(u), n: V(-t.y, t.x, 0), plein: m.x, l: m.x - coin(s, 0.034) - coin(longueur - s, 0.042), r: m.y };
+    return { c: axe.getPointAt(u), n: V(-t.y, t.x, 0), plein, l: plein - coin(s, 0.034) - coin(longueur - s, 0.05), r };
   };
   // Point de la face avant : `q` de -1 à 1 en travers, `d` en avant de la face.
   const point = (s, q, d = 0) => {
@@ -56,8 +59,8 @@ export function construireCarenage(M, { appuis }) {
 
   // Stations resserrées dans les coins et la zone qui se resserre.
   const S = [0, 0.001, 0.003, 0.006, 0.01, 0.015, 0.021, 0.028, 0.035];
-  for (let s = 0.05; s < longueur - 0.046; s += 0.0085) S.push(s);
-  for (const d of [0.041, 0.034, 0.027, 0.018, 0.012, 0.007, 0.003, 0.001, 0]) S.push(longueur - d);
+  for (let s = 0.05; s < longueur - 0.056; s += 0.014) S.push(s);
+  for (const d of [0.05, 0.042, 0.034, 0.027, 0.018, 0.012, 0.007, 0.003, 0.001, 0]) S.push(longueur - d);
   const Q = [-1, -0.9, -0.79, -PLI, -0.46, -0.23, 0, 0.23, 0.46, PLI, 0.79, 0.9, 1];
   const aretes = [0, 3, 9, 12];
   const dehors = S.map((s) => Q.map((q) => point(s, q)));
@@ -75,8 +78,9 @@ export function construireCarenage(M, { appuis }) {
   ];
 
   const acier = [];
+  const cadre = [];
   const noir = [];
-  const entre = (a, b, r, n = 14) => {
+  const barre = (a, b, r, n = 14) => {
     const d = V(0, 0, 0).subVectors(b, a);
     return new THREE.CylinderGeometry(r, r, d.length(), n).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())).translate(...a.clone().addScaledVector(d, 0.5).toArray());
   };
@@ -85,65 +89,52 @@ export function construireCarenage(M, { appuis }) {
     return V(...p);
   };
   const visser = (s, z) => {
-    noir.push(entre(P(s, z, -0.001), P(s, z, 0.002), 0.0105, 20));
-    acier.push(entre(P(s, z, 0.002), P(s, z, 0.0065), 0.0062, 16));
+    noir.push(barre(P(s, z, -0.001), P(s, z, 0.002), 0.0105, 20));
+    acier.push(barre(P(s, z, 0.002), P(s, z, 0.0065), 0.0062, 16));
   };
 
   // Barre de tenue derrière l'écran, ses deux pattes et ses deux montants, qui
   // descendent à la traverse.
-  const sBarre = 0.19;
+  const sBarre = 0.2;
   const zBarre = 0.068;
-  acier.push(entre(P(sBarre, -0.085, -0.016), P(sBarre, 0.085, -0.016), 0.0075));
+  cadre.push(barre(P(sBarre, -0.085, -0.016), P(sBarre, 0.085, -0.016), 0.0075));
   for (const c of [-1, 1]) {
     visser(sBarre, c * zBarre);
-    noir.push(entre(P(sBarre, c * zBarre, -0.003), P(sBarre, c * zBarre, -0.016), 0.009, 16)); // silentbloc
+    noir.push(barre(P(sBarre, c * zBarre, -0.003), P(sBarre, c * zBarre, -0.016), 0.009, 16)); // silentbloc
     // Montant cintré : il descend derrière la coque avant de filer vers l'avant.
     const montant = new THREE.QuadraticBezierCurve3(P(sBarre, c * 0.082, -0.016), V(0.455, 0.235, c * 0.11), V(appuis.x, appuis.y + 0.01, c * 0.13));
-    acier.push(new THREE.TubeGeometry(montant, 16, 0.008, 12));
-    acier.push(new THREE.SphereGeometry(0.0095, 14, 10).translate(...P(sBarre, c * 0.082, -0.016).toArray())); // soudure de la barre et du montant
+    cadre.push(profiler(montant.getPoints(16), 0.008, 14));
+    cadre.push(new THREE.SphereGeometry(0.0095, 14, 10).translate(...P(sBarre, c * 0.082, -0.016).toArray())); // soudure de la barre et du montant
     // Pied commun au montant et à la jambe de colonne : collier serré autour
     // de la traverse par deux vis.
-    noir.push(entre(V(appuis.x, appuis.y, c * 0.094), V(appuis.x, appuis.y, c * 0.144), 0.0195, 24));
-    for (const z of [0.1, 0.138]) acier.push(entre(V(appuis.x + 0.012, appuis.y + 0.012, c * z), V(appuis.x + 0.0175, appuis.y + 0.0175, c * z), 0.0045, 6));
+    noir.push(barre(V(appuis.x, appuis.y, c * 0.094), V(appuis.x, appuis.y, c * 0.144), 0.0195, 24));
+    for (const z of [0.1, 0.138]) acier.push(barre(V(appuis.x + 0.012, appuis.y + 0.012, c * z), V(appuis.x + 0.0175, appuis.y + 0.0175, c * z), 0.0045, 6));
   }
   visser(longueur - 0.028, 0); // sur le nez
 
-  // Numéro de course : choisi pour le jeu, sans rapport avec un kart réel. Le
-  // fond suit la forme de l'écran, le chiffre garde ses proportions.
-  const toile = document.createElement("canvas");
-  toile.width = 512;
-  toile.height = 352;
-  const dessin = toile.getContext("2d");
-  dessin.fillStyle = "#1b1d21";
-  dessin.fillRect(0, 0, 512, 352);
-  dessin.fillStyle = "#f4f4f0";
-  dessin.font = "bold 300px system-ui, sans-serif";
-  dessin.textAlign = "center";
-  dessin.textBaseline = "middle";
-  dessin.fillText("35", 256, 190);
-  const texture = new THREE.CanvasTexture(toile);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  const [s0, s1] = [0.026, 0.166];
-  const fond = [];
-  const uv = [];
-  for (let i = 0; i <= 14; i++) {
-    const s = s0 + ((s1 - s0) * i) / 14;
-    fond.push(Array.from({ length: 9 }, (_, j) => point(s, ((j / 4 - 1) * PLI) * 0.94, 0.0011)));
-    for (const [, , z] of fond[i]) uv.push(0.5 - z / ((s1 - s0) * (512 / 352)), 1 - i / 14);
+  // Film imprimé sur toute la face avant : numéro de course choisi pour le jeu, filets
+  // et flancs noirs. Il suit les deux plis de la coque.
+  const SF = [...S.filter((s) => s > 0.012 && s < longueur - 0.01)];
+  const QF = [-0.985, -0.9, -0.79, -PLI, -0.46, -0.23, 0, 0.23, 0.46, PLI, 0.79, 0.9, 0.985];
+  const film = SF.map((s) => QF.map((q) => point(s, q, 0.0008)));
+  const decor = [habiller(film, (i, j) => dansZone("carenage", SF[i] / longueur, film[i][j][2] / 0.3 + 0.5))];
+  // Usure : tout le tour de la tôle et les deux plis.
+  const bords = S.slice(5, -4);
+  for (const c of [-1, 1]) {
+    const loin = (s, d) => c * (1 - d / repere(s).l);
+    decor.push(ruban([bords.map((s) => point(s, c, 0.0012)), bords.map((s) => point(s, loin(s, 0.011), 0.0012))], { mi: true, depart: 2 + c * 0.3 }));
+    const plis = S.filter((s) => s > 0.04 && s < longueur - 0.06);
+    const auPli = (s, d) => c * (PLI * (repere(s).plein / repere(s).l) + d / repere(s).l);
+    decor.push(ruban([-0.006, 0, 0.006].map((d) => plis.map((s) => point(s, auPli(s, d), 0.0012))), { depart: 1 + c * 0.2 }));
   }
-  const plaque = surface(fond, [0, 8], false);
-  plaque.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  const haut = Array.from({ length: 11 }, (_, i) => -0.74 + i * 0.148);
+  decor.push(ruban([haut.map((q) => point(0.0005, q, 0.0012)), haut.map((q) => point(0.014, q, 0.0012))], { mi: true }));
 
-  const reunir = (liste) => mergeGeometries(liste.map((g) => {
-    const n = g.index ? g.toNonIndexed() : g;
-    n.deleteAttribute("uv");
-    return n;
-  }));
   return [
     new THREE.Mesh(reunirCoques(orange, { pente: true }), M.coque),
+    new THREE.Mesh(reunir(cadre), M.cadre),
     new THREE.Mesh(reunir(acier), M.acier),
     new THREE.Mesh(reunir(noir), M.plastique),
-    new THREE.Mesh(plaque, new THREE.MeshStandardMaterial({ map: texture, roughness: 0.5 })),
+    new THREE.Mesh(mergeGeometries(decor), M.decor),
   ];
 }

@@ -79,46 +79,105 @@ export function reliefVibreur() {
   });
 }
 
-// Pneu. En travers (v), le profil du modèle place la bande de roulement entre
-// 3/7 et 4/7 : elle est grise, usée et poussiéreuse ; les flancs sont sombres.
+// Pneu slick. En travers (v), le profil du modèle place la bande de roulement entre
+// 0,41 et 0,59 et les flancs de part et d'autre. La toile couvre la circonférence.
+// Les inscriptions des flancs sont génériques : type de pneu, sans marque.
+const PNEU = { l: 1024, h: 384 };
+const FLANC_PNEU = "TUBELESS   •   SLICK   •   KART   •   ";
 export function texturePneu() {
   const rnd = hasard(2207);
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 224;
+  c.width = PNEU.l;
+  c.height = PNEU.h;
   const x = c.getContext("2d");
-  x.fillStyle = "#6f6f6f";
-  x.fillRect(0, 0, 512, 224);
-  x.fillStyle = "#a5a4a2";
-  x.fillRect(0, 88, 512, 48);
-  for (const [y, s] of [[74, 1], [150, -1]]) {
-    const d = x.createLinearGradient(0, y, 0, y + s * 16);
-    d.addColorStop(0, "#6f6f6f");
-    d.addColorStop(1, "#a5a4a2");
-    x.fillStyle = d;
-    x.fillRect(0, Math.min(y, y + s * 16), 512, 16);
+  const { l, h } = PNEU;
+  const ligne = (px, py, long, ep, teinte) => {
+    x.fillStyle = teinte;
+    for (const d of [0, -l]) x.fillRect(px + d, py, long, ep);
+  };
+  // Flancs noirs, épaules plus claires, bande de roulement grise et usée.
+  const d = x.createLinearGradient(0, 0, 0, h);
+  for (const [v, t] of [[0, "#4d4c4b"], [0.1, "#585756"], [0.27, "#5d5c5a"], [0.34, "#73716e"], [0.385, "#a19e99"], [0.5, "#aaa7a1"]]) {
+    d.addColorStop(v, t);
+    d.addColorStop(1 - v, t);
   }
-  // Usure dans le sens du roulage, boulettes de gomme, poussière.
-  for (let i = 0; i < 260; i++) {
-    x.fillStyle = rnd() < 0.55 ? `rgba(50,50,50,${0.1 + rnd() * 0.25})` : `rgba(205,202,196,${0.08 + rnd() * 0.2})`;
-    x.fillRect(rnd() * 512, 78 + rnd() * 68, 12 + rnd() * 70, 0.8 + rnd() * 1.6);
+  x.fillStyle = d;
+  x.fillRect(0, 0, l, h);
+  // Traces de roulage : sillons sombres de gomme et stries claires du bitume.
+  for (let i = 0; i < 520; i++) {
+    const sombre = rnd() < 0.55;
+    ligne(rnd() * l, h * (0.37 + rnd() * 0.26), 30 + rnd() * 240, 0.8 + rnd() * 1.8, sombre ? `rgba(44,43,42,${0.05 + rnd() * 0.17})` : `rgba(214,209,200,${0.04 + rnd() * 0.13})`);
   }
-  for (let i = 0; i < 420; i++) {
-    x.fillStyle = `rgba(45,45,45,${0.08 + rnd() * 0.2})`;
-    x.fillRect(rnd() * 512, 74 + rnd() * 76, 1 + rnd() * 3, 0.7 + rnd());
+  // Grainage : rides courtes en travers, surtout aux épaules.
+  for (let i = 0; i < 800; i++) {
+    const cote = rnd() < 0.5 ? -1 : 1;
+    const py = h * (0.5 + cote * (0.065 + rnd() * 0.06));
+    x.strokeStyle = `rgba(36,35,34,${0.1 + rnd() * 0.25})`;
+    x.lineWidth = 0.8 + rnd();
+    const px = rnd() * l;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.quadraticCurveTo(px + 2 + rnd() * 3, py + 3, px + (rnd() - 0.5) * 3, py + 5 + rnd() * 6);
+    x.stroke();
   }
-  // Nervures moulées des flancs.
-  for (const y of [40, 52, 172, 184]) {
-    x.fillStyle = "rgba(190,190,190,0.5)";
-    x.fillRect(0, y, 512, 1.5);
-    x.fillStyle = "rgba(20,20,20,0.6)";
-    x.fillRect(0, y + 1.5, 512, 1.5);
+  // Boulettes de gomme ramassées au bord de la trajectoire.
+  for (let i = 0; i < 90; i++) {
+    const cote = rnd() < 0.5 ? -1 : 1;
+    x.fillStyle = `rgba(26,25,25,${0.4 + rnd() * 0.45})`;
+    x.beginPath();
+    x.ellipse(rnd() * l, h * (0.5 + cote * (0.1 + rnd() * 0.035)), 2 + rnd() * 7, 0.9 + rnd() * 1.6, (rnd() - 0.5) * 0.7, 0, TAU);
+    x.fill();
+  }
+  // Poussière de piste sur les flancs.
+  for (let i = 0; i < 60; i++) {
+    const haut = rnd() < 0.5;
+    const r = 20 + rnd() * 70;
+    const [px, py] = [r + rnd() * (l - 2 * r), h * (haut ? 0.2 : 0.8)];
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, `rgba(150,138,120,${0.05 + rnd() * 0.1})`);
+    g.addColorStop(1, "rgba(150,138,120,0)");
+    x.fillStyle = g;
+    x.fillRect(px - r, py - 40, 2 * r, 80);
+  }
+  // Chaque flanc se lit depuis son côté de la roue.
+  x.fillStyle = "rgba(178,176,172,0.62)";
+  x.font = "700 21px system-ui, sans-serif";
+  x.textBaseline = "middle";
+  for (const sens of [1, -1]) {
+    x.save();
+    x.translate(0, sens > 0 ? 0 : h);
+    x.scale(-1, sens);
+    for (const d of [24 - l, 24 - l / 2]) x.fillText(FLANC_PNEU, d, h * 0.19, l / 2 - 20);
+    x.restore();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
   t.anisotropy = 8;
   return t;
+}
+
+// Relief du pneu : nervures moulées des flancs, rides de grainage, bourrelets de
+// gomme roulée aux épaules.
+export function reliefPneu() {
+  const rnd = hasard(2208);
+  const N = 256;
+  const bruit = Float32Array.from({ length: N }, () => rnd());
+  const lisse = (u) => {
+    const k = u * N;
+    const i = Math.floor(k);
+    const f = k - i;
+    return bruit[i % N] * (1 - f) + bruit[(i + 1) % N] * f;
+  };
+  const cran = (v, centre, large) => Math.max(0, 1 - Math.abs(v - centre) / large);
+  return relief(512, 192, 1.4, (u, v) => {
+    const w = Math.min(v, 1 - v);
+    const nervures = [0.115, 0.255, 0.285].reduce((s, c) => s + marche(0, 0.6, cran(w, c, 0.011)), 0);
+    const epaule = marche(0.34, 0.375, w) * (1 - marche(0.42, 0.46, w));
+    const ride = Math.sin((u * 210 + 5 * lisse((u * 3) % 1) + 9 * w + 3 * lisse((w * 7) % 1)) * TAU) * epaule * (0.3 + lisse((u * 2 + 0.3) % 1));
+    const bourrelet = cran(w, 0.362, 0.014) * Math.max(0, lisse((u * 0.5 + w) % 1) * 2.2 - 0.9);
+    return nervures * 0.9 + ride * 0.17 + bourrelet * 0.55 + (w > 0.38 ? lisse((v * 11) % 1) * 0.5 : 0);
+  });
 }
 
 // Plastique rayé de la ceinture, et ses marques de frottement. La toile couvre un
@@ -276,25 +335,21 @@ export function reliefPlastique() {
   return t;
 }
 
-// Plastique orange du nez, des pontons et du carénage, un mètre par répétition :
-// micro-rayures de nettoyage, griffures, gomme et poussière. Les bords se raccordent.
-// Rend la teinte et, deux fois moins fine, la rugosité : 0,48 pour le plastique,
-// plus forte sous la poussière, les griffures et surtout la gomme.
-export function textureCoque() {
-  const rnd = hasard(2741);
-  const N = 1024;
-  const [toile, mate] = [N, N / 2].map((n) => {
+// Toile carrelable de côté N : `partout` dessine une marque autant de fois qu'elle
+// touche un bord, pour que les bords se raccordent. Chaque marque va sur la teinte et,
+// deux fois moins fine, sur la rugosité.
+function carreau(N, fondTeinte, fondRugosite) {
+  const toiles = [N, N / 2].map((n) => {
     const c = document.createElement("canvas");
     c.width = c.height = n;
     return c;
   });
-  const [x, m] = [toile, mate].map((c) => c.getContext("2d"));
+  const [x, m] = toiles.map((c) => c.getContext("2d"));
   m.scale(0.5, 0.5);
-  x.fillStyle = "#ce5206";
-  m.fillStyle = "rgb(122,122,122)";
-  for (const k of [x, m]) k.fillRect(0, 0, N, N);
-  // Dessine neuf fois la même marque, décalée d'une toile, si elle touche un bord.
-  // `dessin` reçoit la toile et la teinte à y employer.
+  [[x, fondTeinte], [m, `rgb(${fondRugosite},${fondRugosite},${fondRugosite})`]].forEach(([k, t]) => {
+    k.fillStyle = t;
+    k.fillRect(0, 0, N, N);
+  });
   const partout = (px, py, r, teintes, dessin) => {
     for (const dx of [-N, 0, N]) {
       for (const dy of [-N, 0, N]) {
@@ -309,46 +364,468 @@ export function textureCoque() {
     }
   };
   const gris = (v) => `${v},${v},${v}`;
-  const voile = (r, rvb, part, etire = 1) => {
-    const a = rnd() * 0.6;
-    partout(rnd() * N, rnd() * N, r, [rvb, gris(190)], (k, t) => {
-      k.rotate(a);
-      k.scale(1, etire);
-      const g = k.createRadialGradient(0, 0, 0, 0, 0, r);
-      g.addColorStop(0, `rgba(${t},${part})`);
-      g.addColorStop(1, `rgba(${t},0)`);
-      k.fillStyle = g;
-      k.fillRect(-r, -r, r * 2, r * 2);
-    });
+  return {
+    voile(px, py, r, rvb, part, v, etire = 1, a = 0) {
+      partout(px, py, r, [rvb, gris(v)], (k, t) => {
+        k.rotate(a);
+        k.scale(1, etire);
+        const g = k.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, `rgba(${t},${part})`);
+        g.addColorStop(0.5, `rgba(${t},${part * 0.55})`);
+        g.addColorStop(1, `rgba(${t},0)`);
+        k.fillStyle = g;
+        k.fillRect(-r, -r, r * 2, r * 2);
+      });
+    },
+    // Arc effilé de longueur `l`, tourné de `a`, creusé de `f`. Les traits fins
+    // gardent au moins un pixel et demi de large : c'est l'opacité qui les allège.
+    griffe(px, py, l, a, f, epais, rvb, part, v) {
+      partout(px, py, l, [rvb, gris(v)], (k, t) => {
+        k.rotate(a);
+        k.fillStyle = `rgba(${t},${part})`;
+        k.beginPath();
+        k.moveTo(-l / 2, 0);
+        k.quadraticCurveTo(0, f - epais, l / 2, 0);
+        k.quadraticCurveTo(0, f + epais, -l / 2, 0);
+        k.fill();
+      });
+    },
+    eclat(px, py, r, rvb, part, v, rnd) {
+      const pans = Array.from({ length: 7 }, (_, i) => [(i / 7) * TAU, r * (0.5 + rnd() * 0.5)]);
+      partout(px, py, r, [rvb, gris(v)], (k, t) => {
+        k.fillStyle = `rgba(${t},${part})`;
+        k.beginPath();
+        for (const [a, d] of pans) k.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        k.fill();
+      });
+    },
+    rendre(metres = 1) {
+      const [teinte, rugosite] = toiles.map((c) => {
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(1 / metres, 1 / metres);
+        t.anisotropy = 4;
+        return t;
+      });
+      teinte.colorSpace = THREE.SRGBColorSpace;
+      return { teinte, rugosite };
+    },
   };
-  // Arc effilé de longueur `l`, tourné de `a`, creusé de `f` ; `v` : rugosité.
-  const griffe = (px, py, l, a, f, epais, rvb, part, v) => partout(px, py, l, [rvb, gris(v)], (k, t) => {
-    k.rotate(a);
-    k.fillStyle = `rgba(${t},${part})`;
+}
+
+// Plastique orange du nez, des pontons et du carénage, 60 cm par répétition : voile de
+// poussière et micro-rayures de nettoyage seulement. L'usure franche est posée là où
+// elle se produit, sur les arêtes et autour des vis (voir textureDecor).
+export function textureCoque() {
+  const rnd = hasard(2741);
+  const N = 1024;
+  const t = carreau(N, "#c84a04", 118);
+  const px = () => rnd() * N;
+  for (let i = 0; i < 20; i++) t.voile(px(), px(), 130 + rnd() * 220, "136,92,60", 0.05 + rnd() * 0.09, 175, 0.6, rnd() * 0.6);
+  // Le plein des panneaux reste presque net : l'usure est aux arêtes (voir textureDecor).
+  for (let i = 0; i < 110; i++) t.griffe(px(), px(), 14 + rnd() * 40, (rnd() - 0.5) * 0.9, (rnd() - 0.5) * 4, 1.5, "236,140,80", 0.04 + rnd() * 0.07, 150);
+  for (let i = 0; i < 5; i++) t.griffe(px(), px(), 30 + rnd() ** 2 * 120, (rnd() - 0.5) * 0.8, (rnd() - 0.5) * 16, 1.6 + rnd() * 0.8, "242,176,126", 0.14 + rnd() * 0.22, 190);
+  for (let i = 0; i < 4; i++) {
+    const [ox, oy, a] = [px(), px(), (rnd() - 0.5) * 0.9];
+    for (let k = 0; k < 9; k++) t.griffe(ox + (rnd() - 0.5) * 40, oy + (rnd() - 0.5) * 34, 40 + rnd() * 110, a + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 8, 1.8 + rnd() * 2.6, "56,38,30", 0.07 + rnd() * 0.14, 240);
+  }
+  return t.rendre(0.6);
+}
+
+// Métaux : toile claire qui multiplie la teinte du matériau. Graisse projetée par la
+// chaîne, poussière collée, piqûres de rouille, fines rayures. 25 cm par répétition.
+export function textureMetal() {
+  const rnd = hasard(5077);
+  const N = 512;
+  const t = carreau(N, "#e2e1df", 138);
+  const px = () => rnd() * N;
+  for (let i = 0; i < 34; i++) t.voile(px(), px(), 20 + rnd() * 90, rnd() < 0.55 ? "92,80,66" : "58,54,50", 0.1 + rnd() * 0.28, 225, 0.4 + rnd() * 0.6, rnd() * 3);
+  for (let i = 0; i < 260; i++) t.griffe(px(), px(), 8 + rnd() * 46, rnd() * Math.PI, (rnd() - 0.5) * 6, 1.1, rnd() < 0.6 ? "255,255,255" : "84,78,72", 0.12 + rnd() * 0.3, rnd() < 0.5 ? 90 : 200);
+  for (let i = 0; i < 90; i++) t.eclat(px(), px(), 0.8 + rnd() * 2.2, rnd() < 0.5 ? "122,74,42" : "52,46,42", 0.3 + rnd() * 0.45, 235, rnd);
+  for (let i = 0; i < 16; i++) t.voile(px(), px(), 3 + rnd() * 9, "26,23,21", 0.35 + rnd() * 0.4, 95);
+  return t.rendre();
+}
+
+// Peinture époxy du cadre : teinte finale, éclats de gravillons jusqu'au métal.
+export function textureCadre() {
+  const rnd = hasard(6113);
+  const N = 512;
+  const t = carreau(N, "#2b2e32", 108);
+  const px = () => rnd() * N;
+  for (let i = 0; i < 24; i++) t.voile(px(), px(), 30 + rnd() * 100, "112,98,80", 0.08 + rnd() * 0.2, 210, 0.5, rnd() * 3);
+  for (let i = 0; i < 90; i++) t.griffe(px(), px(), 8 + rnd() * 40, rnd() * Math.PI, (rnd() - 0.5) * 5, 1.2, "150,150,148", 0.1 + rnd() * 0.3, 120);
+  for (let i = 0; i < 70; i++) {
+    const [ox, oy, r] = [px(), px(), 1 + rnd() ** 3 * 5];
+    t.eclat(ox, oy, r * 1.35, "88,58,40", 0.55, 190, rnd);
+    t.eclat(ox, oy, r, "172,170,165", 0.85, 110, rnd);
+  }
+  return t.rendre();
+}
+
+// Baquet moulé, teinte finale : noir brillant terni par les combinaisons.
+export function textureBaquet() {
+  const rnd = hasard(1889);
+  const N = 512;
+  const t = carreau(N, "#1b1c1e", 96);
+  const px = () => rnd() * N;
+  for (let i = 0; i < 22; i++) t.voile(px(), px(), 40 + rnd() * 120, "74,70,64", 0.06 + rnd() * 0.14, 170, 0.5, rnd() * 3);
+  for (let i = 0; i < 60; i++) t.griffe(px(), px(), 8 + rnd() * 36, Math.PI / 2 + (rnd() - 0.5) * 0.8, (rnd() - 0.5) * 3, 1.2, "112,110,106", 0.04 + rnd() * 0.09, 160);
+  // Un frottement par endroit : traits courts et parallèles, non des poils épars.
+  for (let i = 0; i < 3; i++) {
+    const [ox, oy, a] = [px(), px(), Math.PI / 2 + (rnd() - 0.5) * 0.7];
+    for (let k = 0; k < 8; k++) t.griffe(ox + (rnd() - 0.5) * 24, oy + (rnd() - 0.5) * 30, 14 + rnd() * 34, a + (rnd() - 0.5) * 0.1, 0, 1.3, "150,147,142", 0.06 + rnd() * 0.1, 190);
+  }
+  return t.rendre();
+}
+
+// Réservoir en polyéthylène : l'ordonnée est la hauteur, de bas en haut. Sous le
+// niveau, le carburant se devine, à peine plus jaune, à travers la paroi laiteuse.
+// L'abscisse 0,97 est une bande unie, pour les pièces sans niveau.
+export const NIVEAU = 0.46;
+export function textureReservoir() {
+  const rnd = hasard(911);
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const x = c.getContext("2d");
+  const d = x.createLinearGradient(0, 256, 0, 0);
+  const n = NIVEAU;
+  for (const [v, t] of [[0, "#bfb18a"], [0.1, "#cfc3a0"], [n - 0.05, "#d6ccae"], [n - 0.01, "#d2c7a6"], [n + 0.035, "#e6e2d5"], [n + 0.12, "#ebe8df"], [0.85, "#efede6"], [1, "#f1efe9"]]) d.addColorStop(v, t);
+  x.fillStyle = d;
+  x.fillRect(0, 0, 256, 256);
+  // Doigts sales autour du bouchon, poussière en pied, rayures.
+  for (let i = 0; i < 26; i++) {
+    const [px, py, r] = [rnd() * 230, rnd() < 0.5 ? rnd() * 50 : 200 + rnd() * 50, 8 + rnd() * 34];
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, `rgba(66,56,44,${0.03 + rnd() * 0.08})`);
+    g.addColorStop(1, "rgba(66,56,44,0)");
+    x.fillStyle = g;
+    x.fillRect(px - r, py - r, 2 * r, 2 * r);
+  }
+  for (let i = 0; i < 60; i++) {
+    x.strokeStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.1 + rnd() * 0.25})` : `rgba(84,72,56,${0.08 + rnd() * 0.2})`;
+    x.lineWidth = 1;
+    const [px, py] = [rnd() * 230, rnd() * 256];
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + (rnd() - 0.5) * 40, py + (rnd() - 0.5) * 24);
+    x.stroke();
+  }
+  x.fillStyle = "#d8cfb4";
+  x.fillRect(240, 0, 16, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Autocollants et usure localisée, sur une seule toile transparente de 1024 pixels :
+// numéro et filets du carénage, décor du nez et des pontons, bande d'usure des arêtes,
+// auréoles de vis, traces de semelles, étiquette du moteur. `ZONES` donne la place de
+// chacun en pixels [x, y, largeur, hauteur].
+export const ZONES = {
+  carenage: [0, 0, 1024, 400],
+  nez: [0, 408, 1024, 192],
+  pontonD: [0, 608, 508, 164],
+  pontonG: [516, 608, 508, 164],
+  arete: [0, 782, 1024, 84],
+  vis: [0, 874, 146, 146],
+  vis2: [150, 874, 146, 146],
+  semelle: [300, 874, 300, 146],
+  etiquette: [608, 874, 250, 92],
+  plaque: [866, 874, 158, 92],
+  jauge: [608, 970, 412, 50],
+};
+export function textureDecor() {
+  const rnd = hasard(3571);
+  const N = 1024;
+  // Couleurs et opacité sont dessinées à part, puis réunies : ainsi les bords des
+  // autocollants ne se frangent pas de noir quand la texture est réduite.
+  const [x, a] = [0, 1].map(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = N;
+    return c.getContext("2d");
+  });
+  x.fillStyle = "#8d8a85";
+  x.fillRect(0, 0, N, N);
+  a.fillStyle = "#000";
+  a.fillRect(0, 0, N, N);
+  const NOIR = "#17191c";
+  const BLANC = "#dedcd6";
+  const ORANGE = "#c84a04";
+  // `dans` : dessine dans une zone, sans en sortir.
+  const dans = (nom, f) => {
+    const [zx, zy, l, h] = ZONES[nom];
+    for (const k of [x, a]) {
+      k.save();
+      k.beginPath();
+      k.rect(zx, zy, l, h);
+      k.clip();
+      k.translate(zx, zy);
+    }
+    f(l, h);
+    for (const k of [x, a]) k.restore();
+  };
+  const deux = (f) => [x, a].forEach((k, i) => f(k, i === 1));
+  // Film adhésif : polygone plein ; la couleur déborde d'un pixel sous l'opacité.
+  const film = (points, teinte, coin = 0) => deux((k, opacite) => {
+    k.fillStyle = k.strokeStyle = opacite ? "#fff" : teinte;
+    k.lineJoin = "round";
+    k.lineWidth = opacite ? Math.max(0.01, coin) : coin + 3;
+    k.beginPath();
+    points.forEach(([px, py], i) => (i ? k.lineTo(px, py) : k.moveTo(px, py)));
+    k.closePath();
+    k.fill();
+    if (!opacite || coin) k.stroke();
+  });
+  const texte = (mot, px, py, taille, teinte, angle = 0, italique = false) => {
+    x.save();
+    x.translate(px, py);
+    x.rotate(angle);
+    x.fillStyle = teinte;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = `${italique ? "italic " : ""}800 ${taille}px system-ui, sans-serif`;
+    x.fillText(mot, 0, 0);
+    x.restore();
+  };
+  const griffe = (px, py, l, ang, f, ep, teinte, part, opacite = null) => deux((k, o) => {
+    if (o && opacite === null) return;
+    k.save();
+    k.translate(px, py);
+    k.rotate(ang);
+    k.globalAlpha = o ? opacite : part;
+    k.fillStyle = o ? (opacite === 0 ? "#000" : "#fff") : teinte;
+    if (o && opacite === 0) k.globalAlpha = part;
     k.beginPath();
     k.moveTo(-l / 2, 0);
-    k.quadraticCurveTo(0, f - epais, l / 2, 0);
-    k.quadraticCurveTo(0, f + epais, -l / 2, 0);
+    k.quadraticCurveTo(0, f - ep, l / 2, 0);
+    k.quadraticCurveTo(0, f + ep, -l / 2, 0);
     k.fill();
+    k.restore();
   });
-  for (let i = 0; i < 26; i++) voile(70 + rnd() * 130, "150,104,70", 0.05 + rnd() * 0.1, 0.6);
-  // Micro-rayures, dans tous les sens.
-  for (let i = 0; i < 900; i++) griffe(rnd() * N, rnd() * N, 10 + rnd() * 46, rnd() * Math.PI, (rnd() - 0.5) * 8, 0.4 + rnd() * 0.3, "238,150,92", 0.08 + rnd() * 0.2, 180);
-  // Griffures franches, plutôt dans le sens de la marche.
-  for (let i = 0; i < 70; i++) griffe(rnd() * N, rnd() * N, 24 + rnd() ** 2 * 170, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 14, 0.5 + rnd() * 0.9, "246,190,146", 0.25 + rnd() * 0.45, 200);
-  // Traînées de gomme, groupées.
-  for (let i = 0; i < 7; i++) {
-    const px = rnd() * N;
-    const py = rnd() * N;
-    const a = (rnd() - 0.5) * 0.9;
-    for (let k = 0; k < 8; k++) griffe(px + (rnd() - 0.5) * 26, py + (rnd() - 0.5) * 20, 26 + rnd() * 60, a + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 5, 0.8 + rnd() * 1.6, "52,38,32", 0.1 + rnd() * 0.22, 250);
+  // Vieillissement d'un décor : voile de poussière, griffures claires ou arrachant le
+  // film, plus serrées près de `bord(rnd)`, qui tire un point là où l'on frotte.
+  const vieillir = (l, h, n, bord) => {
+    for (let i = 0; i < 14; i++) {
+      const [px, py, r] = [rnd() * l, rnd() * h, 40 + rnd() * 120];
+      const g = x.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, `rgba(126,110,88,${0.05 + rnd() * 0.12})`);
+      g.addColorStop(1, "rgba(126,110,88,0)");
+      x.fillStyle = g;
+      x.fillRect(px - r, py - r, 2 * r, 2 * r);
+    }
+    for (let i = 0; i < n; i++) {
+      const [px, py] = rnd() < 0.85 ? bord() : [rnd() * l, rnd() * h];
+      const long = 6 + rnd() ** 2 * 56;
+      const ang = (rnd() - 0.5) * 0.9;
+      if (rnd() < 0.16) griffe(px, py, long * 0.45, ang, rnd() * 2, 0.9 + rnd() * 0.9, "#6b4a35", 0.4 + rnd() * 0.5, 0);
+      else griffe(px, py, long, ang, rnd() * 3, 0.8 + rnd() * 0.7, rnd() < 0.55 ? "#a8a399" : "#57524b", 0.1 + rnd() * 0.26);
+    }
+  };
+  // Petit éclat au bord d'un film : long de `r`, mince, aux bords déchirés.
+  const ecaille = (px, py, r) => {
+    a.fillStyle = "#000";
+    a.beginPath();
+    for (let i = 0; i < 13; i++) {
+      const d = 0.35 + rnd() * 0.65;
+      a.lineTo(px + Math.cos((i / 13) * TAU) * r * d, py + Math.sin((i / 13) * TAU) * r * 0.45 * d);
+    }
+    a.fill();
+  };
+  // Mot en lettres bâton droites, tracées : B, D et X ne se confondent pas avec 8 et O
+  // même vus de loin. `etire` compense la toile, plus serrée en hauteur qu'en largeur.
+  const LETTRES = {
+    B: [[[0, 0], [0.5, 0], "q", [0.94, 0], [0.94, 0.25], "q", [0.94, 0.48], [0.5, 0.48], [0, 0.48]], [[0.5, 0.48], "q", [1, 0.48], [1, 0.74], "q", [1, 1], [0.5, 1], [0, 1], [0, 0]]],
+    D: [[[0, 0], [0.42, 0], "q", [1, 0], [1, 0.36], [1, 0.64], "q", [1, 1], [0.42, 1], [0, 1], [0, 0], [0.1, 0]]],
+    X: [[[0.02, 0], [0.98, 1]], [[0.98, 0], [0.02, 1]]],
+  };
+  const baton = (mot, px, py, haut, teinte, etire) => {
+    const [large, pas] = [haut * 0.56, haut * 0.84];
+    x.save();
+    x.translate(px, py - haut / 2);
+    x.scale(etire, 1);
+    x.strokeStyle = teinte;
+    x.lineWidth = haut * 0.15;
+    x.lineJoin = "miter";
+    [...mot].forEach((l, i) => {
+      const x0 = (i - mot.length / 2) * pas + (pas - large) / 2;
+      const p = ([u, v]) => [x0 + u * large, v * haut];
+      for (const trait of LETTRES[l]) {
+        x.beginPath();
+        for (let k = 0; k < trait.length; k++) {
+          if (trait[k] === "q") x.quadraticCurveTo(...p(trait[++k]), ...p(trait[++k]));
+          else if (k) x.lineTo(...p(trait[k]));
+          else x.moveTo(...p(trait[k]));
+        }
+        x.stroke();
+      }
+    });
+    x.restore();
+  };
+
+  // Carénage : l'abscisse descend du haut de l'écran vers le nez, l'ordonnée va de
+  // gauche à droite du kart (15 cm de part et d'autre de l'axe).
+  dans("carenage", (l, h) => {
+    const m = h / 2;
+    const mm = h / 300; // pixels par millimètre en travers
+    const sym = (pts) => [...pts.map(([px, py]) => [px, m - py * mm]), ...[...pts].reverse().map(([px, py]) => [px, m + py * mm])];
+    // Flancs noirs qui descendent en pointe, filet blanc, puis fond du numéro.
+    for (const s of [-1, 1]) {
+      film([[30, m + s * 104 * mm], [290, m + s * 108 * mm], [470, m + s * 88 * mm], [700, m + s * 62 * mm], [960, m + s * 58 * mm], [960, m + s * 90 * mm], [700, m + s * 104 * mm], [470, m + s * 150 * mm], [30, m + s * 150 * mm]], NOIR);
+      film([[318, m + s * 66 * mm], [470, m + s * 62 * mm], [720, m + s * 40 * mm], [935, m + s * 37 * mm], [935, m + s * 47 * mm], [715, m + s * 52 * mm], [470, m + s * 78 * mm], [318, m + s * 84 * mm]], BLANC);
+    }
+    film(sym([[34, 78], [62, 94], [272, 97], [318, 58], [330, 0]]), BLANC, 6);
+    film(sym([[44, 74], [68, 88], [266, 90], [306, 54], [316, 0]]), NOIR, 6);
+    texte("35", 166, m, 232, BLANC, -Math.PI / 2);
+    film(sym([[366, 0], [390, 29], [566, 21], [596, 0]]), NOIR);
+    texte("BDX", 462, m, 31, BLANC, -Math.PI / 2, true);
+    for (const px of [640, 690, 740]) film(sym([[px, 0], [px + 26, 22], [px + 44, 22], [px + 18, 0]]), NOIR);
+    vieillir(l, h, 190, () => (rnd() < 0.5 ? [20 + rnd() * 40, m + (rnd() - 0.5) * 240] : [rnd() * l, m + (rnd() < 0.5 ? -1 : 1) * (80 + rnd() * 60)]));
+    ecaille(212, m + 139, 5);
+  });
+
+  // Nez, lu depuis l'avant : un mètre de large, le bord arrière en haut.
+  dans("nez", (l, h) => {
+    const m = l / 2;
+    for (const s of [-1, 1]) {
+      const P = (pts) => pts.map(([px, py]) => [m + s * px, py * h]);
+      film(P([[0, -0.1], [150, -0.1], [118, 1.1], [0, 1.1]]), NOIR);
+      film(P([[162, -0.1], [226, -0.1], [330, 1.1], [132, 1.1]]), BLANC);
+      film(P([[238, -0.1], [262, -0.1], [372, 1.1], [344, 1.1]]), NOIR);
+      film(P([[420, -0.1], [540, -0.1], [540, 1.1], [486, 1.1]]), NOIR);
+      film(P([[404, -0.1], [412, -0.1], [478, 1.1], [468, 1.1]]), BLANC);
+    }
+    texte("LOHÉAC", m, h * 0.66, 34, BLANC, 0, true);
+    vieillir(l, h, 170, () => [rnd() * l, h * (0.72 + rnd() * 0.28)]);
+  });
+
+  // Pontons, lus depuis l'extérieur : bord intérieur en haut. Le dessin est retourné
+  // d'un côté pour que les pointes visent toujours l'avant.
+  for (const [nom, s] of [["pontonD", 1], ["pontonG", -1]]) {
+    dans(nom, (l, h) => {
+      const P = (pts) => pts.map(([px, py]) => [s > 0 ? px * l : (1 - px) * l, py * h]);
+      film(P([[-0.1, -0.1], [0.5, -0.1], [0.66, 0.5], [0.58, 1.1], [-0.1, 1.1]]), NOIR);
+      film(P([[0.53, -0.1], [0.585, -0.1], [0.745, 0.5], [0.665, 1.1], [0.61, 1.1], [0.69, 0.5]]), BLANC);
+      film(P([[0.64, -0.1], [0.67, -0.1], [0.83, 0.5], [0.75, 1.1], [0.72, 1.1], [0.8, 0.5]]), NOIR);
+      baton("BDX", (s > 0 ? 0.27 : 0.73) * l, h * 0.46, 64, BLANC, 1.3);
+      texte("KARTING", (s > 0 ? 0.27 : 0.73) * l, h * 0.83, 29, ORANGE);
+      vieillir(l, h, 120, () => [rnd() * l, h * (rnd() < 0.7 ? 0.8 + rnd() * 0.2 : rnd() * 0.15)]);
+      if (s > 0) ecaille(0.41 * l, h - 1, 7);
+      else for (const [px, r] of [[0.86, 5], [0.89, 3]]) ecaille(px * l, h - 1, r);
+    });
   }
-  const [teinte, rugosite] = [toile, mate].map((c) => {
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
+
+  // Usure d'arête : plastique blanchi et rayé, plus dense au milieu de la bande. Elle
+  // se répète dans la longueur.
+  dans("arete", (l, h) => {
+    const marque = (px, long, py, ep, teinte, part, ang) => {
+      for (const d of [-l, 0, l]) griffe(px + d, py, long, ang, 0, ep, teinte, 1, part);
+    };
+    const pres = () => h * (0.5 + (rnd() + rnd() + rnd() - 1.5) * 0.3);
+    for (let i = 0; i < 420; i++) marque(rnd() * l, 10 + rnd() ** 2 * 120, pres(), 0.9 + rnd() * 1.5, rnd() < 0.78 ? "#d9c3b0" : "#4a3f38", 0.14 + rnd() * 0.4, (rnd() - 0.5) * 0.22);
+    for (let i = 0; i < 70; i++) marque(rnd() * l, 24 + rnd() * 110, h * (0.5 + (rnd() - 0.5) * 0.1), 1.4 + rnd() * 2.2, "#e0cdbc", 0.35 + rnd() * 0.4, (rnd() - 0.5) * 0.03);
+    for (let i = 0; i < 60; i++) marque(rnd() * l, 8 + rnd() * 26, pres(), 1 + rnd(), "#d9c3b0", 0.3, (rnd() - 0.5) * 2.4);
   });
-  teinte.colorSpace = THREE.SRGBColorSpace;
-  return { teinte, rugosite };
+  // Auréole de vis : crasse contre la rondelle, plastique marqué par la clé.
+  for (const nom of ["vis", "vis2"]) {
+    dans(nom, (l, h) => {
+      for (let i = 0; i < 46; i++) {
+        const t = rnd() * TAU;
+        const d = 31 + rnd() ** 2 * 32;
+        griffe(l / 2 + Math.cos(t) * d, h / 2 + Math.sin(t) * d, 8 + rnd() * 22, t + Math.PI / 2 + (rnd() - 0.5) * 0.8, -3, 0.9 + rnd(), rnd() < 0.5 ? "#dcc5b1" : "#3a322c", 1, 0.2 + rnd() * 0.4);
+      }
+      const g = a.createRadialGradient(l / 2, h / 2, 20, l / 2, h / 2, 50);
+      g.addColorStop(0, "rgba(255,255,255,0.75)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      const k = x.createRadialGradient(l / 2, h / 2, 26, l / 2, h / 2, 54);
+      k.addColorStop(0, "rgba(48,38,31,1)");
+      k.addColorStop(1, "rgba(48,38,31,0)");
+      x.fillStyle = k;
+      x.fillRect(0, 0, l, h);
+      a.fillStyle = g;
+      a.fillRect(0, 0, l, h);
+    });
+  }
+  // Semelles : plancher poli et rayé d'avant en arrière, terre sèche.
+  dans("semelle", (l, h) => {
+    x.fillStyle = "#5f564a";
+    x.fillRect(0, 0, l, h);
+    for (let i = 0; i < 12; i++) {
+      const [px, py, r] = [l * (0.25 + rnd() * 0.5), h * (0.3 + rnd() * 0.4), 24 + rnd() * 46];
+      // Taches étirées dans le sens où le pied glisse.
+      a.save();
+      a.translate(px, py);
+      a.rotate((rnd() - 0.5) * 0.5);
+      a.scale(1.9, 0.45);
+      const g = a.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, `rgba(255,255,255,${0.08 + rnd() * 0.13})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      a.fillStyle = g;
+      a.fillRect(-r, -r, 2 * r, 2 * r);
+      a.restore();
+    }
+    for (let i = 0; i < 120; i++) griffe(l * (0.5 + (rnd() + rnd() - 1) * 0.42), h * (0.5 + (rnd() + rnd() - 1) * 0.42), 10 + rnd() * 40, (rnd() - 0.5) * 1.5, rnd() * 5, 1 + rnd() * 1.6, rnd() < 0.5 ? "#77716a" : "#574d41", 1, 0.06 + rnd() * 0.16);
+  });
+  // Jauge du réservoir : 41,2 cm de toile pour 18,2 cm, un trait par litre d'après le
+  // volume de la forme, un demi-trait entre deux.
+  dans("jauge", (l, h) => {
+    x.fillStyle = "#4b4538";
+    x.fillRect(0, 0, l, h);
+    const litres = [0.026, 0.052, 0.078, 0.105, 0.134, 0.168].map((y) => ((y - 0.0125) / 0.182) * l);
+    a.fillStyle = "#e2e2e2";
+    litres.forEach((px, i) => {
+      a.fillRect(px - 1.8, 2, 3.6, 22);
+      if (i) a.fillRect((px + litres[i - 1]) / 2 - 1.2, 2, 2.4, 11);
+      a.save();
+      a.translate(px, 37);
+      a.rotate(Math.PI / 2);
+      a.textAlign = "center";
+      a.textBaseline = "middle";
+      a.font = "700 21px system-ui, sans-serif";
+      a.fillText(String(i + 1), 0, 1);
+      a.restore();
+    });
+  });
+  // Étiquette de consigne du moteur et plaque du cadre, sans marque.
+  dans("etiquette", (l, h) => {
+    film([[4, 4], [l - 4, 4], [l - 4, h - 4], [4, h - 4]], "#c9c6be", 4);
+    film([[8, 8], [70, 8], [70, h - 8], [8, h - 8]], "#c79a12");
+    texte("!", 39, h / 2 + 2, 58, "#1a1a1a");
+    texte("MOTEUR CHAUD", 158, 26, 20, "#1a1a1a");
+    for (const [i, lg] of [[0, 150], [1, 132], [2, 144]]) {
+      x.fillStyle = "#55534f";
+      x.fillRect(84, 44 + i * 13, lg, 4);
+    }
+    vieillir(l, h, 30, () => [rnd() * l, rnd() * h]);
+  });
+  dans("plaque", (l, h) => {
+    film([[4, 4], [l - 4, 4], [l - 4, h - 4], [4, h - 4]], "#a9a8a4", 8);
+    texte("N° 35", l / 2, 30, 30, "#2a2a2a");
+    texte("DÉCOUVERTE", l / 2, 64, 19, "#2a2a2a");
+    vieillir(l, h, 24, () => [rnd() * l, rnd() * h]);
+  });
+
+  const rvb = x.getImageData(0, 0, N, N).data;
+  const part = a.getImageData(0, 0, N, N).data;
+  // Image de bas en haut, comme l'attend WebGL pour un tableau de données.
+  const donnees = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) {
+    for (let i = 0; i < N; i++) {
+      const o = (y * N + i) * 4;
+      const d = ((N - 1 - y) * N + i) * 4;
+      donnees[d] = rvb[o];
+      donnees[d + 1] = rvb[o + 1];
+      donnees[d + 2] = rvb[o + 2];
+      donnees[d + 3] = part[o];
+    }
+  }
+  const t = new THREE.DataTexture(donnees, N, N);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
 }

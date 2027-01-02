@@ -24,14 +24,16 @@ import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantB
 import { POIGNET, construireMain, construireManchette } from "./gant.js";
 import { construireCarenage } from "./carenage.js";
 import { construireChaussure } from "./chaussure.js";
-import { construireSiege } from "./siege.js";
-import { construireCentreVolant } from "./volant.js";
+import { FIXATIONS, appuiSiege, construireSiege, usureSiege } from "./siege.js";
+import { construireCentreVolant, construireJante } from "./volant.js";
 import { construireRoue } from "./roues.js";
 import { construireCarrosserie } from "./carrosserie.js";
 import { construireCeinture } from "./ceinture.js";
+import { construireChassis } from "./chassis.js";
+import { alleger } from "./decoupe.js";
+import { boulon, cintrer, entre as barre, profiler, projeter, rectangle, repere, reunir, salir, soudure, tole, tourner } from "./outils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
 // Pièce moulée (carrosserie, pare-chocs, siège) : arêtes arrondies.
 const moulee = (l, h, p, rayon, mat) => new THREE.Mesh(new RoundedBoxGeometry(l, h, p, 2, rayon), mat);
 
@@ -45,9 +47,9 @@ function fusionner(parent, garder = []) {
     if (!o.isMesh || garder.includes(o) || Array.isArray(o.material)) continue;
     o.updateMatrix();
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
-    // Sans texture, les coordonnées de texture ne servent pas ; les retirer
-    // rend toutes les pièces compatibles entre elles.
-    if (!o.material.map && !o.material.normalMap) g.deleteAttribute("uv");
+    // Sans texture, ou avec une salissure projetée plus tard, les coordonnées de
+    // texture ne servent pas ; les retirer rend les pièces compatibles entre elles.
+    if (o.material.userData.projete || (!o.material.map && !o.material.normalMap)) g.deleteAttribute("uv");
     if (!parMateriau.has(o.material)) parMateriau.set(o.material, []);
     parMateriau.get(o.material).push(g);
     parent.remove(o);
@@ -58,6 +60,16 @@ function fusionner(parent, garder = []) {
     geometries.forEach((g) => g.dispose());
     parent.add(bloc);
   }
+}
+
+// Salissures, une fois toutes les pièces réunies : texture projetée et teinte par
+// sommet. Seules les pièces fixes du châssis s'assombrissent selon leur hauteur.
+function vieillir(groupe, chassis) {
+  groupe.traverse((o) => {
+    if (!o.isMesh || !o.material.userData.projete) return;
+    if (!o.isInstancedMesh) o.geometry = projeter(o.geometry);
+    if (o.material.vertexColors) salir(o.geometry, o.parent === chassis && !o.isInstancedMesh);
+  });
 }
 
 // Volume souple tendu sur une suite d'anneaux [centre, demi-hauteur,
@@ -112,12 +124,10 @@ function balayage(anneaux, secteurs = 12, fin = 1) {
   return g;
 }
 
-// Cylindre tendu entre deux points (tubes du châssis, membres du pilote).
-function tube(a, b, rayon, mat, pans = 10) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, 1, pans), mat);
-  tendre(m, a, b);
-  return m;
-}
+// Pente du bas de la vue du pilote : regard horizontal, demi-champ de 36° et 6° de marge.
+const BAS_DU_CHAMP = Math.tan((42 * Math.PI) / 180);
+
+// Tend un maillage de longueur 1, d'axe y, entre deux points.
 const AXE_Y = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
 export function tendre(maillage, a, b) {
@@ -137,14 +147,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const M = materiauxKart();
   const matNoir = M.plastique;
   const matAcier = M.acier;
-  const matPneu = M.pneu;
-  const matJante = M.jante;
   const matCombi = M.combinaison;
-  const matMoteur = M.moteur;
-  const matEchappement = M.echappement;
   const matGant = M.gant;
   matGant.vertexColors = true; // empiècements du gant (voir gant.js)
-  const matCasque = M.casque;
 
   // Ombre de contact : tache sombre et floue sous le châssis, qui ancre le
   // kart au sol (l'ombre du soleil seule le laisse flotter). Le dégradé est
@@ -187,48 +192,65 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   const chassis = new THREE.Group();
   groupe.add(chassis);
-  const poser = (maillage, x, y, z) => {
-    maillage.position.set(x, y, z);
-    chassis.add(maillage);
-    return maillage;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // Pédales : axe, patin contre la plante du pied, téton de commande. Le talon s'appuie
+  // devant la traverse avant, semelle redressée de 68°.
+  const PENTE = 1.187;
+  const pedalier = (cote) => {
+    const appuiTalon = V(0.656, 0.097, cote * 0.2);
+    const surPied = (x, y) => V(x, y, 0).applyAxisAngle(V(0, 0, 1), PENTE).add(appuiTalon);
+    const axePedale = V(0.76, 0.075, cote * 0.2);
+    const plante = surPied(0.185, -0.0085).sub(axePedale).setZ(0);
+    // Course en radians : le frein d'un kart est ferme, le gaz plus long.
+    const repos = cote < 0 ? 0.05 : 0.08;
+    const course = cote < 0 ? 0.13 : 0.2;
+    const teton = plante.clone().multiplyScalar(0.27);
+    // Place de l'embout à mi-course : la commande en part.
+    const embout = teton.clone().applyAxisAngle(V(0, 0, 1), repos - course / 2).add(axePedale).setZ(cote * 0.27);
+    return { appuiTalon, surPied, axePedale, plante, repos, course, teton, embout };
   };
 
-  // Châssis tubulaire : longerons, traverses, plancher.
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  for (const cote of [-1, 1]) chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(0.83, 0.075, cote * 0.27), 0.017, matAcier));
-  for (const x of [-0.12, 0.52, 0.83]) chassis.add(tube(V(x, 0.075, -0.27), V(x, 0.075, 0.27), 0.015, matAcier));
-  poser(boite(0.95, 0.012, 0.5, matNoir), 0.22, 0.062, 0);
-  // Train avant : traverse, axes de pivot, direction et pédales sont plus bas (pièces mobiles).
-  chassis.add(tube(V(a - 0.02, 0.1, -0.435), V(a - 0.02, 0.1, 0.435), 0.016, matAcier));
+  // Moteur à droite du siège, échappement, chaîne et frein (voir moteur.js).
+  const transmission = piecesMoteur(M, -b);
+  for (const piece of transmission.pieces) chassis.add(piece);
+  // Cadre, plancher, train avant, réservoir et commandes (voir chassis.js).
+  chassis.add(...construireChassis(M, { a, b, banjo: transmission.banjo, carburateur: transmission.carburateur, pedale: (cote) => pedalier(cote).embout }));
+
+  // Haubans et pattes du siège, boulonnés à travers la coque sur de grandes rondelles.
   for (const cote of [-1, 1]) {
-    chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier, 22));
-    // Haubans du siège, boulonnés au dossier par une platine. Le gauche rejoint
-    // le palier de l'arbre ; le droit descend au longeron, entre la couronne et
-    // le silencieux.
-    // `appui` et `normale` : point et orientation de la coque du siège à cet endroit.
-    const appui = V(-0.405, 0.383, cote * 0.198);
-    const normale = V(-0.31, -0.26, cote * 0.915).normalize();
-    const cotePlatine = V(0, 1, 0).cross(normale).normalize();
-    const orientation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(cotePlatine, normale.clone().cross(cotePlatine), normale));
-    const sur = (d, dx = 0, dy = 0) => V(dx, dy, d).applyQuaternion(orientation).add(appui);
-    const fixer = (geo, mat, ...ou) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.quaternion.copy(orientation);
-      m.position.copy(sur(...ou));
-      chassis.add(m);
-    };
-    const rondelle = (r, e, n) => new THREE.CylinderGeometry(r, r, e, n).rotateX(Math.PI / 2);
-    fixer(moulee(0.058, 0.044, 0.005, 0.002, matAcier).geometry, matAcier, 0.0115);
-    // Entretoises en caoutchouc entre la coque et la platine, et leurs boulons.
-    for (const dx of [-0.016, 0.016]) {
-      fixer(rondelle(0.011, 0.014, 20), matNoir, 0.003, dx);
-      fixer(rondelle(0.0055, 0.006, 6), matNoir, 0.0165, dx);
-    }
-    const bas = cote < 0 ? V(-b - 0.004, 0.171, cote * 0.44) : V(-0.56, 0.088, cote * 0.285);
-    // Le tube gauche arrive presque de face, le droit de biais : chacun mord dans
-    // sa platine sans atteindre la coque ni les boulons.
-    chassis.add(tube(sur(cote < 0 ? 0.0098 : 0.02), bas, 0.009, matAcier, 14));
+    const fixer = (geo, mat) => chassis.add(new THREE.Mesh(geo, mat));
+    FIXATIONS.forEach((ou, i) => {
+      const { point: appui, normale } = appuiSiege(ou, cote);
+      const sur = (d) => appui.clone().addScaledVector(normale, d);
+      const pose = (d, vers) => repere(sur(d), normale, vers);
+      // Rondelle large en caoutchouc, platine, boulon ; dedans, la tête plate de la vis.
+      if (i === 0) {
+        // Dossier : le gauche rejoint le palier de l'arbre ; le droit descend au
+        // longeron, entre la couronne et le silencieux.
+        const bas = cote < 0 ? V(-b - 0.004, 0.171, cote * 0.44) : V(-0.535, 0.075, cote * 0.27);
+        fixer(tourner([[0.021, 0], [0.021, 0.004], [0.019, 0.006], [0, 0.006]], 28).applyMatrix4(pose(0)), matNoir);
+        fixer(tole(rectangle(0.044, 0.04), 0.0045, [], 0.01).applyMatrix4(pose(0.006, V(0, 1, 0))), matAcier);
+        fixer(boulon(sur(0.0105), normale, 0.0072, { rondelle: 0.0135, filet: 0.004 }), matAcier);
+        // Le hauban est aplati et rabattu sous la platine : il part de son bord bas.
+        const depart = sur(0.0125).addScaledVector(V(0, -1, 0).addScaledVector(normale, normale.y).normalize(), 0.018);
+        // Le droit est cintré vers l'extérieur pour contourner le protège-chaîne.
+        fixer(profiler(cote < 0 ? [depart, bas] : cintrer([depart, V(-0.425, 0.285, 0.2625), bas], 0.05), 0.0095, 14), M.cadre);
+        if (cote > 0) fixer(soudure(bas, V(-0.425, 0.285, 0.2625), 0.0095, V(bas.x, 0.075, 0.27), V(1, 0, 0), 0.017), M.cadre);
+        else {
+          fixer(tole([[-0.016, 0], [0.016, 0], [0.013, 0.03], [-0.013, 0.03]], 0.006, [], 0.005).translate(bas.x, 0.158, bas.z - 0.003), M.cadre);
+        }
+      } else {
+        // Assise : patte soudée au longeron, rondelle épaisse contre la coque.
+        fixer(tourner([[0.0185, 0], [0.0185, 0.003], [0.017, 0.0045], [0, 0.0045]], 26).applyMatrix4(pose(0)), matNoir);
+        fixer(boulon(sur(0.0078), normale, 0.0068, { rondelle: 0.012 }), matAcier);
+        const p = sur(0.006);
+        const q = V(p.x, 0.083, cote * 0.256);
+        fixer(tole([[-0.016, -0.014], [p.distanceTo(q), -0.014], [p.distanceTo(q), 0.014], [-0.016, 0.014]], 0.0035, [], 0.006).applyMatrix4(new THREE.Matrix4().makeBasis(q.clone().sub(p).normalize(), V(-cote, 0, 0).multiplyScalar(-1), q.clone().sub(p).normalize().cross(V(cote, 0, 0))).setPosition(p)), matAcier);
+      }
+    });
   }
+
   // Pare-chocs enveloppant d'un seul tenant, comme sur un kart de location,
   // et ses pattes de fixation au châssis.
   {
@@ -269,38 +291,17 @@ export function construireModele(cfg, { ombres = true } = {}) {
       if (plot) surCeinture(new THREE.CylinderGeometry(0.024, 0.024, plot + 0.002, 20).rotateZ(Math.PI / 2), matNoir, s, 0.13, e - plot / 2);
       surCeinture(moulee(0.005, 0.138, 0.052, 0.002, matAcier).geometry, matAcier, s, 0.1435, e + 0.0015);
       // Écrous en face des vis extérieures.
-      for (const y of HAUTEURS_VIS) surCeinture(new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 6).rotateZ(Math.PI / 2), matNoir, s, y, e + 0.005);
+      for (const y of HAUTEURS_VIS) surCeinture(new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 6).rotateZ(Math.PI / 2), matAcier, s, y, e + 0.005);
       vis(s);
     }
-    for (const cote of [-1, 1]) {
-      chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv, 0.13, cote * 0.3), 0.012, matAcier));
-      chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr, 0.135, cote * 0.3), 0.012, matAcier));
-      chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.025)), 0.012, matAcier));
-      // Passe-tube en caoutchouc là où cette patte sort du ponton.
-      const passe = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.004, 8, 24), matNoir);
-      passe.rotation.x = -cote * Math.atan2(0.055, demi - 0.295);
-      passe.position.set(0.1, 0.1255, cote * 0.642);
-      chassis.add(passe);
-      // Supports du ponton, sous ses deux vis.
-      for (const x of [-0.092, 0.253]) chassis.add(tube(V(x, 0.075, cote * 0.27), V(x, 0.155, cote * 0.53), 0.009, matAcier));
-    }
   }
-  // Nez et pontons (voir carrosserie.js), et les deux pattes du nez.
+  // Nez et pontons (voir carrosserie.js).
   chassis.add(...construireCarrosserie(M, { limite: a + 0.396 }));
-  for (const cote of [-1, 1]) chassis.add(tube(V(0.83, 0.08, cote * 0.265), V(0.83, 0.2, cote * 0.235), 0.008, matAcier));
   // Carénage de direction et numéro (voir carenage.js), porté par la traverse.
   chassis.add(...construireCarenage(M, { appuis: V(a - 0.02, 0.1, 0) }));
-  // Réservoir blanc translucide des karts de location, entre les jambes, avec
-  // son bouchon.
-  // Il reste derrière la colonne de direction, qui descend juste devant.
-  poser(moulee(0.22, 0.155, 0.17, 0.05, matCasque), 0.31, 0.1625, 0);
-  poser(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.022, 20), matNoir), 0.275, 0.25, 0);
 
   // Siège baquet, entièrement devant l'arbre arrière (voir siege.js).
-  chassis.add(construireSiege(matNoir));
-  // Moteur à droite du siège, échappement, chaîne et frein (voir moteur.js).
-  const transmission = piecesMoteur(M, -b);
-  for (const piece of transmission.pieces) chassis.add(piece);
+  chassis.add(construireSiege(M.baquet), new THREE.Mesh(usureSiege(), M.decor));
   fusionner(transmission.arbre);
   fusionner(transmission.pignon);
   chassis.add(transmission.arbre, transmission.pignon, transmission.chaine.maillage);
@@ -327,16 +328,30 @@ export function construireModele(cfg, { ombres = true } = {}) {
     pivot.position.set(a, 0.125, cote * zp);
     const r = roue({ rayon: 0.125, largeur: 0.13, moyeu: [0.022, -0.036, 0.034] }, cote);
     r.position.z = cote * (voieAv / 2 - zp);
-    // Fusée : moyeu de pivot, axe de la roue, bras de direction.
-    const rotule = V(-0.09, -0.022, 0);
-    pivot.add(
-      new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.07, 28), matAcier),
-      tube(V(0, 0, 0), V(0, 0, cote * 0.075), 0.011, matAcier, 20),
-      tube(V(0, -0.005, 0), rotule, 0.008, matAcier),
+    // Fusée : moyeu de pivot à graisseur, axe de la roue et sa bague d'appui, bras de
+    // direction forgé, soudés ensemble ; rotule boulonnée au bout du bras.
+    // La rotule est en dedans du pneu, et le bras passe au-dessus de la traverse.
+    const rotule = V(-0.09, 0.004, -cote * 0.026);
+    const pieceDe = (mat, ...geos) => pivot.add(new THREE.Mesh(reunir(geos), mat));
+    const debut = V(0, 0, cote * 0.01);
+    const bout = V(0, 0, cote * 0.075);
+    const sousBras = V(-0.012, 0.004, -cote * 0.0035);
+    pieceDe(
+      matAcier,
+      tourner([[0.0165, -0.0305], [0.0195, -0.0305], [0.0205, -0.029], [0.0205, 0.029], [0.0195, 0.0305], [0.0165, 0.0305]], 32).rotateX(-Math.PI / 2),
+      barre(debut, bout, 0.0105, 22),
+      barre(V(0, 0, cote * 0.0185), V(0, 0, cote * 0.0235), 0.0165, 26),
+      soudure(debut, bout, 0.0105, V(0, 0, 0), V(0, 1, 0), 0.0205),
+      // Bras : plat épais, pincé vers la rotule.
+      barre(sousBras, rotule.clone().add(V(0.01, 0.0005, cote * 0.003)), 0.0088, 16, 0.0072),
+      soudure(sousBras, rotule, 0.0088, V(0, 0, 0), V(0, 1, 0), 0.0205),
+      tourner([[0.0118, -0.0045], [0.0122, -0.003], [0.0122, 0.003], [0.0118, 0.0045], [0, 0.0045]], 20).rotateX(-Math.PI / 2).translate(rotule.x, rotule.y - 0.0115, rotule.z),
+      new THREE.SphereGeometry(0.0088, 14, 10).translate(rotule.x, rotule.y, rotule.z),
+      boulon(rotule.clone().add(V(0, 0.0095, 0)), V(0, 1, 0), 0.0056, { rondelle: 0, filet: 0.0025 }),
+      barre(V(rotule.x, rotule.y - 0.016, rotule.z), V(rotule.x, rotule.y + 0.012, rotule.z), 0.003, 10),
+      boulon(V(rotule.x, rotule.y - 0.016, rotule.z), V(0, -1, 0), 0.0052, { rondelle: 0 }),
+      barre(V(0.019, 0.014, -cote * 0.004), V(0.0265, 0.0155, -cote * 0.006), 0.0026, 8),
     );
-    const bille = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 10, 8), matAcier);
-    bille.position.copy(rotule);
-    pivot.add(bille);
     fusionner(pivot);
     const ancre = new THREE.Object3D();
     ancre.position.copy(rotule);
@@ -349,23 +364,16 @@ export function construireModele(cfg, { ombres = true } = {}) {
   }
   for (const cote of [-1, 1]) {
     // L'arbre arrière traverse le moyeu et dépasse du voile.
-    const r = roue({ rayon: 0.14, largeur: 0.165, moyeu: [0.029, -0.08, 0.012], arbre: 0.0195 }, cote);
+    const r = roue({ rayon: 0.14, largeur: 0.165, moyeu: [0.029, -0.08, 0.0225], arbre: 0.0195 }, cote);
     r.position.set(-b, 0.14, (cote * cfg.chassis.voie) / 2);
     chassis.add(r);
     roues.push(r);
   }
 
-  // Direction : colonne inclinée, volant, écran du tableau de bord.
+  // Direction : volant et écran du tableau de bord. La colonne et ses paliers sont dans
+  // chassis.js ; elle s'arrête dans le moyeu, derrière la platine.
   const centreVolant = new THREE.Vector3(0.2, 0.5, 0);
   const versPilote = new THREE.Vector3(-0.62, 0.78, 0).normalize();
-  // La colonne s'arrête dans le moyeu, derrière la platine.
-  chassis.add(tube(V(a - 0.05, 0.1, 0), V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.95), 0.014, matAcier, 18));
-  // Palier de la colonne, tenu par deux jambes de force sur la traverse
-  // avant : leurs pieds sont les colliers du carénage.
-  const palier = V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.5);
-  const versVolant = V(0, 0, 0).subVectors(centreVolant, palier).setLength(0.02);
-  chassis.add(tube(palier.clone().sub(versVolant), palier.clone().add(versVolant), 0.021, matNoir, 24));
-  for (const cote of [-1, 1]) chassis.add(tube(V(palier.x, palier.y, cote * 0.016), V(a - 0.02, 0.11, cote * 0.108), 0.008, matAcier));
   const supportVolant = new THREE.Group();
   supportVolant.position.copy(centreVolant);
   const haut = new THREE.Vector3(versPilote.y, -versPilote.x, 0); // vers le haut, dans le plan du volant
@@ -381,41 +389,37 @@ export function construireModele(cfg, { ombres = true } = {}) {
   chassis.add(piedColonne);
   const levier = new THREE.Group();
   piedColonne.add(levier);
-  levier.add(moulee(0.036, 0.062, 0.006, 0.0025, matAcier), new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.022, 12).rotateX(Math.PI / 2), matAcier));
-  levier.children[0].position.y = -0.02;
+  levier.add(
+    new THREE.Mesh(tole([[-0.02, 0.014], [-0.021, -0.046], [-0.012, -0.054], [0.012, -0.054], [0.021, -0.046], [0.02, 0.014]], 0.006, [], 0.008).translate(0, 0, -0.003), matAcier),
+    new THREE.Mesh(tourner([[0.0108, -0.011], [0.0185, -0.011], [0.0195, -0.01], [0.0195, 0.01], [0.0185, 0.011], [0.0108, 0.011]], 26), matAcier),
+    new THREE.Mesh(soudure(V(0, 0, 0), V(0, 0, 1), 0.0195, V(0, 0, 0), V(0, 1, 0), 0.0035, 0.0022), matAcier),
+  );
   const rotulesLevier = [-1, 1].map((cote) => {
     const bille = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 10, 8), matAcier);
     bille.position.set(cote * 0.011, -0.042, 0.006);
     const ancre = new THREE.Object3D();
     ancre.position.copy(bille.position);
-    levier.add(bille, ancre);
+    levier.add(bille, new THREE.Mesh(boulon(bille.position.clone().add(V(0, 0, -0.011)), V(0, 0, -1), 0.0052, { rondelle: 0 }), matAcier), new THREE.Mesh(barre(bille.position.clone().add(V(0, 0, -0.012)), bille.position.clone().add(V(0, 0, 0.012)), 0.003, 10), matAcier), ancre);
     return ancre;
   });
   fusionner(levier);
+  // Biellettes : barre à deux embouts à rotule, réglée par ses contre-écrous. Elles
+  // sont tendues à chaque image entre le levier et la fusée, sur une longueur presque
+  // constante : les embouts ne se déforment pas.
+  const LB = 0.41;
   const biellettes = [-1, 1].map(() => {
-    const t = tube(V(0, 0, 0), V(0, 1, 0), 0.007, matAcier);
+    const geos = [barre(V(0, 0.034, 0), V(0, LB - 0.034, 0), 0.0072, 16)];
+    for (const [y0, s] of [[0, 1], [LB, -1]]) {
+      const e = (h, k, r1, n, r2) => barre(V(0, y0 + s * h, 0), V(0, y0 + s * k, 0), r1, n, r2);
+      geos.push(e(0.008, 0.034, 0.0042, 12), e(0.01, 0.02, 0.0066, 12), e(0.0285, 0.0335, 0.0076, 6), e(0.036, 0.046, 0.0086, 6));
+      geos.push(new THREE.SphereGeometry(0.0122, 16, 12).translate(0, y0, 0));
+    }
+    const t = new THREE.Mesh(reunir(geos).translate(0, -LB / 2, 0).scale(1, 1 / LB, 1), matAcier);
     chassis.add(t);
     return t;
   });
-  // Volant de kart : jante épaisse à revêtement bicolore. Platine, moyeu et
-  // écran sont dans volant.js.
-  const arcJante = (debut, fin, mat) => {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.0215, 14, Math.max(6, Math.round((fin - debut) * 14)), fin - debut), mat);
-    // Grain du cuir à la même échelle sur tous les arcs (motif de 3 cm).
-    const uv = arc.geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (fin - debut) * 0.15) / 0.03, Math.round(uv.getY(i) * 14) * (5 / 14));
-    arc.rotation.z = debut;
-    volant.add(arc);
-  };
-  const T = Math.PI * 2;
-  // Angles comptés depuis 3 h, dans le sens inverse des aiguilles.
-  const rouges = [[0.105 * T, 0.165 * T], [0.335 * T, 0.395 * T], [0.58 * T, 0.92 * T]];
-  let curseur = rouges[rouges.length - 1][1] - T;
-  for (const [debut, fin] of rouges) {
-    arcJante(curseur, debut, M.cuir);
-    arcJante(debut, fin, M.grip);
-    curseur = fin;
-  }
+  // Jante gainée ; platine, moyeu et écran sont dans volant.js.
+  construireJante(volant, M);
   // Tableau de bord : écran fixé au centre du volant.
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -467,9 +471,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const hanche = V(-0.18, 0.18, cote * 0.1);
     const genou = V(0.2, 0.335, cote * 0.235);
     // Le talon s'appuie devant la traverse avant ; la cheville passe au-dessus.
-    const appuiTalon = V(0.656, 0.097, cote * 0.2);
-    const PENTE = 1.187; // semelle redressée de 68°
-    const surPied = (x, y) => V(x, y, 0).applyAxisAngle(V(0, 0, 1), PENTE).add(appuiTalon);
+    const { appuiTalon, surPied, axePedale, plante, repos, course, teton } = pedalier(cote);
     const cheville = surPied(0.059, 0.124); // ourlet du pantalon, sur la tige
     const entre = (p, q, t) => p.clone().lerp(q, t);
     const jambe = balayage(
@@ -503,48 +505,33 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chaussure.rotation.z = PENTE;
     talon.add(chaussure);
     chassis.add(talon);
-    chassis.add(tube(V(0.656, 0.0895, cote * 0.15), V(0.656, 0.0895, cote * 0.27), 0.0105, matAcier, 14));
-    // Pédale : tige et patin face à la plante du pied, sur un axe tenu par le
-    // longeron. Un téton reçoit la commande.
-    const axePedale = V(0.76, 0.075, cote * 0.2);
-    const plante = surPied(0.185, -0.0085).sub(axePedale).setZ(0);
+    // Pédale : tige cintrée et patin percé face à la plante du pied, sur un axe tenu par
+    // le longeron. Un téton reçoit la commande.
     const pedale = new THREE.Group();
     pedale.position.copy(axePedale);
-    const patin = moulee(0.012, 0.09, 0.07, 0.005, matAcier);
-    patin.position.copy(plante);
-    patin.rotation.z = PENTE - Math.PI / 2;
-    const reliefs = [-0.028, 0, 0.028].map((h) => {
-      const barre = moulee(0.004, 0.006, 0.062, 0.0015, matAcier);
-      barre.position.copy(V(-0.006, h, 0).applyAxisAngle(V(0, 0, 1), PENTE - Math.PI / 2).add(plante));
-      barre.rotation.z = patin.rotation.z;
-      return barre;
-    });
-    const teton = plante.clone().multiplyScalar(0.27);
-    pedale.add(
-      tube(V(0, 0, 0), plante, 0.008, matAcier),
-      patin,
-      ...reliefs,
-      tube(teton, teton.clone().setZ(cote * 0.04), 0.005, matAcier),
-      new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.036, 18).rotateX(Math.PI / 2), matAcier),
-    );
-    // Embout de la commande, tenu par le téton.
-    const embout = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 8), matAcier);
-    embout.position.copy(teton).setZ(cote * 0.038);
-    pedale.add(embout);
+    const patinVers = new THREE.Matrix4().makeRotationZ(PENTE - Math.PI / 2).setPosition(plante);
+    const surPatin = (g) => g.applyMatrix4(patinVers);
+    const pan = tole([[-0.035, -0.045], [0.035, -0.045], [0.033, 0.045], [-0.033, 0.045]], 0.005, [[-0.018, -0.014, 0.0055], [0.018, -0.014, 0.0055], [-0.018, 0.014, 0.0055], [0.018, 0.014, 0.0055]], 0.01).rotateY(Math.PI / 2).translate(-0.006, 0, 0);
+    const pieces = [
+      surPatin(pan),
+      // Bord rabattu et picots antidérapants.
+      surPatin(moulee(0.014, 0.004, 0.066, 0.0015, matAcier).geometry.translate(0.001, 0.0445, 0)),
+      ...[-0.031, 0, 0.031].map((h) => surPatin(moulee(0.0035, 0.0055, 0.058, 0.0015, matAcier).geometry.translate(-0.0068, h, 0))),
+      barre(V(0, 0, 0), plante.clone().multiplyScalar(0.86), 0.0082, 18),
+      surPatin(tole([[-0.004, -0.02], [0.016, -0.034], [0.016, -0.046], [-0.004, -0.046]].reverse(), 0.004, [], 0.002).translate(0, 0.012, -0.002)),
+      barre(teton, teton.clone().setZ(cote * 0.074), 0.0045, 12),
+      tourner([[0.0082, -0.017], [0.0142, -0.017], [0.015, -0.016], [0.015, 0.016], [0.0142, 0.017], [0.0082, 0.017]], 26),
+      soudure(V(0, 0, 0), plante, 0.0082, V(0, 0, 0), V(0, 0, 1), 0.015),
+      // Embout de la commande, tenu par le téton et sa goupille.
+      new THREE.SphereGeometry(0.0082, 14, 10).translate(teton.x, teton.y, cote * 0.07),
+      tourner([[0.0075, -0.0012], [0.0075, 0.0012], [0, 0.0012]], 14).translate(teton.x, teton.y, cote * 0.0605),
+    ];
+    pedale.add(new THREE.Mesh(reunir(pieces), matAcier));
+    // Ressort de rappel, enroulé sur le moyeu.
+    const spires = Array.from({ length: 61 }, (_, k) => V(0.0172 * Math.cos(k * 0.5236), 0.0172 * Math.sin(k * 0.5236), -cote * (0.014 - k * 0.00044)));
+    pedale.add(new THREE.Mesh(profiler(spires, 0.0011, 5), M.moteur));
     fusionner(pedale);
-    // Course en radians : le frein d'un kart est ferme, le gaz plus long.
-    const repos = cote < 0 ? 0.05 : 0.08;
-    const course = cote < 0 ? 0.13 : 0.2;
-    // Câble de gaz (à droite), commande de frein (à gauche). Il part du téton à
-    // mi-course, longe le longeron par l'extérieur sous la traverse avant, puis
-    // repasse par-dessus derrière la seconde traverse.
-    const bout = teton.clone().applyAxisAngle(V(0, 0, 1), repos - course / 2).add(axePedale);
-    const trajet = new THREE.CatmullRomCurve3([
-      V(bout.x, bout.y, cote * 0.238),
-      ...[[0.715, 0.114, 0.258], [0.68, 0.1, 0.283], [0.63, 0.075, 0.297], [0.58, 0.074, 0.297], [0.52, 0.074, 0.297], [0.46, 0.082, 0.295], [0.41, 0.104, 0.275], [0.36, 0.1, 0.25], [0.3, 0.0865, 0.243], [-0.05, 0.097, 0.25], [-0.3, 0.13, 0.27]].map(([x, y, z]) => V(x, y, cote * z)),
-    ]);
-    chassis.add(new THREE.Mesh(new THREE.TubeGeometry(trajet, 60, cote > 0 ? 0.0045 : 0.006, 6), cote > 0 ? matNoir : matAcier));
-    chassis.add(pedale, tube(V(0.76, 0.075, cote * 0.17), V(0.76, 0.075, cote * 0.27), 0.0085, matAcier, 14));
+    chassis.add(pedale);
     // `suivi` : la plante est plus loin du talon que le patin de son axe, mesurés
     // le long de la semelle ; le pied tourne donc un peu moins que la pédale.
     const suivi = (plante.x * Math.cos(PENTE) + plante.y * Math.sin(PENTE)) / 0.185;
@@ -557,14 +544,27 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   fusionner(casque);
   fusionner(hautDuCorps);
-  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes, ...deltoides, ...biellettes, ...pieds.map((p) => p.jambe), transmission.chaine.maillage]);
+  const animes = [...bras, ...avantBras, ...manchettes, ...coudes, ...deltoides, ...biellettes, ...pieds.map((p) => p.jambe), transmission.chaine.maillage];
+  fusionner(chassis, animes);
   fusionner(volant, [...mains, dalle]);
+  vieillir(groupe, chassis);
+
+  // Pièces du kart rangées pour la carte graphique (voir decoupe.js). Une pièce est hors
+  // champ si elle est sous le bord bas de la vue du pilote, marge comprise.
+  const [xOeil, yOeil] = cfg.camera.oeil;
+  const sousLeChamp = ([, , , x, y]) => y < yOeil - 0.06 - BAS_DU_CHAMP * (x - xOeil);
+  const entiers = new Set([...mains, ...manchettes, dalle, transmission.chaine.maillage]);
+  const aRanger = [];
+  chassis.traverse((o) => o.isMesh && !entiers.has(o) && aRanger.push(o));
+  for (const o of aRanger) alleger(o, o.parent === chassis && !animes.includes(o) ? sousLeChamp : null);
 
   chassis.traverse((o) => {
-    if (o.isMesh) o.castShadow = ombres;
+    if (o.isMesh) o.castShadow = ombres && o.userData.ombre !== 0 && o.material !== M.decor;
     // Dessiné avant le décor : ce que le kart cache n'est alors pas calculé.
     if (o.isMesh && !o.material.transparent) o.renderOrder = -2;
   });
+  // Le plus près de l'œil d'abord : volant, mains, bras et jambes cachent le reste.
+  for (const pres of [volant, ...animes]) pres.traverse((o) => o.renderOrder === -2 && (o.renderOrder = -3));
   // Petites pièces noyées dans l'ombre du châssis : inutile de les y dessiner.
   for (const piece of [transmission.pignon, transmission.chaine.maillage, levier, ...biellettes, ...pieds.map((p) => p.pedale)]) piece.traverse((o) => (o.castShadow = false));
 

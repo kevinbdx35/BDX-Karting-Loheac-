@@ -176,17 +176,27 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - Deuxième présentation refusée : deux roues dans l'herbe, frein gardé, demi-tour dès 40 km/h. Le pied simulé (clavier et tactile) lève maintenant quand l'arrière part : aide à la conduite assumée, absente de la physique. Troisième présentation validée, puis aide rendue progressive à la demande du critique, car elle faisait pulser le frein en virage sec. Contrepartie : jusqu'à 2 m de plus sur 32 en chicane à 61 km/h ; départs en bord de piste avec une roue dans l'herbe ramenés de 238 à 84 cas sur 426.
 - Connu : mordre l'herbe et garder le frein à 47 km/h et plus peut encore mettre en tête-à-queue, parfois même volant droit à 58 km/h ; volant droit, relâcher le frein le rattrape. En virage sec, la pression ondule encore un peu (0,39 au plus bas en chicane). Le bouton tactile ne permet pas de bloquer les roues.
 
+- Publié : commit `e38f69c`, vérifié sur le site public.
+
+### Campagne kart (0.6.0)
+
+- Nouveaux fichiers : `chassis.js` (cadre), `outils.js` (tubes, vis, projections), `decoupe.js` (rangement pour la carte graphique). Moteur, chaîne, roues, siège, volant, carrosserie et carénage refaits.
+- Dimensions choisies d'après les photos privées et le bon sens mécanique, pas relevées. Les graduations du réservoir sont estimées d'après sa forme. Les mots de l'habillage sont un choix de dessin.
+- Première présentation refusée, 82/100 : conduit d'air non raccordé, boîte à air enfoncée dans le capot, fil de bougie dans le vide, et 9,5 ms en Élevé. Deuxième présentation validée, 85/100.
+- GPU, version publique 0.5.50 → kart : Élevé 7,96 → 7,44 ms, Performance 7,47 → 7,09 ms, Ultra 10,83 → 10,01 ms. 84 maillages, dont 46 dessinés en vue cockpit ; 204 900 triangles, pilote compris.
+- Contrôle de `decoupe.js` par le critique : mêmes triangles et mêmes normales avec et sans rangement ; aucune pièce écartée à tort sur 35 vues.
+- Reste : flanc du baquet replié sur lui-même au pli assise/dossier (défaut ancien, hors de la vue cockpit), patte de boîte à air trop nue, usures en ruban coupées net, flancs de pneus tachetés, coutures du volant trop grosses. Proportions 14/20 : critère le plus faible.
+
 ## Priorités restantes
 
-1. Usure des plaques blanches et du numéro, des arêtes et du tour des vis.
-2. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide, langue légèrement ondulée.
-3. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
-4. Démarcation entre main et manchette ; câble de gaz à adoucir et à attacher.
-5. Casque et coutures, puis le kart de compétition.
+1. Posture des bras en vue cockpit, demandée par l'utilisateur. Mesuré en 0.6.0 : coude fléchi de 39° volant droit, 0° en butée, bras allongé de 58 à 62 cm.
+2. Pilote : corps d'une seule peau, gants, casque et bottines, en cours de validation.
+3. Finitions du kart listées ci-dessus, proportions en tête.
+4. Rendu : lumière, ombres, reflets ; puis le kart de compétition.
 
 ## Prochaine étape
 
-Campagnes regroupées, à la demande de l'utilisateur : pilote d'abord, puis kart, puis rendu. Plus de petits cycles esthétiques.
+Campagnes regroupées, à la demande de l'utilisateur : pilote et posture, puis finitions du kart, puis rendu.
 
 ## Références
 

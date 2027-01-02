@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.0 (2 janvier 2027)
+
+- Kart redessiné : châssis en tubes cintrés et soudés, moteur avec capot, lanceur, boîte à air et conduit, échappement sous tôle ajourée, frein hydraulique avec durite, baquet nervuré sur ses fixations.
+- Habillage orange, noir et blanc « BDX », « Karting » et « Lohéac » ; numéro cerné de blanc ; réservoir translucide gradué ; coutures au volant.
+- Usure placée là où elle se produit : arêtes, tour des vis, tubes écaillés par les gravillons.
+- Performances : le kart coûte moins cher à afficher qu'avant dans les trois profils. Les sommets communs ne sont calculés qu'une fois, et les pièces sous le champ du pilote ne sont plus dessinées depuis le cockpit.
+
 ## 0.5.50 (2 janvier 2027)
 
 - Freinage : l'essieu arrière tourne vraiment. Trop de frein le ralentit, puis le bloque, et il repart progressivement quand on relâche.

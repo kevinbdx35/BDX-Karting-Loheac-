@@ -1,16 +1,35 @@
-// Groupe motopropulseur du kart : petit 4 temps de location, échappement,
-// chaîne et frein. Formes génériques, sans reproduire un modèle précis.
+// Groupe motopropulseur du kart : petit 4 temps de location, échappement, chaîne et
+// frein hydraulique. Formes génériques, sans reproduire un modèle précis.
+//
+// Disposition d'après les photos de karts de location : vilebrequin en travers,
+// pignon côté siège et lanceur côté extérieur ; cylindre incliné vers l'avant ; capot
+// noir qui coiffe le bloc ; filtre à air en boîte, à l'arrière et à l'extérieur ;
+// silencieux derrière. Le carburant est dans le réservoir central (voir chassis.js).
 //
 // Repère du kart : x vers l'avant, y vers le haut, z vers la droite. Les pièces
 // fixes sont rendues à plat dans une liste : le modèle les réunit par matériau.
 // Les pièces tournantes sont à part, centrées sur leur axe.
 
 import * as THREE from "three";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { construireChaine } from "./chaine.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { ZONES } from "../render/grain.js";
+import { ruban } from "./carrosserie.js";
+import { V, boulon, cintrer, entre, profiler, rectangle, repere, soudure, souple, tole, tourner } from "./outils.js";
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const T = Math.PI * 2;
+const X_ = V(1, 0, 0);
+const Y_ = V(0, 1, 0);
+const Z_ = V(0, 0, 1);
+
+// Transmission au pas de 9,525 mm (chaîne courante des karts de location) : les rayons
+// découlent du pas et du nombre de dents.
+const PAS = 0.009525;
+const DENTS = [54, 20];
+const [RC, RP] = DENTS.map((n) => PAS / (2 * Math.sin(Math.PI / n)));
+const ZC = 0.235; // plan de la chaîne
+const ZF = -0.235; // plan du disque de frein
 
 // `essieu` : position en x de l'arbre arrière ; il tourne à 14 cm du sol.
 export function piecesMoteur(M, essieu) {
@@ -27,195 +46,468 @@ export function piecesMoteur(M, essieu) {
     pieces.push(m);
     return m;
   };
-  const surArbre = (geo, mat, z, x = 0, y = 0) => arbre.add(creer(geo, mat, x, y, z));
-  const moulee = (l, h, p, r) => new RoundedBoxGeometry(l, h, p, 2, r);
-  // Cylindre d'axe z (pièces tournantes) ou pièce de révolution d'axe z.
+  const surArbre = (geo, mat, z = 0) => arbre.add(creer(geo, mat, 0, 0, z));
+  const moulee = (l, h, p, r, n = 1) => new RoundedBoxGeometry(l, h, p, n, r);
+  const visser = (x, y, z, n, r = 0.0055, options) => poser(boulon(V(x, y, z), n, r, options), M.acier);
   const rond = (r, e, n = 20) => new THREE.CylinderGeometry(r, r, e, n).rotateX(Math.PI / 2);
-  // Profils donnés du centre vers le bord, retournés pour que la face regarde
-  // vers l'extérieur.
-  const tour = (profil, n = 24) => new THREE.LatheGeometry([...profil].reverse().map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(Math.PI / 2);
-  // Tube d'acier tendu entre deux points.
-  const tige = (a, b, r) => {
-    const l = V(0, 0, 0).subVectors(b, a);
-    const m = poser(new THREE.CylinderGeometry(r, r, l.length(), 12), M.acier);
-    m.position.copy(a).addScaledVector(l, 0.5);
-    m.quaternion.setFromUnitVectors(V(0, 1, 0), l.normalize());
-  };
-  const conduit = (points, r, n = 20, cotes = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), n, r, cotes);
 
-  // Bloc : carter en aluminium sur sa platine, couvercle latéral boulonné.
   const X = -0.3;
   const Z = 0.375;
-  poser(moulee(0.235, 0.014, 0.17, 0.005), M.acier, X + 0.0175, 0.092, Z); // s'arrête avant le palier
-  poser(moulee(0.2, 0.125, 0.15, 0.022), M.fonte, X, 0.16, Z);
-  poser(tour([[0.001, 0.03], [0.05, 0.03], [0.062, 0.022], [0.066, 0]]), M.fonte, X - 0.02, 0.155, Z - 0.1).rotation.y = Math.PI;
-  for (let k = 0; k < 6; k++) poser(rond(0.006, 0.008, 6), M.acier, X - 0.02 + 0.055 * Math.cos((k / 6) * T), 0.155 + 0.055 * Math.sin((k / 6) * T), Z - 0.122);
-  poser(new THREE.CylinderGeometry(0.011, 0.011, 0.02, 8), M.carrosserie, X + 0.085, 0.228, Z - 0.03); // jauge d'huile
+
+  // Platine : tôle épaisse posée sur le longeron et sur le tube du berceau (voir
+  // chassis.js), serrée par quatre vis ; les lumières servent à tendre la chaîne. Elle
+  // s'arrête avant le palier.
+  {
+    const ou = [-0.092, 0.092].flatMap((x) => [-0.058, 0.064].map((z) => [x, z]));
+    poser(tole(rectangle(0.238, 0.194), 0.008, ou.map(([x, z]) => [x + 0.013, -z, 0.0052]), 0.014).rotateX(-Math.PI / 2), M.acier, -0.279, 0.092, 0.361);
+    for (const [x, z] of ou) visser(-0.279 + x, 0.1125, Z + z, Y_, 0.0062, { rondelle: 0.0095, filet: 0.004 });
+  }
+
+  // Carter en aluminium coulé : semelle bridée, cuve nervurée, plan de joint boulonné.
+  const crank = V(X + 0.01, 0.15, Z);
+  poser(moulee(0.222, 0.014, 0.16, 0.005), M.fonte, X, 0.1055, Z);
+  poser(moulee(0.196, 0.118, 0.142, 0.024, 3), M.fonte, X, 0.164, Z);
+  poser(moulee(0.204, 0.126, 0.011, 0.005), M.fonte, X, 0.163, Z - 0.056); // plan de joint
+  for (let k = 0; k < 5; k++) {
+    const dx = -0.072 + k * 0.036;
+    poser(moulee(0.0055, 0.086, 0.15, 0.002, 1), M.fonte, X + dx, 0.153, Z);
+  }
+  for (const dx of [-0.092, 0.092]) for (const y of [0.112, 0.16, 0.208]) visser(X + dx, y, Z - 0.0615, Z_.clone().negate(), 0.0048);
+  // Couvercle côté chaîne, avec le nez de vilebrequin et sa couronne de vis.
+  poser(tourner([[0.066, 0], [0.0655, 0.014], [0.06, 0.02], [0.034, 0.022], [0.029, 0.031], [0.0175, 0.031]], 36).rotateX(Math.PI), M.fonte, crank.x, crank.y, Z - 0.061);
+  for (let k = 0; k < 7; k++) visser(crank.x + 0.0575 * Math.cos((k / 7) * T + 0.2), crank.y + 0.0575 * Math.sin((k / 7) * T + 0.2), Z - 0.0795, Z_.clone().negate(), 0.0044);
+  // Bouchon de remplissage d'huile incliné, et vis de vidange.
+  poser(entre(V(X + 0.085, 0.125, Z + 0.045), V(X + 0.116, 0.142, Z + 0.045), 0.012, 16), M.fonte);
+  poser(entre(V(X + 0.114, 0.141, Z + 0.045), V(X + 0.126, 0.1475, Z + 0.045), 0.0155, 10), M.carrosserie);
+  poser(moulee(0.006, 0.02, 0.005, 0.002), M.carrosserie, X + 0.128, 0.149, Z + 0.045).rotation.z = 0.5;
+  visser(X + 0.098, 0.1195, Z - 0.03, X_, 0.0068);
 
   // Cylindre incliné vers l'avant : ailettes, culasse, cache-culbuteurs, bougie.
   const pente = -0.44;
-  const base = V(X + 0.03, 0.2, Z);
-  const axe = V(0, 1, 0).applyAxisAngle(V(0, 0, 1), pente);
-  const surAxe = (geo, mat, h, z = 0) => {
+  const base = V(X + 0.025, 0.182, Z);
+  const axe = V(0, 1, 0).applyAxisAngle(Z_, pente);
+  const avant = V(Math.cos(pente), Math.sin(pente), 0);
+  const surAxe = (geo, mat, h, d = 0, z = 0) => {
     const m = poser(geo, mat);
-    m.position.copy(base).addScaledVector(axe, h);
+    m.position.copy(base).addScaledVector(axe, h).addScaledVector(avant, d);
     m.position.z += z;
     m.rotation.z = pente;
     return m;
   };
-  surAxe(new THREE.CylinderGeometry(0.043, 0.047, 0.14, 16), M.moteur, 0.06);
-  for (let k = 0; k < 8; k++) surAxe(moulee(0.128 - 0.01 * Math.abs(k - 5) * 0.5, 0.0045, 0.142, 0.0022), M.fonte, 0.026 + k * 0.0125);
-  surAxe(moulee(0.1, 0.034, 0.118, 0.012), M.moteur, 0.137);
+  surAxe(new THREE.CylinderGeometry(0.041, 0.046, 0.12, 20), M.moteur, 0.055);
+  for (let k = 0; k < 10; k++) surAxe(moulee(0.122 - 0.0035 * Math.abs(k - 6), 0.0034, 0.136 - 0.002 * Math.abs(k - 6), 0.0016, 1), M.fonte, 0.026 + k * 0.0092);
+  surAxe(moulee(0.1, 0.012, 0.118, 0.005), M.fonte, 0.118);
+  surAxe(moulee(0.094, 0.03, 0.108, 0.013, 3), M.moteur, 0.134);
   for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const v = surAxe(new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 6), M.acier, 0.155, dz * 0.045);
-    v.position.addScaledVector(V(Math.cos(pente), Math.sin(pente), 0), dx * 0.037);
+    const v = surAxe(boulon(V(0, 0, 0), Y_, 0.005), M.acier, 0.1235, dx * 0.0455, dz * 0.0525);
+    v.position.addScaledVector(axe, 0.0005);
   }
-  poser(conduit([V(-0.185, 0.3, Z - 0.055), V(-0.165, 0.335, Z - 0.075), V(-0.24, 0.35, Z - 0.085), V(-0.33, 0.27, Z - 0.085)], 0.0038, 18, 6), M.plastique); // fil de bougie
-  poser(new THREE.SphereGeometry(0.011, 8, 6), M.plastique, -0.186, 0.298, Z - 0.055);
+  // Bougie à l'avant de la culasse, son antiparasite et le fil qui va à la bobine.
+  const bougie = base.clone().addScaledVector(axe, 0.108).addScaledVector(avant, 0.05).add(V(0, 0, -0.03));
+  const nez = avant.clone().multiplyScalar(0.8).addScaledVector(axe, 0.6).normalize();
+  poser(entre(bougie, bougie.clone().addScaledVector(nez, 0.016), 0.0085, 6), M.acier);
+  poser(entre(bougie.clone().addScaledVector(nez, 0.012), bougie.clone().addScaledVector(nez, 0.044), 0.0088, 12, 0.007), M.plastique);
+  const fil = bougie.clone().addScaledVector(nez, 0.036);
+  // Bobine d'allumage vissée au bord de la volute : noyau de tôles, corps moulé et
+  // cheminée où le fil est enfoncé. Il passe au-dessus de la pipe du carburateur.
+  const bobine = V(-0.181, 0.193, Z + 0.071);
+  poser(moulee(0.042, 0.011, 0.013, 0.0015), M.acier, bobine.x, bobine.y, bobine.z);
+  poser(moulee(0.027, 0.032, 0.023, 0.005, 2), M.plastique, bobine.x + 0.002, bobine.y, bobine.z);
+  for (const dx of [-0.017, 0.0178]) visser(bobine.x + dx, bobine.y, bobine.z + 0.0063, Z_, 0.0036, { rondelle: 0 });
+  poser(tourner([[0.0075, 0], [0.0068, 0.012], [0.0048, 0.018], [0.0036, 0.018]], 12).rotateX(-Math.PI / 2), M.plastique, bobine.x + 0.003, bobine.y + 0.014, bobine.z);
+  poser(profiler(souple([fil, fil.clone().add(V(0.009, 0.006, 0.016)), [-0.15, 0.266, Z + 0.038], [-0.167, 0.255, Z + 0.06], [bobine.x + 0.003, bobine.y + 0.04, bobine.z], [bobine.x + 0.003, bobine.y + 0.016, bobine.z]], 30), 0.0034, 7), M.plastique);
 
-  // Ventilateur et lanceur, côté extérieur : carter coloré, grille, poignée.
-  const zl = Z + 0.078;
-  poser(tour([[0.001, 0.03], [0.05, 0.03], [0.052, 0.024], [0.078, 0.02], [0.09, 0.008], [0.092, -0.012]], 28), M.carrosserie, X, 0.185, zl);
-  poser(rond(0.047, 0.004), M.plastique, X, 0.185, zl + 0.031);
-  for (const r of [0.018, 0.031, 0.044]) poser(new THREE.TorusGeometry(r, 0.0022, 5, 22), M.acier, X, 0.185, zl + 0.034);
-  for (let k = 0; k < 10; k++) {
-    const fente = poser(moulee(0.022, 0.006, 0.004, 0.0018), M.plastique, X + 0.066 * Math.cos((k / 10) * T), 0.185 + 0.066 * Math.sin((k / 10) * T), zl + 0.022);
-    fente.rotation.z = (k / 10) * T;
+  // Ventilateur et lanceur, côté extérieur : volute qui guide l'air vers le cylindre,
+  // cloche fendue du lanceur, poignée au bout de sa corde.
+  const zl = Z + 0.068;
+  const cl = [X, 0.19];
+  {
+    const volute = new THREE.Shape();
+    volute.absarc(0, 0, 0.096, Math.PI * 0.62, Math.PI * 1.97, false);
+    volute.lineTo(0.118, 0.04);
+    volute.quadraticCurveTo(0.122, 0.096, 0.088, 0.108);
+    volute.lineTo(0.0, 0.103);
+    poser(toCreasedNormals(new THREE.ExtrudeGeometry(volute, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.007, bevelOffset: -0.007, bevelSegments: 2, curveSegments: 20 }), 0.7), M.moteur, cl[0], cl[1], zl - 0.02);
+    poser(tourner([[0.08, 0], [0.08, 0.005], [0.077, 0.01], [0.064, 0.0165], [0.054, 0.0235], [0.046, 0.025], [0.045, 0.0225], [0.018, 0.0225], [0.016, 0.0255], [0, 0.0262]], 44), M.carrosserie, cl[0], cl[1], zl + 0.012);
+    // Fentes d'aspiration, en creux apparent, et étoile de la cloche.
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * T;
+      const f = poser(moulee(0.019, 0.0062, 0.005, 0.0022), M.plastique, cl[0] + 0.0665 * Math.cos(a), cl[1] + 0.0665 * Math.sin(a), zl + 0.0255);
+      f.rotation.set(0, 0, a);
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * T + 0.2;
+      const f = poser(moulee(0.021, 0.0075, 0.003, 0.0014, 1), M.plastique, cl[0] + 0.0315 * Math.cos(a), cl[1] + 0.0315 * Math.sin(a), zl + 0.0343);
+      f.rotation.set(0, 0, a);
+    }
+    for (const a of [0.9, 3, 5.1]) visser(cl[0] + 0.0845 * Math.cos(a), cl[1] + 0.0845 * Math.sin(a), zl + 0.013, Z_, 0.0046);
+    const corde = V(cl[0] + 0.071, cl[1] + 0.052, zl + 0.016);
+    poser(entre(corde, corde.clone().add(V(0.016, 0.012, 0.001)), 0.0062, 12), M.plastique);
+    const poignee = poser(new THREE.CapsuleGeometry(0.0072, 0.036, 4, 12), M.plastique, corde.x + 0.02, corde.y + 0.016, zl + 0.017);
+    poignee.rotation.set(0, 0, 0.64);
   }
-  poser(moulee(0.05, 0.014, 0.016, 0.006), M.plastique, X + 0.07, 0.262, zl + 0.012).rotation.z = -0.6;
 
-  // Réservoir du moteur, bouchon, et pattes qui le tiennent.
-  poser(moulee(0.2, 0.082, 0.165, 0.032), M.plastique, X - 0.085, 0.365, Z + 0.005);
-  poser(moulee(0.206, 0.007, 0.171, 0.003), M.plastique, X - 0.085, 0.362, Z + 0.005); // joint des deux coques
-  poser(new THREE.CylinderGeometry(0.021, 0.023, 0.018, 12), M.carrosserie, X - 0.12, 0.413, Z + 0.02);
-  // Devant, posées sur le carter ; derrière, boulonnées à sa face arrière. Elles
-  // laissent passer le coude d'échappement.
-  for (const dz of [-0.01, 0.05]) {
-    poser(moulee(0.012, 0.115, 0.018, 0.004), M.moteur, X - 0.045, 0.275, Z + dz);
-    poser(moulee(0.008, 0.16, 0.022, 0.003), M.moteur, X - 0.104, 0.25, Z + dz);
-    poser(new THREE.CylinderGeometry(0.0058, 0.0058, 0.007, 6).rotateZ(Math.PI / 2), M.acier, X - 0.111, 0.186, Z + dz);
+  // Admission : carburateur devant le cylindre, côté extérieur, avec sa cuve, sa pipe
+  // et le levier que tire le câble de gaz.
+  const carbu = V(-0.168, 0.225, Z + 0.034);
+  poser(entre(V(-0.21, 0.235, Z + 0.034), V(-0.142, 0.222, Z + 0.034), 0.0165, 18), M.fonte);
+  poser(moulee(0.036, 0.034, 0.04, 0.007), M.fonte, carbu.x, carbu.y, carbu.z);
+  poser(tourner([[0.0165, 0], [0.0165, 0.02], [0.013, 0.027], [0, 0.027]], 20).rotateX(Math.PI / 2), M.acier, carbu.x, carbu.y - 0.014, carbu.z);
+  visser(carbu.x, carbu.y - 0.041, carbu.z, Y_.clone().negate(), 0.0045);
+  poser(tole([[-0.006, -0.006], [0.006, -0.006], [0.0045, 0.028], [-0.0045, 0.028]], 0.0022, [[0, 0.022, 0.0016]], 0.003).rotateY(-Math.PI / 2), M.acier, carbu.x + 0.004, carbu.y + 0.016, carbu.z - 0.014);
+  // Conduit d'air souple, annelé : il contourne la volute, passe le bord du capot et
+  // s'emmanche sur l'embase de la boîte à air.
+  const boite = V(-0.4, 0.4415, 0.436);
+  const air = souple([[-0.142, 0.222, Z + 0.034], [-0.118, 0.238, Z + 0.04], [-0.122, 0.285, Z + 0.06], [-0.165, 0.322, Z + 0.088], [-0.222, 0.362, Z + 0.099], [-0.266, 0.404, Z + 0.093], [boite.x + 0.082, boite.y - 0.01, boite.z], [boite.x + 0.05, boite.y - 0.01, boite.z]], 52);
+  poser(profiler(air, 0.0165, 12), M.plastique);
+  const entree = air.findIndex((q, k) => k > 30 && q.x < boite.x + 0.083); // bout du conduit sur l'embase
+  for (let k = 3; k < entree - 2; k += 2.5) {
+    const t = air[Math.floor(k) + 1].clone().sub(air[Math.floor(k) - 1]);
+    const anneau = poser(new THREE.TorusGeometry(0.0168, 0.0019, 4, 12), M.plastique);
+    anneau.position.copy(air[Math.floor(k)]);
+    anneau.quaternion.setFromUnitVectors(Z_, t.normalize());
+  }
+  for (const k of [1, entree - 1]) {
+    const collier = poser(rond(0.0187, 0.007, 20), M.acier);
+    collier.position.copy(air[k]);
+    collier.quaternion.setFromUnitVectors(Z_, air[k + 1].clone().sub(air[k - 1]).normalize());
+  }
+  // Embase moulée, à bride vissée sur la face avant de la boîte.
+  {
+    const face = V(boite.x + 0.0585, boite.y - 0.01, boite.z);
+    poser(tourner([[0.0265, 0], [0.0265, 0.0035], [0.0215, 0.005], [0.0205, 0.02], [0.0192, 0.0215], [0.0165, 0.0215]], 22).applyMatrix4(repere(face, X_)), M.plastique);
+    for (const a of [0.9, 2.24, 4.04, 5.38]) poser(boulon(face.clone().add(V(0.0032, Math.sin(a) * 0.0237, Math.cos(a) * 0.0237)), X_, 0.0024, { rondelle: 0 }), M.acier);
   }
 
-  // Admission : carburateur, filtre à air nervuré.
-  poser(rond(0.019, 0.05, 12), M.fonte, -0.17, 0.235, Z + 0.06);
-  poser(moulee(0.085, 0.1, 0.115, 0.018), M.plastique, -0.13, 0.285, Z + 0.035);
-  for (let k = 0; k < 5; k++) poser(moulee(0.006, 0.075, 0.1, 0.0025), M.plastique, -0.156 + k * 0.013, 0.298, Z + 0.035).scale.y = 1.25;
-  poser(new THREE.CylinderGeometry(0.009, 0.012, 0.014, 8), M.acier, -0.13, 0.342, Z + 0.035);
+  // Boîte à air : couvercle emboîté, clavettes et écrou à oreilles. Elle est au-dessus du
+  // capot, sans le toucher, sur une patte pliée qui monte derrière lui depuis le carter.
+  poser(moulee(0.118, 0.056, 0.104, 0.012, 2), M.plastique, boite.x, boite.y - 0.011, boite.z);
+  {
+    const [x0, x1, y0, y1, e, large] = [-0.395, -0.4905, 0.2, boite.y - 0.0395, 0.0035, 0.052];
+    const z = 0.412;
+    poser(tole([[x0, y0], [x0, y0 + e], [x1 + e, y0 + e], [x1 + e, y1 - e], [boite.x + 0.046, y1 - e], [boite.x + 0.046, y1], [x1, y1], [x1, y0]], large, [], 0.002).translate(0, 0, z), M.acier);
+    poser(tole(rectangle(large, 0.03), e, [], 0.004).rotateY(-Math.PI / 2).translate(-0.3985, y0 - 0.0115, z + large / 2), M.acier);
+    for (const dz of [0.01, 0.036]) {
+      visser(-0.402, y0 - 0.014, z + dz, X_.clone().negate(), 0.0054);
+      visser(boite.x - 0.03, y1 - e, z + dz, Y_.clone().negate(), 0.0045, { filet: 0.002 });
+    }
+    // Silentblocs entre la patte et la boîte.
+    for (const dx of [-0.03, 0.03]) poser(new THREE.CylinderGeometry(0.0085, 0.0085, 0.004, 14), M.plastique, boite.x + dx, y1 + 0.0005, boite.z);
+  }
+  poser(moulee(0.126, 0.036, 0.112, 0.014, 2), M.plastique, boite.x, boite.y + 0.027, boite.z);
+  for (const dz of [-0.026, 0, 0.026]) poser(moulee(0.088, 0.005, 0.007, 0.0022), M.plastique, boite.x, boite.y + 0.0465, boite.z + dz);
+  visser(boite.x, boite.y + 0.046, boite.z + 0.013, Y_, 0.007, { rondelle: 0.012, filet: 0.008 });
+  for (const s of [-1, 1]) poser(moulee(0.016, 0.03, 0.004, 0.0015), M.acier, boite.x + s * 0.03, boite.y + 0.006, boite.z + 0.0555);
 
-  // Échappement : coude, pot aux bouts bombés cerclé de deux colliers, sortie.
-  poser(conduit([V(-0.3, 0.27, Z - 0.05), V(-0.36, 0.285, Z - 0.065), V(-0.45, 0.275, Z - 0.05), V(-0.52, 0.29, Z - 0.02)], 0.0135, 22), M.echappement);
+  // Capot : coque noire galbée qui coiffe le bloc, ouverte dessous, avec deux bossages
+  // de fixation, un bandeau de couleur et des ouïes sur les flancs.
+  const capot = { c: V(-0.318, 0.296, 0.363), a: 0.158, h: 0.088, b: 0.089, n: 4.2, pente: -0.075 };
+  {
+    const { c, a, h, b, n } = capot;
+    const s = (v) => Math.sign(v) * Math.abs(v) ** (2 / n);
+    // Point de la coque : `az` fait le tour, `el` monte du bord au sommet.
+    const place = (az, el, e = 0) => {
+      const ce = s(Math.cos(el));
+      const [x, y, z] = [(a + e) * ce * s(Math.cos(az)), (h + e) * s(Math.sin(el)), (b + e) * ce * s(Math.sin(az))];
+      return V(x, y - 0.05 * Math.max(0, x / a) ** 2, z).applyAxisAngle(Z_, capot.pente).add(c);
+    };
+    const nappe = (azs, els, e, dehors = 1) => {
+      const pos = [];
+      const idx = [];
+      const m = azs.length;
+      els.forEach((el, j) => azs.forEach((az, i) => {
+        // Sous le bord, la jupe descend tout droit.
+        const p = el >= 0 ? place(az, el, e) : place(az, 0, e).add(V(0, el, 0));
+        pos.push(p.x, p.y, p.z);
+        if (i && j) {
+          const k = j * m + i;
+          const [q, r] = dehors > 0 ? [k - m, k - 1] : [k - 1, k - m];
+          idx.push(k - m - 1, r, q, q, r, k);
+        }
+      }));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+    // Angles resserrés dans les coins de la forme carrée.
+    const azs = Array.from({ length: 45 }, (_, i) => (i / 44) * T);
+    const els = [-0.022, 0, 0.04, 0.12, 0.25, 0.42, 0.6, 0.78, 0.95, 1.12, 1.32, 1.5, Math.PI / 2];
+    poser(nappe(azs, els, 0), M.baquet);
+    poser(nappe(azs, [-0.022, 0, 0.3, 0.8], -0.004, -1), M.plastique);
+    // Ourlet du bord.
+    poser(profiler(azs.slice(0, -1).map((az) => place(az, 0).add(V(0, -0.022, 0))), 0.0032, 8, { boucle: true }), M.baquet);
+    // Hauteur du dessus à l'aplomb d'un point, pour y poser les détails.
+    const dessus = (x, z) => {
+      const [u, w] = [Math.abs(x / a), Math.abs(z / b)];
+      const y = h * Math.max(0, 1 - u ** n - w ** n) ** (1 / n) - 0.05 * Math.max(0, x / a) ** 2;
+      return V(x, y, z).applyAxisAngle(Z_, capot.pente).add(c);
+    };
+    const normale = (x, z) => dessus(x, z + 0.004).sub(dessus(x, z)).cross(dessus(x + 0.004, z).sub(dessus(x, z))).normalize();
+    for (const [x, z] of [[-0.02, 0.05], [0.095, -0.045], [0.095, 0.05], [-0.11, -0.05]]) {
+      const [p, k] = [dessus(x, z), normale(x, z)];
+      poser(tourner([[0.0155, -0.006], [0.0145, 0.002], [0.0125, 0.0036], [0.0085, 0.0036], [0.008, 0.001]], 22).applyMatrix4(repere(p, k)), M.baquet);
+      poser(boulon(p.clone().addScaledVector(k, 0.001), k, 0.0052, { rondelle: 0.0078 }), M.acier);
+    }
+    // Nappe plaquée sur le dessus, entre deux abscisses et deux cotes.
+    const plaquer = (x0, x1, z0, z1, e, nx, nz, biais = 0) => {
+      const g = new THREE.PlaneGeometry(1, 1, nx, nz);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const [u, w] = [p.getX(i) + 0.5, 0.5 - p.getY(i)];
+        const z = THREE.MathUtils.lerp(z0, z1, w);
+        const x = THREE.MathUtils.lerp(x0, x1, u) + biais * (w - 0.5);
+        const q = dessus(x, z).addScaledVector(normale(x, z), e);
+        p.setXYZ(i, q.x, q.y, q.z);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    poser(plaquer(0.028, 0.072, -0.083, 0.083, 0.0012, 5, 22, 0.02), M.carrosserie);
+    poser(plaquer(0.08, 0.086, -0.082, 0.082, 0.0012, 1, 22, 0.02), M.carrosserie);
+    const etiquette = plaquer(-0.006, 0.018, -0.07, 0.006, 0.0012, 2, 8, 0.02);
+    const [zx, zy, zw, zh] = ZONES.etiquette;
+    const uv = etiquette.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const [u, w] = [uv.getX(i), uv.getY(i)];
+      uv.setXY(i, (zx + (1 - w) * zw) / 1024, 1 - (zy + (1 - u) * zh) / 1024);
+    }
+    poser(etiquette, M.decor);
+    // Usure aux coins du capot, là où l'on pose la main et le genou.
+    for (const [a0, a1, depart] of [[0.35, 1.35, 0.1], [1.8, 2.75, 0.7], [3.5, 4.4, 1.3]]) {
+      const tour = Array.from({ length: 9 }, (_, i) => a0 + ((a1 - a0) * i) / 8);
+      poser(ruban([0.36, 0.5, 0.64].map((el) => tour.map((az) => place(az, el, 0.0009).toArray())), { depart }), M.decor);
+    }
+    // Ouïes des flancs et de l'arrière.
+    for (const c2 of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const x = -0.105 + k * 0.026;
+      const p = V(x, 0.014, c2 * (b * (1 - Math.abs(x / a) ** n) ** (1 / n) + 0.0002)).applyAxisAngle(Z_, capot.pente).add(c);
+      poser(moulee(0.009, 0.04, 0.0036, 0.0016), M.plastique, p.x, p.y, p.z).rotation.z = -0.3;
+    }
+  }
+  // Équerre qui porte l'arrière du capot depuis le carter.
+  poser(profiler(cintrer([[-0.395, 0.2, 0.33], [-0.415, 0.215, 0.33], [-0.415, 0.345, 0.33]], 0.02), 0.0055, 9), M.acier);
+  visser(-0.3985, 0.2, 0.33, X_.clone().negate(), 0.0056);
+
+  // Échappement : bride deux vis, coude, silencieux cerclé sous son écran pare-chaleur.
+  const zs = Z - 0.02;
+  const coude = souple([[-0.262, 0.262, Z - 0.056], [-0.3, 0.272, Z - 0.072], [-0.37, 0.27, Z - 0.066], [-0.45, 0.276, Z - 0.04], [-0.52, 0.289, zs]], 26);
+  poser(profiler(coude, 0.0135, 16), M.echappement);
+  const bride = poser(tole([[-0.028, -0.013], [0.028, -0.013], [0.028, 0.013], [-0.028, 0.013]], 0.007, [[-0.02, 0, 0.003], [0.02, 0, 0.003]], 0.012), M.acier);
+  bride.position.copy(coude[3]);
+  bride.quaternion.setFromUnitVectors(Z_, coude[4].clone().sub(coude[2]).normalize());
   const long = 0.2;
-  const pot = [[0.001, 0], [0.024, 0.003], [0.04, 0.014], [0.044, 0.028], [0.044, long - 0.028], [0.04, long - 0.014], [0.024, long - 0.003], [0.001, long]];
-  const corps = poser(new THREE.LatheGeometry(pot.map(([r, y]) => new THREE.Vector2(r, y)), 32), M.echappement, -0.5, 0.29, Z - 0.02);
-  corps.rotation.z = Math.PI / 2 + 0.06;
+  const incl = 0.06;
+  const surPot = (d, e = 0) => V(-0.5 - d * Math.cos(incl), 0.29 - d * Math.sin(incl) + e, zs);
+  const pot = [[0.001, 0], [0.022, 0.002], [0.04, 0.01], [0.0452, 0.014], [0.0462, 0.017], [0.0452, 0.02], [0.044, 0.022], [0.044, 0.096], [0.0448, 0.0985], [0.044, 0.101], [0.044, long - 0.022], [0.0452, long - 0.02], [0.0462, long - 0.017], [0.0452, long - 0.014], [0.04, long - 0.01], [0.022, long - 0.002], [0.001, long]];
+  const corps = poser(new THREE.LatheGeometry(pot.map(([r, y]) => new THREE.Vector2(r, y)), 36), M.echappement);
+  corps.position.copy(surPot(0));
+  corps.rotation.z = Math.PI / 2 + incl;
+  // Écran pare-chaleur : tôle cintrée au-dessus du pot, à cinq fentes, sur entretoises.
+  {
+    const r = 0.0535;
+    const arc = (d, a, rr) => surPot(d).add(V(0, Math.cos(a) * rr, Math.sin(a) * rr));
+    const grille = (rr, sens) => {
+      const [nd, na] = [8, 14];
+      const pos = [];
+      const idx = [];
+      for (let i = 0; i <= nd; i++) for (let j = 0; j <= na; j++) {
+        const p = arc(0.03 + (i / nd) * 0.14, -1.15 + (j / na) * 2.3, rr);
+        pos.push(p.x, p.y, p.z);
+        if (i && j) {
+          const k = i * (na + 1) + j;
+          const [q, s] = sens > 0 ? [k - na - 1, k - 1] : [k - 1, k - na - 1];
+          idx.push(k - na - 2, q, s, s, q, k);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+    poser(grille(r, -1), M.acier);
+    poser(grille(r - 0.0012, 1), M.echappement);
+    for (const d of [0.055, 0.0775, 0.1, 0.1225, 0.145]) for (const a of [-0.52, 0, 0.52]) {
+      const f = poser(moulee(0.006, 0.0016, 0.017, 0.0007, 1), M.plastique);
+      f.position.copy(arc(d, a, r));
+      f.rotation.set(a, 0, incl);
+    }
+    for (const d of [0.04, 0.16]) for (const a of [-1, 1]) poser(boulon(arc(d, a, r), V(0, Math.cos(a), Math.sin(a)), 0.0042), M.acier);
+  }
   for (const d of [0.045, 0.155]) {
-    const collier = poser(new THREE.CylinderGeometry(0.0458, 0.0458, 0.011, 32), M.acier, -0.5 - d * Math.cos(0.06), 0.29 - d * Math.sin(0.06), Z - 0.02);
-    collier.rotation.z = Math.PI / 2 + 0.06;
-    poser(moulee(0.01, 0.11, 0.02, 0.003), M.acier, -0.5 - d, 0.215, Z - 0.02);
-    poser(rond(0.006, 0.03, 6), M.moteur, -0.5 - d, 0.17, Z - 0.02);
+    const collier = poser(new THREE.CylinderGeometry(0.0458, 0.0458, 0.011, 36), M.acier);
+    collier.position.copy(surPot(d));
+    collier.rotation.z = Math.PI / 2 + incl;
+    poser(tole([[-0.01, -0.05], [0.01, -0.05], [0.013, 0.03], [-0.013, 0.03]], 0.0045, [], 0.004).rotateY(Math.PI / 2), M.acier, -0.5 - d - 0.002, 0.2155, zs);
+    visser(-0.5 - d + 0.0025, 0.178, zs, X_, 0.0054, { filet: 0.003 });
   }
   // Berceau du silencieux : un rail sous les deux colliers, porté par le longeron.
-  tige(V(-0.53, 0.17, Z - 0.02), V(-0.672, 0.17, Z - 0.02), 0.008);
-  for (const x of [-0.605, -0.655]) tige(V(x, 0.08, 0.27), V(x, 0.17, Z - 0.02), 0.008);
-  poser(conduit([V(-0.69, 0.279, Z - 0.02), V(-0.725, 0.275, Z - 0.02), V(-0.755, 0.258, Z - 0.012)], 0.0125, 10), M.echappement);
-  poser(new THREE.CircleGeometry(0.0105, 10).rotateY(-Math.PI / 2), M.plastique, -0.7552, 0.258, Z - 0.012);
+  const rail = [V(-0.53, 0.17, zs), V(-0.672, 0.17, zs)];
+  poser(entre(...rail, 0.008), M.cadre);
+  for (const x of [-0.57, -0.63]) {
+    const [p, q] = [V(x, 0.075, 0.27), V(x, 0.17, zs)];
+    poser(entre(p, q, 0.008), M.cadre);
+    poser(soudure(p, q, 0.008, p, X_, 0.017, 0.0022), M.cadre);
+    poser(soudure(q, p, 0.008, q, X_, 0.008, 0.002), M.cadre);
+  }
+  const sortie = cintrer([surPot(long - 0.004), surPot(long + 0.026), V(-0.757, 0.256, zs + 0.006)], 0.03, 7);
+  poser(profiler(sortie, 0.0125, 16), M.echappement);
+  const dir = sortie.at(-1).clone().sub(sortie.at(-2)).normalize();
+  poser(new THREE.CircleGeometry(0.0108, 16), M.plastique).applyMatrix4(repere(sortie.at(-1).clone().addScaledVector(dir, 0.0004), dir));
+  poser(new THREE.TorusGeometry(0.0118, 0.0013, 6, 20), M.echappement).applyMatrix4(repere(sortie.at(-1), dir));
 
-  // Transmission : pignon, couronne dentée, chaîne, protège-chaîne.
-  // Dans l'espace entre le siège et le longeron droit.
-  const zc = 0.235;
-  const roueDentee = (dents, r, trous, e) => {
+  // Transmission : pignon, couronne dentée, chaîne, protège-chaîne, dans l'espace
+  // entre le siège et le longeron droit.
+  const roueDentee = (dents, r, { trous = 0, alesage = 0, e = 0.0052 }) => {
     const s = new THREE.Shape();
-    for (let k = 0; k < dents * 4; k++) {
-      const a = (k / (dents * 4)) * T;
-      const R = k % 4 < 2 ? r + 0.004 : r - 0.003;
-      if (k) s.lineTo(Math.cos(a) * R, Math.sin(a) * R);
-      else s.moveTo(R, 0);
+    const pas = T / dents;
+    for (let k = 0; k < dents; k++) {
+      // Fond rond où se loge le rouleau, dent en ogive.
+      for (const [f, dr] of [[-0.5, -0.0026], [-0.3, -0.0012], [-0.14, 0.0022], [0, 0.0034], [0.14, 0.0022], [0.3, -0.0012]]) {
+        const [x, y] = [Math.cos((k + f) * pas) * (r + dr), Math.sin((k + f) * pas) * (r + dr)];
+        if (k || f > -0.5) s.lineTo(x, y);
+        else s.moveTo(x, y);
+      }
     }
     for (let k = 0; k < trous; k++) {
       const a = (k / trous) * T;
-      s.holes.push(new THREE.Path().absarc(Math.cos(a) * r * 0.64, Math.sin(a) * r * 0.64, r * 0.2, 0, T, true));
+      s.holes.push(new THREE.Path().absarc(Math.cos(a) * r * 0.67, Math.sin(a) * r * 0.67, r * 0.17, 0, T, true));
     }
-    return new THREE.ExtrudeGeometry(s, { depth: e, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -e / 2);
+    if (alesage) s.holes.push(new THREE.Path().absarc(0, 0, alesage, 0, T, true));
+    return new THREE.ExtrudeGeometry(s, { depth: e, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -e / 2);
   };
-  const rc = 0.082;
-  const rp = 0.03;
-  const xp = X + 0.01;
-  const yp = 0.15;
-  const dents = [38, 13];
+  const xp = crank.x;
+  const yp = crank.y;
   arbre.position.set(essieu, 0.14, 0);
-  surArbre(roueDentee(dents[0], rc, 6, 0.006), M.acier, zc);
-  surArbre(rond(0.03, 0.03), M.moteur, zc);
-  pignon.position.set(xp, yp, zc);
-  pignon.add(creer(roueDentee(dents[1], rp, 3, 0.006), M.acier, 0, 0, 0));
-  // Bout d'arbre du moteur : il sort du couvercle et porte le pignon.
-  pignon.add(creer(rond(0.0095, 0.046, 16), M.acier, 0, 0, 0.011), creer(rond(0.015, 0.014, 20), M.acier, 0, 0, 0), creer(rond(0.0125, 0.006, 6), M.acier, 0, 0, -0.01));
-  // Arbre : ses clavettes et ses bagues à vis rendent la rotation lisible.
-  surArbre(rond(0.02, 1.2, 28), M.acier, 0);
-  for (const [z, bague] of [[-0.33, -0.385], [0, 0.07]]) {
-    surArbre(moulee(0.008, 0.007, 0.09, 0.002), M.moteur, z, 0, 0.0195);
-    surArbre(rond(0.028, 0.016), M.moteur, bague);
-    surArbre(new THREE.CylinderGeometry(0.0045, 0.0045, 0.012, 6), M.acier, bague, 0, 0.03);
+  surArbre(roueDentee(DENTS[0], RC, { trous: 6, alesage: 0.02 }), M.acier, ZC);
+  // Porte-couronne fendu, serré sur l'arbre, et ses six vis.
+  surArbre(tourner([[0.029, -0.016], [0.029, -0.0035], [0.043, -0.0035], [0.043, -0.0022]], 30), M.moteur, ZC);
+  surArbre(tourner([[0.0395, 0.002], [0.0395, 0.0052], [0.0385, 0.006], [0.029, 0.006], [0.029, 0.018], [0.02, 0.018]], 30), M.moteur, ZC);
+  for (let k = 0; k < 6; k++) surArbre(boulon(V(0.0345 * Math.cos((k / 6) * T + 0.5), 0.0345 * Math.sin((k / 6) * T + 0.5), 0.0055), Z_, 0.0042, { rondelle: 0 }), M.acier, ZC);
+  pignon.position.set(xp, yp, ZC);
+  pignon.add(creer(roueDentee(DENTS[1], RP, { alesage: 0.009 }), M.acier, 0, 0, 0));
+  // Cloche de l'embrayage centrifuge, entre le pignon et le carter.
+  pignon.add(creer(tourner([[0.0405, 0.008], [0.042, 0.0095], [0.042, 0.027], [0.0405, 0.0285], [0.02, 0.0285]], 36), M.acier, 0, 0, 0));
+  pignon.add(creer(tourner([[0.018, 0.004], [0.018, 0.0085], [0.0405, 0.0085]].reverse(), 36), M.moteur, 0, 0, 0));
+  pignon.add(creer(rond(0.0095, 0.06, 16), M.acier, 0, 0, 0.018), creer(boulon(V(0, 0, -0.0045), Z_.clone().negate(), 0.0085, { rondelle: 0.0145, filet: 0.004 }), M.acier, 0, 0, 0));
+
+  // Arbre arrière plein : clavettes, bagues d'arrêt à vis, qui rendent la rotation
+  // lisible, et gorges d'usure près des paliers.
+  surArbre(rond(0.02, 1.2, 32), M.acier);
+  for (const [z, bague] of [[-0.335, -0.392], [0.02, 0.095]]) {
+    surArbre(moulee(0.008, 0.007, 0.08, 0.002).translate(0, 0.0195, 0), M.moteur, z);
+    surArbre(tourner([[0.02, -0.008], [0.0285, -0.008], [0.0295, -0.007], [0.0295, 0.007], [0.0285, 0.008], [0.02, 0.008]], 28), M.moteur, bague);
+    surArbre(boulon(V(0, 0.0292, 0), Y_, 0.0042, { rondelle: 0 }), M.acier, bague);
   }
+
   // Contour de la chaîne : deux brins et deux arcs.
   const d = Math.hypot(xp - essieu, yp - 0.14);
-  const incl = Math.atan2(yp - 0.14, xp - essieu);
-  const beta = Math.acos((rc - rp) / d);
-  const point = (cx, cy, r, a) => V(cx + r * Math.cos(a), cy + r * Math.sin(a), zc);
-  const arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => point(cx, cy, r, a0 + ((a1 - a0) * i) / n));
-  const tourChaine = [...arc(essieu, 0.14, rc, incl + beta, incl + T - beta, 14), ...arc(xp, yp, rp, incl - beta, incl + beta, 6)];
-  const chaine = construireChaine(tourChaine, (T * rc) / dents[0], M.moteur);
-  poser(moulee(d * 0.95, 0.012, 0.034, 0.004), M.plastique, (xp + essieu) / 2, 0.232, zc).rotation.z = -0.13;
-  poser(moulee(d * 0.9, 0.05, 0.004, 0.0018), M.plastique, (xp + essieu) / 2, 0.208, zc - 0.016).rotation.z = -0.13;
-  // Patte du protège-chaîne, boulonnée sur le carter.
-  poser(moulee(0.03, 0.005, 0.095, 0.0015), M.acier, -0.35, 0.2255, 0.2885);
-  poser(new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 6), M.acier, -0.35, 0.231, 0.326);
+  const montee = Math.atan2(yp - 0.14, xp - essieu);
+  const beta = Math.acos((RC - RP) / d);
+  const arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return V(cx + r * Math.cos(a), cy + r * Math.sin(a), ZC);
+  });
+  const tourChaine = [...arc(essieu, 0.14, RC, montee + beta, montee + T - beta, 30), ...arc(xp, yp, RP, montee - beta, montee + beta, 14)];
+  const chaine = construireChaine(tourChaine, PAS, M.moteur, [0.0095, 0.0125]);
+  // Protège-chaîne : bandeau qui suit le brin du haut et coiffe les deux pignons, joue
+  // côté siège. Il laisse l'arrière ouvert pour le graissage.
+  {
+    const j = 0.0155;
+    const [grand, petit] = [V(essieu, 0.14, ZC), V(xp, yp, ZC)];
+    const dessus = [...arc(essieu, 0.14, RC + j, montee + beta + 0.95, montee + beta, 16), ...arc(xp, yp, RP + j + 0.004, montee + beta, montee - 0.75, 12)];
+    const creux = dessus.map((p, i) => p.clone().add((i < 17 ? grand : petit).clone().sub(p).setLength(i < 17 ? 0.03 : 0.024))).reverse();
+    const joue = new THREE.Shape([...dessus, ...creux].map((p) => new THREE.Vector2(p.x, p.y)));
+    poser(new THREE.ExtrudeGeometry(joue, { depth: 0.002, bevelEnabled: false }), M.plastique, 0, 0, ZC - 0.0165);
+    const pos = [];
+    const idx = [];
+    // Bandeau épais : dessus, dessous et chants.
+    const section = [[0, -0.0165], [0, 0.0125], [-0.0022, 0.0125], [-0.0022, -0.0165], [0, -0.0165]];
+    dessus.forEach((p, i) => {
+      const a = dessus[Math.max(0, i - 1)];
+      const b = dessus[Math.min(dessus.length - 1, i + 1)];
+      const n = V(-(b.y - a.y), b.x - a.x, 0).normalize();
+      for (const [h, z] of section) pos.push(p.x + n.x * h, p.y + n.y * h, ZC + z);
+      if (i) for (let k = 1; k < 5; k++) {
+        const q = i * 5 + k;
+        idx.push(q - 6, q - 5, q - 1, q - 5, q, q - 1);
+      }
+    });
+    const bandeau = new THREE.BufferGeometry();
+    bandeau.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    bandeau.setIndex(idx);
+    // Lisse dans la longueur, arêtes vives en travers.
+    poser(toCreasedNormals(bandeau, 0.6), M.plastique);
+    // Patte boulonnée sur le carter.
+    const a = dessus[17];
+    poser(tole([[-0.021, -0.012], [0.072, -0.012], [0.072, 0.012], [-0.021, 0.012]], 0.003, [], 0.004).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), M.acier, a.x + 0.012, a.y + 0.001, ZC + 0.008);
+    visser(a.x + 0.012, a.y + 0.004, ZC - 0.001, Y_, 0.0046);
+  }
 
-  // Frein à gauche du siège. Disque et moyeu tournent ; l'étrier, boulonné à une
-  // patte du longeron, enjambe le bord du disque. Paliers de l'arbre fixes.
-  const zf = -0.235;
+  // Frein à gauche du siège. Disque percé monté sur son porte-disque : il tourne avec
+  // l'arbre. L'étrier à deux pistons est boulonné à une patte soudée au longeron.
   const cercle = (x, y, r, n, Forme) => new Forme().setFromPoints(Array.from({ length: n }, (_, k) => new THREE.Vector2(x + Math.cos((k / n) * T) * r, y + Math.sin((k / n) * T) * r)));
-  const disque = cercle(0, 0, 0.082, 64, THREE.Shape);
-  disque.holes.push(cercle(0, 0, 0.04, 32, THREE.Path));
-  for (let k = 0; k < 24; k++) disque.holes.push(cercle(Math.cos((k / 24) * T) * (k % 2 ? 0.07 : 0.056), Math.sin((k / 24) * T) * (k % 2 ? 0.07 : 0.056), 0.0042, 10, THREE.Path));
-  surArbre(new THREE.ExtrudeGeometry(disque, { depth: 0.006, bevelEnabled: false }).translate(0, 0, -0.003), M.acier, zf);
-  surArbre(rond(0.044, 0.01, 32), M.moteur, zf);
-  surArbre(rond(0.03, 0.03, 24), M.moteur, zf);
-  for (let k = 0; k < 6; k++) surArbre(rond(0.0036, 0.016, 6), M.acier, zf, 0.037 * Math.cos((k / 6) * T), 0.037 * Math.sin((k / 6) * T));
+  const disque = cercle(0, 0, 0.082, 72, THREE.Shape);
+  disque.holes.push(cercle(0, 0, 0.046, 36, THREE.Path));
+  for (let k = 0; k < 30; k++) {
+    const r = [0.056, 0.0645, 0.073][k % 3];
+    disque.holes.push(cercle(Math.cos((k / 30) * T) * r, Math.sin((k / 30) * T) * r, 0.0036, 8, THREE.Path));
+  }
+  surArbre(new THREE.ExtrudeGeometry(disque, { depth: 0.0052, bevelEnabled: false }).translate(0, 0, -0.0026), M.acier, ZF);
+  // Porte-disque à six bras, décolleté noir.
+  const etoile = new THREE.Shape();
+  for (let k = 0; k < 6; k++) {
+    for (const [f, r] of [[-0.5, 0.031], [-0.24, 0.036], [-0.17, 0.0535], [0.17, 0.0535], [0.24, 0.036]]) {
+      const a = ((k + f) / 6) * T;
+      if (k || f > -0.5) etoile.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      else etoile.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+  }
+  surArbre(new THREE.ExtrudeGeometry(etoile, { depth: 0.0045, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 1 }).translate(0, 0, 0.0036), M.moteur, ZF);
+  surArbre(tourner([[0.02, -0.014], [0.0285, -0.014], [0.0295, -0.013], [0.0295, 0.021], [0.0285, 0.022], [0.02, 0.022]], 30), M.moteur, ZF);
+  for (let k = 0; k < 6; k++) surArbre(boulon(V(0.0495 * Math.cos((k / 6) * T), 0.0495 * Math.sin((k / 6) * T), 0.0088), Z_, 0.0036, { rondelle: 0 }), M.acier, ZF);
 
   // Étrier, dans un repère tourné vers l'arrière et le haut : x suit le rayon.
   const versEtrier = (Math.PI * 5) / 6;
-  const surEtrier = (geo, mat, rayon, t, z) => {
-    const m = poser(geo, mat, essieu + rayon * Math.cos(versEtrier) - t * Math.sin(versEtrier), 0.14 + rayon * Math.sin(versEtrier) + t * Math.cos(versEtrier), zf + z);
-    m.rotation.z = versEtrier;
-  };
+  const place = new THREE.Matrix4().makeRotationZ(versEtrier).setPosition(essieu, 0.14, ZF);
+  const surEtrier = (geo, mat, rayon, t, z) => poser(geo.translate(rayon, t, z).applyMatrix4(place), mat);
   for (const c of [-1, 1]) {
-    surEtrier(moulee(0.054, 0.074, 0.015, 0.005), M.fonte, 0.069, 0, c * 0.0155);
-    surEtrier(rond(0.0165, 0.005, 20), M.fonte, 0.064, 0, c * 0.0245);
-    surEtrier(rond(0.0115, 0.003, 20), M.moteur, 0.064, 0, c * 0.0275);
-    surEtrier(new THREE.BoxGeometry(0.036, 0.056, 0.0042), M.plastique, 0.063, 0, c * 0.0059); // plaquettes
-    surEtrier(rond(0.0058, 0.05, 6), M.acier, 0.0925, c * 0.026, 0); // boulons d'assemblage
+    // Demi-corps en fonderie : bloc, bossage du cylindre, bouchon et vis de purge.
+    surEtrier(tole([[0.0565, -0.034], [0.086, -0.04], [0.102, -0.03], [0.102, 0.03], [0.086, 0.04], [0.0565, 0.034]], 0.0165, [], 0.007), M.fonte, 0, 0, c > 0 ? 0.0078 : -0.0243);
+    for (const t of [-0.0155, 0.0155]) {
+      surEtrier(tourner(c > 0 ? [[0.0142, 0], [0.0142, 0.005], [0.0125, 0.0068], [0.0095, 0.0068], [0.009, 0.0055], [0, 0.0055]] : [[0.0142, 0], [0.0142, 0.005], [0.0125, 0.0068], [0.0095, 0.0068], [0.009, 0.0055], [0, 0.0055]], 24).rotateX(c > 0 ? 0 : Math.PI), M.fonte, 0.0715, t, c * 0.0238);
+    }
+    surEtrier(tole(rectangle(0.026, 0.062), 0.0028, [], 0.004), M.acier, 0.0695, 0, c > 0 ? 0.005 : -0.0078); // support de plaquette
+    surEtrier(new THREE.BoxGeometry(0.022, 0.056, 0.0016), M.plastique, 0.0685, 0, c * 0.0041); // garniture
+    for (const t of [-0.026, 0.026]) surEtrier(boulon(V(0, 0, 0), V(0, 0, c), 0.0052, { rondelle: 0.0078, filet: c < 0 ? 0.003 : 0 }), M.acier, 0.0935, t, c * 0.0243);
   }
-  surEtrier(moulee(0.014, 0.036, 0.03, 0.003), M.fonte, 0.0915, 0, 0); // pont
-  // Patte soudée au longeron, et levier tiré par la commande de frein.
-  // L'étrier s'y boulonne par une oreille, sous le piston.
-  poser(moulee(0.034, 0.068, 0.006, 0.002), M.acier, essieu - 0.069, 0.112, zf - 0.0262);
-  surEtrier(moulee(0.046, 0.018, 0.006, 0.002), M.acier, 0.062, 0.031, -0.0262);
-  for (const rayon of [0.046, 0.078]) surEtrier(rond(0.0052, 0.006, 6), M.moteur, rayon, 0.031, -0.0315);
-  tige(V(essieu - 0.055, 0.172, zf - 0.029), V(essieu - 0.04, 0.226, zf - 0.029), 0.0055);
-  tige(V(essieu - 0.04, 0.226, zf - 0.029), V(-0.3, 0.13, -0.27), 0.0035);
-  // Chapes et axes aux deux bouts du tirant.
-  for (const [x, y, z] of [[essieu - 0.04, 0.226, zf - 0.029], [-0.3, 0.13, -0.27]]) {
-    poser(moulee(0.022, 0.014, 0.014, 0.004), M.moteur, x, y, z);
-    poser(rond(0.0035, 0.022, 8), M.acier, x, y, z);
-  }
+  for (const t of [-0.024, 0.024]) surEtrier(moulee(0.014, 0.022, 0.018, 0.003), M.fonte, 0.0955, t, 0); // ponts
+  surEtrier(entre(V(0, 0, 0), V(0.013, 0.004, 0), 0.0031, 8), M.acier, 0.1, 0.012, 0.016); // purge
+  // Raccord banjo de la durite : elle arrive du longeron (voir chassis.js).
+  const banjo = V(0.1005, -0.008, -0.016).applyMatrix4(place);
+  const versBanjo = V(1, 0, 0).applyAxisAngle(Z_, versEtrier);
+  poser(boulon(banjo, versBanjo, 0.0058, { rondelle: 0.0082 }), M.acier);
+  // Patte soudée au longeron : elle prend l'étrier par l'arrière.
+  poser(tole([[-0.02, -0.04], [0.026, -0.04], [0.02, 0.006], [-0.002, 0.036], [-0.024, 0.036]], 0.006, [], 0.006), M.cadre, essieu - 0.069, 0.1115, ZF - 0.0315);
+  surEtrier(moulee(0.05, 0.02, 0.0055, 0.002), M.acier, 0.064, 0.031, -0.0285);
+  for (const rayon of [0.047, 0.081]) surEtrier(boulon(V(0, 0, 0), V(0, 0, -1), 0.005, { rondelle: 0.0076 }), M.acier, rayon, 0.031, -0.0312);
 
-  // Paliers : corps, flasques boulonnés, et bras qui les relient au longeron.
+  // Paliers : corps en fonte à graisseur, roulement, chape soudée au longeron.
   for (const c of [-1, 1]) {
-    poser(rond(0.034, 0.03, 32), M.moteur, essieu, 0.14, c * 0.44);
-    poser(rond(0.027, 0.036, 28), M.acier, essieu, 0.14, c * 0.44);
-    poser(moulee(0.088, 0.05, 0.02, 0.006), M.acier, essieu, 0.112, c * 0.44);
-    for (const dx of [-0.033, 0.033]) poser(rond(0.0055, 0.03, 6), M.moteur, essieu + dx, 0.122, c * 0.44);
-    for (const x of [essieu - 0.034, essieu + 0.004]) tige(V(x, 0.075, c * 0.27), V(x, 0.096, c * 0.438), 0.0105);
+    const z = c * 0.44;
+    poser(tourner([[0.0205, -0.018], [0.0255, -0.018], [0.0262, -0.0155], [0.0262, -0.0125], [0.033, -0.0125], [0.0355, -0.01], [0.0355, 0.01], [0.033, 0.0125], [0.0262, 0.0125], [0.0262, 0.0155], [0.0255, 0.018], [0.0205, 0.018]], 36), M.fonte, essieu, 0.14, z);
+    for (const s of [-1, 1]) poser(tourner([[0.0255, 0.0181], [0.0215, 0.0178]], 30).rotateX(s > 0 ? 0 : Math.PI), M.moteur, essieu, 0.14, z);
+    poser(tole([[-0.05, 0], [0.05, 0], [0.05, 0.034], [0.036, 0.05], [0.03, 0.034], [0, 0.018], [-0.03, 0.034], [-0.036, 0.05], [-0.05, 0.034]], 0.006, [], 0.004), M.cadre, essieu, 0.084, z - 0.021 * c - 0.003);
+    poser(entre(V(0, 0.034, 0), V(0, 0.043, 0), 0.003, 8), M.acier, essieu, 0.14, z);
+    for (const dx of [-0.036, 0.036]) visser(essieu + dx, 0.109, z + c * 0.006, V(0, 0, c), 0.0055, { filet: 0.004 });
+    poser(moulee(0.1, 0.022, 0.024, 0.005), M.fonte, essieu, 0.109, z - c * 0.006);
+    for (const x of [essieu - 0.036, essieu + 0.036]) {
+      const [p, q] = [V(x, 0.075, c * 0.27), V(x, 0.092, c * 0.421)];
+      poser(entre(p, q, 0.0115, 18), M.cadre);
+      poser(soudure(p, q, 0.0115, p, X_, 0.017), M.cadre);
+    }
   }
-  return { pieces, arbre, pignon, chaine, rayonCouronne: rc, rapport: dents[0] / dents[1] };
+  return { pieces, arbre, pignon, chaine, rayonCouronne: RC, rapport: DENTS[0] / DENTS[1], banjo, carburateur: V(carbu.x + 0.004, carbu.y + 0.038, carbu.z - 0.014) };
 }
