@@ -23,6 +23,7 @@ import { piecesMoteur } from "./moteur.js";
 import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
 import { POIGNET, construireMain, construireManchette } from "./gant.js";
 import { construireSiege } from "./siege.js";
+import { construireCentreVolant } from "./volant.js";
 import { construireRoue } from "./roues.js";
 import { construireCeinture } from "./ceinture.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -127,8 +128,8 @@ function balayage(anneaux, secteurs = 12) {
 }
 
 // Cylindre tendu entre deux points (tubes du châssis, membres du pilote).
-function tube(a, b, rayon, mat) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, 1, 10), mat);
+function tube(a, b, rayon, mat, pans = 10) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, 1, pans), mat);
   tendre(m, a, b);
   return m;
 }
@@ -305,7 +306,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
       vis.rotation.z = Math.PI / 2;
       surPlaque(vis, -0.01, y, cote * z);
     }
-    chassis.add(tube(V(0.485, 0.315, cote * 0.085), V(0.53, 0.08, cote * 0.16), 0.008, matAcier));
+    chassis.add(tube(V(0.493, 0.334, cote * 0.085), V(0.53, 0.08, cote * 0.16), 0.008, matAcier));
   }
   // Câble de gaz (à droite) et commande de frein (à gauche), le long du plancher.
   for (const [cote, rayon] of [[1, 0.0045], [-1, 0.006]]) {
@@ -335,8 +336,9 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   // Réservoir blanc translucide des karts de location, entre les jambes, avec
   // son bouchon.
-  poser(moulee(0.24, 0.17, 0.17, 0.05, matCasque), 0.33, 0.17, 0);
-  poser(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 14), matNoir), 0.33, 0.265, 0);
+  // Il reste derrière la colonne de direction, qui descend juste devant.
+  poser(moulee(0.22, 0.155, 0.17, 0.05, matCasque), 0.31, 0.1625, 0);
+  poser(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.022, 20), matNoir), 0.275, 0.25, 0);
 
   // Siège baquet, entièrement devant l'arbre arrière (voir siege.js).
   chassis.add(construireSiege(matNoir));
@@ -399,7 +401,13 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Direction : colonne inclinée, volant, écran du tableau de bord.
   const centreVolant = new THREE.Vector3(0.2, 0.5, 0);
   const versPilote = new THREE.Vector3(-0.62, 0.78, 0).normalize();
-  chassis.add(tube(new THREE.Vector3(a - 0.05, 0.1, 0), centreVolant, 0.014, matAcier));
+  // La colonne s'arrête dans le moyeu, derrière la platine.
+  chassis.add(tube(V(a - 0.05, 0.1, 0), V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.95), 0.014, matAcier, 18));
+  // Palier de la colonne, tenu par deux jambes de force sur la traverse.
+  const palier = V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.5);
+  const versVolant = V(0, 0, 0).subVectors(centreVolant, palier).setLength(0.02);
+  chassis.add(tube(palier.clone().sub(versVolant), palier.clone().add(versVolant), 0.021, matNoir, 24));
+  for (const cote of [-1, 1]) chassis.add(tube(V(palier.x, palier.y, cote * 0.016), V(0.52, 0.08, cote * 0.13), 0.008, matAcier));
   const supportVolant = new THREE.Group();
   supportVolant.position.copy(centreVolant);
   const haut = new THREE.Vector3(versPilote.y, -versPilote.x, 0); // vers le haut, dans le plan du volant
@@ -431,8 +439,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chassis.add(t);
     return t;
   });
-  // Volant de kart : jante épaisse à revêtement bicolore, platine métallique
-  // en Y percée, écran au centre (il tourne avec le volant, comme en vrai).
+  // Volant de kart : jante épaisse à revêtement bicolore. Platine, moyeu et
+  // écran sont dans volant.js.
   const arcJante = (debut, fin, mat) => {
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.0215, 14, Math.max(6, Math.round((fin - debut) * 14)), fin - debut), mat);
     // Grain du cuir à la même échelle sur tous les arcs (motif de 3 cm).
@@ -450,39 +458,13 @@ export function construireModele(cfg, { ombres = true } = {}) {
     arcJante(debut, fin, M.grip);
     curseur = fin;
   }
-  const contour = new THREE.Shape();
-  [[-0.137, 0.03], [0.137, 0.03], [0.137, -0.012], [0.045, -0.05], [0.024, -0.137], [-0.024, -0.137], [-0.045, -0.05], [-0.137, -0.012]].forEach(([x, y], i) => (i ? contour.lineTo(x, y) : contour.moveTo(x, y)));
-  for (const [x, y, r] of [[-0.09, 0.008, 0.013], [0.09, 0.008, 0.013], [0, -0.1, 0.011], [-0.05, -0.02, 0.007], [0.05, -0.02, 0.007]]) {
-    const trou = new THREE.Path();
-    trou.absarc(x, y, r, 0, T, true);
-    contour.holes.push(trou);
-  }
-  const platine = new THREE.Mesh(new THREE.ExtrudeGeometry(contour, { depth: 0.005, bevelEnabled: false, curveSegments: 10 }), matAcier);
-  platine.position.z = -0.006;
-  volant.add(platine);
-  const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.03, 20), matNoir);
-  moyeu.rotation.x = Math.PI / 2;
-  moyeu.position.z = -0.022;
-  volant.add(moyeu);
-  for (const x of [-0.022, 0.022]) {
-    const bouton = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 12), M.jante);
-    bouton.rotation.x = Math.PI / 2;
-    bouton.position.set(x, -0.03, 0.003);
-    volant.add(bouton);
-  }
-
   // Tableau de bord : écran fixé au centre du volant.
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 128;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const boitier = moulee(0.156, 0.094, 0.03, 0.012, matNoir);
-  boitier.position.set(0, 0.034, 0.012);
-  volant.add(boitier);
-  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(0.132, 0.066), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-  dalle.position.set(0, 0.034, 0.0275);
-  volant.add(dalle);
+  const dalle = construireCentreVolant(volant, M, texture);
 
   // Pilote. Les mains suivent le volant ; les bras sont retendus à chaque image.
   const mains = [];

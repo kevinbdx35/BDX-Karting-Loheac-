@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.41 (2 janvier 2027)
+
+- Centre du volant refait : platine en aluminium brossé dont le reflet change avec le braquage, vraies vis, moyeu, écran tenu par deux pattes.
+- Colonne de direction tenue par un palier ; elle ne traverse plus le réservoir, un peu plus petit et reculé.
+- Conduite inchangée.
+
 ## 0.5.40 (2 janvier 2027)
 
 - Roues refaites : pneus plus ronds, jantes fermées avec voile, moyeu, écrous et valve. On ne voit plus le sol à travers.
