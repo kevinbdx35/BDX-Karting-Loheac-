@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.42 (2 janvier 2027)
+
+- Nez et pontons redessinés : coques aux arêtes franches, tenues par des vis et des supports. Le nez ne touche plus la ceinture.
+- Orange de la carrosserie corrigé : il ne vire plus au rose sous le ciel ni au rouge à l'ombre.
+- Conduite inchangée.
+
 ## 0.5.41 (2 janvier 2027)
 
 - Centre du volant refait : platine en aluminium brossé dont le reflet change avec le braquage, vraies vis, moyeu, écran tenu par deux pattes.

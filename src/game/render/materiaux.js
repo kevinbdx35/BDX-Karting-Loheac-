@@ -15,7 +15,10 @@ export function materiauxKart() {
   const tissu = reliefTissu();
   const pente = (v) => new THREE.Vector2(v, v);
   const m = {
-    carrosserie: new THREE.MeshPhysicalMaterial({ color: 0xff5b2e, roughness: 0.34, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    // Plastique orange teinté dans la masse : base plus foncée et plus jaune que
+    // la couleur perçue, peu de vernis. Sinon il rosit sous le ciel et rougit à
+    // l'ombre.
+    carrosserie: new THREE.MeshPhysicalMaterial({ color: 0xce5206, roughness: 0.48, metalness: 0, specularIntensity: 0.55, clearcoat: 1, clearcoatRoughness: 0.06 }),
     casque: new THREE.MeshPhysicalMaterial({ color: 0xeef2f4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
     visiere: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 }),
     plastique: new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.7 }),
@@ -42,6 +45,7 @@ export function materiauxKart() {
     gant: new THREE.MeshStandardMaterial({ color: 0x9da0a3, normalMap: cuirGant, normalScale: pente(0.35), roughness: 0.78 }),
   };
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
+  m.carrosserie.userData.partVernis = 0.3;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
   for (const mat of [m.plastique, m.ceinture, m.pneu, m.combinaison, m.combiVive, m.cuir, m.grip, m.gant, m.botte]) mat.userData.mat = true;
@@ -58,7 +62,7 @@ export function reglerMateriaux(objet, reglages, reflet = null, tour = null) {
       if (vus.has(m) || !m.isMeshStandardMaterial) continue;
       vus.add(m);
       if (VERNIS.has(m.name)) {
-        m.clearcoat = reglages.vernis;
+        m.clearcoat = reglages.vernis * (m.userData.partVernis ?? 1);
         m.clearcoatRoughness = reglages.vernisRugosite;
       }
       if (!m.userData.mat) {

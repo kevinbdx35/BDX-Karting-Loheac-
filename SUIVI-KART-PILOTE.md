@@ -13,9 +13,11 @@ Objectif : 95/100 pour le kart et pour le pilote, sans défaut critique.
 | 0.5.39, mains, 2e présentation | - | 62 | validé |
 | 0.5.40, roues et ceinture | 56 | - | validé |
 | 0.5.41, volant et colonne | 60 | - | validé |
+| 0.5.42, nez et pontons, 1re présentation | 64 | - | à corriger : orange qui rosit et rougit |
+| 0.5.42, nez et pontons, 2e présentation | 66 | - | validé |
 
 Détail du pilote en 0.5.39 : proportions 13/20, géométrie 12/20, matériaux 11/20, détails 7/15, posture 11/15, intégration 8/10.
-Détail du kart en 0.5.41 : proportions 11/20, géométrie 13/20, matériaux 11/20, détails 9/15, assemblages 8/15, intégration 8/10.
+Détail du kart en 0.5.42 : proportions 12/20, géométrie 14/20, matériaux 12/20, détails 10/15, assemblages 9/15, intégration 9/10.
 
 ## Décisions
 
@@ -81,10 +83,20 @@ L'Ultra n'a pas de mesure fiable (série perturbée ; une autre, à l'ordre dés
 
 Biais trouvé : la version mesurée en premier dans une paire sort plus haute. Les mesures des cycles 1 et 2 faisaient passer la nouvelle version en premier deux fois sur trois, donc la pénalisaient plutôt. Toujours équilibrer l'ordre et ne rien lancer en même temps.
 
+Publié : commit `ac49f38`, vérifié sur le site public.
+
+### 4. Nez, pontons et orange (0.5.42) : validé
+
+Coques à arêtes vives construites par sections (`carrosserie.js`), vis au-dessus de vrais supports, 14 mm entre nez et ceinture. Orange 0xce5206 et vernis réduit (`partVernis`) : teinte relevée entre 12 et 29° selon l'éclairage, contre 5 à 22° avant.
+
+Reste, mineur : les liserés des gants, de la combinaison et du baquet gardent l'ancien orange, plus rouge.
+
+Temps GPU sur Intel HD 620, 0.5.41 puis 0.5.42, même géométrie que la version publiée : Élevé 7,73 puis 7,54 ms ; Performance 6,71 puis 6,62 ms. Ultra : avant 10.35 après 10.00 ms (une série). Triangles : 98 052 puis 100 596. Maillages : 63.
+
 ## Priorités restantes
 
-1. Nez (il entre d'environ 4 cm dans la ceinture avant) et carrosserie : arêtes, fixations, orange qui pâlit vers le rose.
-2. Train arrière : étrier de frein, couronne et longeron, hauban et échappement, ancrages du pot.
+1. Train arrière : étrier de frein, couronne et longeron, hauban et échappement, ancrages du pot.
+2. Carénage de direction encore gonflé et lisse, numéro flou ; accorder les deux oranges.
 3. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
 4. Chaussures et chevilles, traverse avant qui entre dans la chaussure.
 5. Ceinture : modules et fixations ; pivots de fusée à facettes ; pattes des jambes de force.
@@ -93,7 +105,7 @@ Biais trouvé : la version mesurée en premier dans une paire sort plus haute. L
 
 ## Prochaine étape
 
-Cycle 4 : nez et carrosserie. Au moins 10 mm de jour entre nez et ceinture, arêtes franches, fixations visibles, orange stable sous le soleil et le ciel.
+Cycle 5 : train arrière. Étrier de frein et son support, couronne et chaîne dégagées du longeron, hauban dégagé de l'échappement, silencieux ancré au châssis.
 
 ## Références
 

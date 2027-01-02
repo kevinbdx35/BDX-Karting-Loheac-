@@ -25,6 +25,7 @@ import { POIGNET, construireMain, construireManchette } from "./gant.js";
 import { construireSiege } from "./siege.js";
 import { construireCentreVolant } from "./volant.js";
 import { construireRoue } from "./roues.js";
+import { construireCarrosserie } from "./carrosserie.js";
 import { construireCeinture } from "./ceinture.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -55,25 +56,6 @@ function fusionner(parent, garder = []) {
     geometries.forEach((g) => g.dispose());
     parent.add(bloc);
   }
-}
-
-// Pièce moulée profilée : `profil(t, x, y, z)` déplace chaque sommet, t allant
-// de 0 (arrière) à 1 (avant) le long de la pièce.
-function profilee(l, h, p, rayon, mat, profil) {
-  // Sommets soudés avant le calcul des normales : surface lisse, sans facettes.
-  const brut = new RoundedBoxGeometry(l, h, p, 3, rayon);
-  brut.deleteAttribute("normal");
-  brut.deleteAttribute("uv");
-  const g = mergeVertices(brut, 1e-5);
-  const pos = g.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    profil(v.x / l + 0.5, v);
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return new THREE.Mesh(g, mat);
 }
 
 // Volume souple tendu sur une suite d'anneaux [centre, demi-hauteur,
@@ -240,30 +222,13 @@ export function construireModele(cfg, { ombres = true } = {}) {
       chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv, 0.13, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr, 0.135, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.025)), 0.012, matAcier));
-      // Ponton latéral profilé : plus étroit et plus bas aux deux bouts. Il
-      // s'arrête avant les pneus, roue avant braquée comprise.
-      const ponton = profilee(0.69, 0.14, 0.23, 0.055, matCoque, (t, v) => {
-        const bout = Math.pow(Math.abs(2 * t - 1), 2.4);
-        v.z *= 1 - 0.45 * bout;
-        v.y = v.y * (1 - 0.35 * bout) - 0.02 * bout;
-      });
-      poser(ponton, 0.06, 0.145, cote * 0.53);
-      // Liseré blanc sur le dessus du ponton.
-      poser(moulee(0.3, 0.012, 0.085, 0.005, matCasque), 0.06, 0.211, cote * 0.53);
+      // Supports du ponton, sous ses deux vis.
+      for (const x of [-0.092, 0.253]) chassis.add(tube(V(x, 0.075, cote * 0.27), V(x, 0.155, cote * 0.53), 0.009, matAcier));
     }
   }
-  // Carénage avant profilé (il s'affine et plonge vers l'avant) et plaque de
-  // direction, avec sa plaque de numéro.
-  const nez = poser(
-    profilee(0.31, 0.15, 0.64, 0.06, matCoque, (t, v) => {
-      v.z *= 1 - 0.38 * t * t;
-      v.y = v.y * (1 - 0.3 * t) - 0.035 * t * t;
-    }),
-    a + 0.285,
-    0.16,
-    0,
-  );
-  nez.rotation.z = 0.12;
+  // Nez et pontons (voir carrosserie.js), et les deux pattes du nez.
+  chassis.add(...construireCarrosserie(M, { limite: a + 0.396 }));
+  for (const cote of [-1, 1]) chassis.add(tube(V(0.83, 0.08, cote * 0.265), V(0.83, 0.2, cote * 0.235), 0.008, matAcier));
   // Carénage de direction : coque galbée, plus étroite en haut, dont les
   // flancs reviennent vers le pilote.
   // `creux` donne le galbe : position en x d'un point (y, z) de la coque.
