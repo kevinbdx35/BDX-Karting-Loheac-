@@ -72,13 +72,15 @@ export function construireChaussure(cote) {
   bande([[0, -0.003, 0], [0, -0.003]], tour, GOMME);
   bande([[0, -0.003], [0.0015, 0.0012], [0.004, 0.0018]], tour, GOMME);
   bande([[0.004, 0.0018], [0.009, 0.0022], [0.011, 0.001], [0.011, -0.002]], tour, CHANT);
+  // La tige se resserre sous l'ourlet du pantalon : elle suit le pied, le
+  // pantalon suit le tibia, et l'une ne doit pas percer l'autre.
   // Dessus : hauteurs resserrées là où le cou-de-pied est presque à plat.
-  const ys = [0.01, 0.018, 0.026, 0.033, 0.039, 0.044, 0.049, 0.054, 0.059, 0.065, 0.071, 0.078, 0.086, 0.094, 0.103, 0.113, 0.125, 0.14, 0.158, 0.17];
-  bande([...ys.map((y) => [y, 0]), [0.172, -0.002], [0.17, -0.005], [0.15, -0.006]], tour, CUIR);
+  const ys = [0.01, 0.018, 0.026, 0.033, 0.039, 0.044, 0.049, 0.054, 0.059, 0.065, 0.071, 0.078, 0.086, 0.094, 0.103, 0.113, 0.122];
+  bande([...ys.map((y) => [y, 0]), [0.13, -0.004], [0.138, -0.009], [0.144, -0.014]], tour, CUIR);
   // Bride de cheville, renfort du talon, languette des lacets.
-  bande([[0.112, 0], [0.1125, 0.0024], [0.1295, 0.0024], [0.13, 0]], tour, BRIDE);
+  bande([[0.096, 0], [0.0965, 0.0024], [0.1115, 0.0024], [0.112, 0]], tour, BRIDE);
   bande([[0.012, 0.0004], [0.013, 0.002], [0.04, 0.002], [0.056, 0.0018], [0.057, 0]], plage(Math.PI * 0.72, Math.PI * 1.28, 14), BRIDE);
-  bande([[0.052, 0], [0.053, 0.0022], [0.066, 0.0024], [0.08, 0.0024], [0.1, 0.0022], [0.101, 0]], plage(-0.5, 0.5, 8), BRIDE);
+  bande([[0.052, 0], [0.053, 0.0022], [0.066, 0.0024], [0.08, 0.0024], [0.094, 0.0022], [0.095, 0]], plage(-0.5, 0.5, 8), BRIDE);
   for (const y of [0.057, 0.065, 0.075, 0.087]) bande([[y, 0.0024], [y + 0.0004, 0.0042], [y + 0.0026, 0.0042], [y + 0.003, 0.0024]], plage(-0.42, 0.42, 6), LACET);
   // Flamme de couleur sur les deux flancs.
   for (const s of [-1, 1]) {

@@ -20,9 +20,11 @@ Objectif : 95/100 pour le kart et pour le pilote, sans défaut critique.
 | 0.5.43, train arrière, confirmation | 71 | - | validé |
 | 0.5.44, carénage de direction, 1re présentation | 72 | 62 | à corriger : biellettes à travers les appuis |
 | 0.5.44, carénage de direction, 2e présentation | 73 | 62 | validé |
+| 0.5.45, pieds et pédales, 1re présentation | 73 | 66 | à corriger : tige à travers le pantalon, commandes à travers deux tubes |
+| 0.5.46, pieds et pédales, 2e présentation | 74 | 68 | validé |
 
-Détail du pilote en 0.5.39 : proportions 13/20, géométrie 12/20, matériaux 11/20, détails 7/15, posture 11/15, intégration 8/10.
-Détail du kart en 0.5.44 : proportions 13/20, géométrie 15/20, matériaux 12/20, détails 12/15, assemblages 13/15, intégration 8/10.
+Détail du pilote en 0.5.46 : proportions 14/20, géométrie 13/20, matériaux 11/20, détails 9/15, posture 12/15, intégration 9/10.
+Détail du kart en 0.5.46 : proportions 13/20, géométrie 15/20, matériaux 12/20, détails 12/15, assemblages 13/15, intégration 9/10.
 
 ## Décisions
 
@@ -120,26 +122,28 @@ Temps GPU sur Intel HD 620, 0.5.43 puis 0.5.44 : Élevé 7,61 puis 7,82 ms ; Per
 
 Publié : commit `11f5685`, vérifié sur le site public.
 
-### Cycle 7 : pieds, bottines et pédales (0.5.45)
+### Cycle 7 : pieds, bottines et pédales (0.5.45, puis 0.5.46)
 
-Publié à la demande de l'utilisateur avant le verdict du critique : avis et notes à reporter ici.
+La 0.5.45 (commit `6946498`) a été publiée à la demande de l'utilisateur avant le verdict. Critique : À CORRIGER (pilote 66, kart 73), la tige perçait le pantalon et les commandes traversaient deux tubes. Corrigé en 0.5.46 : VALIDÉ, **pilote 68/100** (14/13/11/9/12/9), **kart 74/100** (13/15/12/12/13/9).
 
 - Bottine modelée (`chaussure.js`), talon sur une barre repose-talon devant la traverse, pédales refaites, câbles passés sous la traverse.
 - Jeux calculés, au pire : chaussure/traverse 8,5 mm, jambe/biellette 23,8 mm, semelle/patin à 0,6 mm près.
 - GPU : Élevé 7,80 → 7,88 ms, Performance 6,74 → 6,73 ms, Ultra non mesuré. Triangles 109 936 → 116 544, maillages 63.
-- Non calculé : patin enfoncé/nez, commandes/longeron, jambe/montant cintré.
+- 0.5.46 contre 0.5.45 : Élevé 7,82 → 7,93 ms, Performance 6,99 → 6,77 ms, Ultra non mesuré ; 117 360 triangles, 63 maillages.
+- Jours les plus serrés : commande/longeron 1,4 mm, patin enfoncé/nez 25 mm, commande/biellette 16,7 mm.
+- Reste : câble de gaz aux coudes secs et sans attaches, cuir sans coutures, flamme aux bouts vifs, lacets sans croisement.
 
 ## Priorités restantes
 
-1. Pose des pieds : la traverse avant passe à travers les deux chaussures ; la biellette entre de 12,8 mm dans la jambe près de la butée.
-2. Ceinture : modules et fixations ; pivots de fusée à facettes.
-3. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide, langue légèrement ondulée.
-4. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
+1. Ceinture : modules et fixations ; pivots de fusée à facettes.
+2. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide, langue légèrement ondulée.
+3. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
+4. Démarcation entre main et manchette ; câble de gaz à adoucir et à attacher.
 5. Casque et coutures, puis le kart de compétition.
 
 ## Prochaine étape
 
-Traiter l'avis du critique sur le cycle 7, puis cycle 8 : boucles et fixations du harnais, axes de fusée facettés.
+Cycle 8 : ceinture de protection (modules et fixations lisibles), puis pivots de fusée à facettes.
 
 ## Références
 

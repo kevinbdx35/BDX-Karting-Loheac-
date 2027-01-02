@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.46 (2 janvier 2027)
+
+- Pilote : la tige des bottines ne perce plus le pantalon, pédales au repos ou enfoncées ; l'ourlet tombe au-dessus de la bride.
+- Pédales : le câble de gaz et la commande de frein contournent les tubes du châssis au lieu de les traverser, et restent attachés à la pédale par un embout.
+
 ## 0.5.45 (2 janvier 2027)
 
 - Pilote : bottines de karting à semelle fine, avec lacets, bride et bande orange, à la place des blocs arrondis ; bas de pantalon coupé net sur la tige.

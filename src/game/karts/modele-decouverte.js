@@ -256,12 +256,6 @@ export function construireModele(cfg, { ombres = true } = {}) {
   for (const cote of [-1, 1]) chassis.add(tube(V(0.83, 0.08, cote * 0.265), V(0.83, 0.2, cote * 0.235), 0.008, matAcier));
   // Carénage de direction et numéro (voir carenage.js), porté par la traverse.
   chassis.add(...construireCarenage(M, { appuis: V(a - 0.02, 0.1, 0) }));
-  // Câble de gaz (à droite) et commande de frein (à gauche), le long du plancher :
-  // ils passent sous la traverse avant.
-  for (const [cote, rayon] of [[1, 0.0045], [-1, 0.006]]) {
-    const trajet = new THREE.CatmullRomCurve3([V(0.752, 0.122, cote * 0.238), V(0.67, 0.082, cote * 0.24), V(0.58, 0.0765, cote * 0.24), V(0.3, 0.0785, cote * 0.243), V(-0.05, 0.09, cote * 0.25), V(-0.3, 0.13, cote * 0.27)]);
-    chassis.add(new THREE.Mesh(new THREE.TubeGeometry(trajet, 24, rayon, 6), cote > 0 ? matNoir : matAcier));
-  }
   // Réservoir blanc translucide des karts de location, entre les jambes, avec
   // son bouchon.
   // Il reste derrière la colonne de direction, qui descend juste devant.
@@ -442,7 +436,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const appuiTalon = V(0.656, 0.097, cote * 0.2);
     const PENTE = 1.187; // semelle redressée de 68°
     const surPied = (x, y) => V(x, y, 0).applyAxisAngle(V(0, 0, 1), PENTE).add(appuiTalon);
-    const cheville = surPied(0.06, 0.118); // ourlet du pantalon, sur la tige
+    const cheville = surPied(0.059, 0.124); // ourlet du pantalon, sur la tige
     const entre = (p, q, t) => p.clone().lerp(q, t);
     const jambe = balayage(
       [
@@ -452,8 +446,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
         [genou, 0.066, 0.064],
         [entre(genou, cheville, 0.25), 0.062, 0.061],
         [entre(genou, cheville, 0.6), 0.054, 0.052],
-        [entre(genou, cheville, 0.88), 0.05, 0.043],
-        [cheville, 0.05, 0.041],
+        [entre(genou, cheville, 0.88), 0.053, 0.047],
+        [cheville, 0.054, 0.046],
       ],
       20,
       0.05,
@@ -499,13 +493,28 @@ export function construireModele(cfg, { ombres = true } = {}) {
       tube(teton, teton.clone().setZ(cote * 0.04), 0.005, matAcier),
       new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.036, 18).rotateX(Math.PI / 2), matAcier),
     );
+    // Embout de la commande, tenu par le téton.
+    const embout = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 8), matAcier);
+    embout.position.copy(teton).setZ(cote * 0.038);
+    pedale.add(embout);
     fusionner(pedale);
-    chassis.add(pedale, tube(V(0.76, 0.075, cote * 0.17), V(0.76, 0.075, cote * 0.27), 0.0085, matAcier, 14));
     // Course en radians : le frein d'un kart est ferme, le gaz plus long.
+    const repos = cote < 0 ? 0.05 : 0.08;
+    const course = cote < 0 ? 0.13 : 0.2;
+    // Câble de gaz (à droite), commande de frein (à gauche). Il part du téton à
+    // mi-course, longe le longeron par l'extérieur sous la traverse avant, puis
+    // repasse par-dessus derrière la seconde traverse.
+    const bout = teton.clone().applyAxisAngle(V(0, 0, 1), repos - course / 2).add(axePedale);
+    const trajet = new THREE.CatmullRomCurve3([
+      V(bout.x, bout.y, cote * 0.238),
+      ...[[0.715, 0.114, 0.258], [0.68, 0.1, 0.283], [0.63, 0.075, 0.297], [0.58, 0.074, 0.297], [0.52, 0.074, 0.297], [0.46, 0.082, 0.295], [0.41, 0.104, 0.275], [0.36, 0.1, 0.25], [0.3, 0.0865, 0.243], [-0.05, 0.097, 0.25], [-0.3, 0.13, 0.27]].map(([x, y, z]) => V(x, y, cote * z)),
+    ]);
+    chassis.add(new THREE.Mesh(new THREE.TubeGeometry(trajet, 60, cote > 0 ? 0.0045 : 0.006, 6), cote > 0 ? matNoir : matAcier));
+    chassis.add(pedale, tube(V(0.76, 0.075, cote * 0.17), V(0.76, 0.075, cote * 0.27), 0.0085, matAcier, 14));
     // `suivi` : la plante est plus loin du talon que le patin de son axe, mesurés
     // le long de la semelle ; le pied tourne donc un peu moins que la pédale.
     const suivi = (plante.x * Math.cos(PENTE) + plante.y * Math.sin(PENTE)) / 0.185;
-    pieds.push({ pedale, talon, suivi, jambe: maillageJambe, hanche, cheville, repos: cote < 0 ? 0.05 : 0.08, course: cote < 0 ? 0.13 : 0.2 });
+    pieds.push({ pedale, talon, suivi, jambe: maillageJambe, hanche, cheville, repos, course });
   }
   const hautDuCorps = construireBuste(M);
   const casque = construireCasque(M);
