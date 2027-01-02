@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.36 (2 janvier 2027)
+
+- Pilote : proportions corrigées, buste plus long et incliné, jambes plus courtes et genoux pliés.
+- Kart : siège baquet moulé d'une pièce, placé devant l'arbre arrière ; le disque de frein devient
+  visible. Conduite inchangée.
+
 ## 0.5.35 (2 janvier 2027)
 
 - Accueil : un faisceau lumineux parcourt le plan du circuit et allume les deux bords de la piste, à

@@ -10,7 +10,7 @@ const doux = (a, b, v) => THREE.MathUtils.smoothstep(v, Math.min(a, b), Math.max
 
 // Maillage d'une surface paramétrée `point(u, v, cible)`, u et v de 0 à 1. Les
 // normales viennent de la surface `lisse` : pas de couture visible.
-function nappe(point, nu, nv, mat, uv = [1, 1], lisse = point) {
+export function nappe(point, nu, nv, mat, uv = [1, 1], lisse = point) {
   const pos = [];
   const nor = [];
   const uvs = [];
@@ -117,19 +117,20 @@ export function construireCasque(M) {
 }
 
 // Coupes du buste, du bassin au col : [x, y, demi-profondeur, demi-largeur].
-// Adulte sportif en combinaison : 28 cm de profondeur de poitrine, taille un
-// peu plus étroite, dos appuyé au dossier, épaules avancées vers le volant.
+// Adulte sportif en combinaison : 48 cm de la hanche à l'épaule, 28 cm de
+// profondeur de poitrine, dos incliné au fond du baquet, épaules avancées.
 const COUPES = [
-  [-0.35, 0.13, 0.115, 0.165],
-  [-0.375, 0.22, 0.132, 0.178],
-  [-0.402, 0.31, 0.132, 0.18],
-  [-0.437, 0.41, 0.138, 0.203],
-  [-0.464, 0.5, 0.143, 0.224],
-  [-0.469, 0.57, 0.133, 0.238],
-  [-0.463, 0.62, 0.114, 0.226],
-  [-0.458, 0.655, 0.094, 0.165],
-  [-0.455, 0.685, 0.076, 0.1],
-  [-0.455, 0.715, 0.064, 0.068],
+  [-0.168, 0.1, 0.128, 0.166],
+  [-0.196, 0.19, 0.14, 0.177],
+  [-0.25, 0.28, 0.136, 0.177],
+  [-0.308, 0.37, 0.137, 0.184],
+  [-0.368, 0.46, 0.143, 0.205],
+  [-0.417, 0.53, 0.142, 0.227],
+  [-0.447, 0.585, 0.13, 0.238],
+  [-0.457, 0.63, 0.11, 0.22],
+  [-0.458, 0.66, 0.092, 0.162],
+  [-0.457, 0.69, 0.076, 0.1],
+  [-0.456, 0.72, 0.064, 0.068],
   [-0.455, 0.755, 0.06, 0.062],
 ];
 const interpole = (t, k) => {

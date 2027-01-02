@@ -18,6 +18,7 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 import { materiauxKart } from "../render/materiaux.js";
 import { piecesMoteur } from "./moteur.js";
 import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
+import { construireSiege } from "./siege.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
@@ -66,13 +67,6 @@ function profilee(l, h, p, rayon, mat, profil) {
   }
   g.computeVertexNormals();
   return new THREE.Mesh(g, mat);
-}
-
-// Membre galbé entre deux points : rayon différent à chaque bout.
-function fuseau(a, b, rayonA, rayonB, mat) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rayonB, rayonA, 1, 18), mat);
-  tendre(m, a, b);
-  return m;
 }
 
 // Volume souple tendu sur une suite d'anneaux [centre, demi-hauteur,
@@ -217,11 +211,13 @@ export function construireModele(cfg, { ombres = true } = {}) {
   for (const cote of [-1, 1]) {
     chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier));
     chassis.add(tube(V(a - 0.06, 0.1, 0), V(a - 0.09, 0.125, cote * 0.43), 0.007, matAcier));
-    chassis.add(tube(V(0.8, 0.075, cote * 0.2), V(0.755, 0.2, cote * 0.2), 0.008, matAcier));
-    const pedale = poser(moulee(0.012, 0.09, 0.06, 0.005, matNoir), 0.75, 0.2, cote * 0.2);
+    chassis.add(tube(V(0.76, 0.075, cote * 0.2), V(0.715, 0.2, cote * 0.2), 0.008, matAcier));
+    const pedale = poser(moulee(0.012, 0.09, 0.06, 0.005, matNoir), 0.71, 0.2, cote * 0.2);
     pedale.rotation.z = -0.35;
-    // Haubans du siège, du haut du dossier aux paliers de l'arbre arrière.
-    chassis.add(tube(V(-0.63, 0.44, cote * 0.18), V(-b, 0.16, cote * 0.3), 0.009, matAcier));
+    // Haubans du siège : des flancs du dossier aux paliers de l'arbre arrière,
+    // boulonnés à la coque par une platine.
+    chassis.add(tube(V(-0.452, 0.385, cote * 0.214), V(-b - 0.01, 0.15, cote * 0.43), 0.009, matAcier));
+    poser(moulee(0.045, 0.05, 0.006, 0.002, matAcier), -0.447, 0.382, cote * 0.214).rotation.z = 0.5;
   }
   // Pare-chocs enveloppant d'un seul tenant, comme sur un kart de location,
   // et ses pattes de fixation au châssis.
@@ -323,7 +319,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   }
   // Câble de gaz (à droite) et commande de frein (à gauche), le long du plancher.
   for (const [cote, rayon] of [[1, 0.0045], [-1, 0.006]]) {
-    const trajet = new THREE.CatmullRomCurve3([V(0.74, 0.15, cote * 0.2), V(0.6, 0.09, cote * 0.235), V(0.3, 0.085, cote * 0.245), V(-0.05, 0.09, cote * 0.25), V(-0.3, 0.13, cote * 0.27)]);
+    const trajet = new THREE.CatmullRomCurve3([V(0.7, 0.15, cote * 0.2), V(0.58, 0.09, cote * 0.235), V(0.3, 0.085, cote * 0.245), V(-0.05, 0.09, cote * 0.25), V(-0.3, 0.13, cote * 0.27)]);
     chassis.add(new THREE.Mesh(new THREE.TubeGeometry(trajet, 24, rayon, 6), cote > 0 ? matNoir : matAcier));
   }
   // Numéro de course : choisi pour le jeu, sans rapport avec un kart réel.
@@ -352,11 +348,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
   poser(moulee(0.24, 0.17, 0.17, 0.05, matCasque), 0.33, 0.17, 0);
   poser(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 14), matNoir), 0.33, 0.265, 0);
 
-  // Siège, moteur, réservoir.
-  poser(moulee(0.42, 0.05, 0.4, 0.02, matNoir), -0.3, 0.11, 0);
-  const dossier = poser(moulee(0.05, 0.48, 0.4, 0.022, matNoir), -0.56, 0.32, 0);
-  dossier.rotation.z = 0.32;
-  for (const cote of [-1, 1]) poser(moulee(0.42, 0.21, 0.035, 0.016, matNoir), -0.32, 0.2, cote * 0.2);
+  // Siège baquet, entièrement devant l'arbre arrière (voir siege.js).
+  chassis.add(construireSiege(matNoir));
   // Moteur à droite du siège, échappement, chaîne et frein (voir moteur.js).
   for (const piece of piecesMoteur(M, -b)) chassis.add(piece);
   poser(tube(new THREE.Vector3(-b, 0.14, -0.6), new THREE.Vector3(-b, 0.14, 0.6), 0.02, matAcier), 0, 0, 0).position.set(-b, 0.14, 0);
@@ -553,17 +546,31 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chassis.add(c);
     return c;
   });
-  // Jambes : cuisses puis tibias jusqu'aux pédales.
+  // Jambes : 43 cm de la hanche au genou, autant du genou à la cheville, d'un
+  // seul tenant pour que le tissu passe le genou sans raccord.
   for (const cote of [-1, 1]) {
-    const hanche = new THREE.Vector3(-0.32, 0.2, cote * 0.12);
-    const genou = new THREE.Vector3(0.12, 0.34, cote * 0.23);
-    const pied = new THREE.Vector3(0.62, 0.13, cote * 0.2);
-    chassis.add(fuseau(hanche, genou, 0.086, 0.066, matCombi), fuseau(genou, pied, 0.063, 0.045, matCombi));
-    const rotule = new THREE.Mesh(new THREE.SphereGeometry(0.0655, 18, 12), matCombi);
-    rotule.position.copy(genou);
-    chassis.add(rotule);
+    const hanche = V(-0.18, 0.18, cote * 0.1);
+    const genou = V(0.195, 0.33, cote * 0.235);
+    const cheville = V(0.58, 0.135, cote * 0.2);
+    const entre = (p, q, t) => p.clone().lerp(q, t);
+    const jambe = balayage(
+      [
+        [hanche, 0.088, 0.088],
+        [entre(hanche, genou, 0.4), 0.083, 0.083],
+        [entre(hanche, genou, 0.8), 0.069, 0.068],
+        [genou, 0.066, 0.064],
+        [entre(genou, cheville, 0.25), 0.062, 0.061],
+        [entre(genou, cheville, 0.6), 0.055, 0.054],
+        [cheville, 0.044, 0.044],
+      ],
+      20,
+    );
+    // Même échelle de tissu que les bras : un motif tous les 36 cm environ.
+    const uv = jambe.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * 0.05) / 0.4);
+    chassis.add(new THREE.Mesh(jambe, matCombi));
     const chaussure = moulee(0.2, 0.075, 0.09, 0.03, M.botte);
-    chaussure.position.set(0.665, 0.15, cote * 0.2);
+    chaussure.position.set(0.625, 0.15, cote * 0.2);
     chaussure.rotation.z = 0.7;
     chassis.add(chaussure);
   }

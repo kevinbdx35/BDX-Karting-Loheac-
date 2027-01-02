@@ -136,15 +136,16 @@ export function piecesMoteur(M, essieu) {
   poser(moulee(d * 0.95, 0.012, 0.034, 0.004), M.plastique, (xp + essieu) / 2, 0.232, zc).rotation.z = -0.13;
   poser(moulee(d * 0.9, 0.05, 0.004, 0.0018), M.plastique, (xp + essieu) / 2, 0.208, zc - 0.016).rotation.z = -0.13;
 
-  // Frein : disque percé, moyeu, étrier ; paliers de l'arbre.
+  // Frein : disque percé, moyeu, étrier, à gauche du siège ; paliers de l'arbre.
+  const zf = -0.235;
   const disque = new THREE.Shape().absarc(0, 0, 0.082, 0, T, false);
   disque.holes.push(new THREE.Path().absarc(0, 0, 0.04, 0, T, true));
   for (let k = 0; k < 12; k++) disque.holes.push(new THREE.Path().absarc(Math.cos((k / 12) * T) * 0.062, Math.sin((k / 12) * T) * 0.062, 0.0062, 0, T, true));
-  poser(new THREE.ExtrudeGeometry(disque, { depth: 0.006, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.003), M.acier, essieu, 0.14, -0.2);
-  poser(rond(0.042, 0.012), M.moteur, essieu, 0.14, -0.2);
-  poser(rond(0.03, 0.03), M.moteur, essieu, 0.14, -0.2);
+  poser(new THREE.ExtrudeGeometry(disque, { depth: 0.006, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.003), M.acier, essieu, 0.14, zf);
+  poser(rond(0.042, 0.012), M.moteur, essieu, 0.14, zf);
+  poser(rond(0.03, 0.03), M.moteur, essieu, 0.14, zf);
   for (const c of [-1, 1]) {
-    poser(moulee(0.06, 0.062, 0.018, 0.006), M.carrosserie, essieu - 0.062, 0.17, -0.2 + c * 0.014);
+    poser(moulee(0.06, 0.062, 0.018, 0.006), M.carrosserie, essieu - 0.062, 0.17, zf + c * 0.014);
     poser(rond(0.032, 0.036), M.moteur, essieu, 0.14, c * 0.44);
     poser(moulee(0.085, 0.05, 0.02, 0.008), M.acier, essieu, 0.118, c * 0.44);
   }
