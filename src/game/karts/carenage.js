@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { surface } from "./carrosserie.js";
+import { reunirCoques, surface } from "./carrosserie.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -141,7 +141,7 @@ export function construireCarenage(M, { appuis }) {
     return n;
   }));
   return [
-    new THREE.Mesh(reunir(orange), M.carrosserie),
+    new THREE.Mesh(reunirCoques(orange, { pente: true }), M.coque),
     new THREE.Mesh(reunir(acier), M.acier),
     new THREE.Mesh(reunir(noir), M.plastique),
     new THREE.Mesh(plaque, new THREE.MeshStandardMaterial({ map: texture, roughness: 0.5 })),

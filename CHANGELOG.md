@@ -3,6 +3,10 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.49 (2 janvier 2027)
+
+- Kart : nez, pontons et carénage griffés, avec des traces de gomme et de la poussière ; dessus de la ceinture usé, visible depuis le cockpit.
+
 ## 0.5.48 (2 janvier 2027)
 
 - Kart : ceinture de protection rayée et blanchie là où elle touche, avec des traces de peinture des blocs de piste ; bandes orange griffées.

@@ -196,6 +196,11 @@ export function textureCeinture() {
       for (let k = 0; k < n; k++) trait(px + (rnd() - 0.5) * 40, py + (rnd() - 0.5) * 9, long * (0.4 + rnd() * 0.6), (rnd() - 0.5) * 2.5, `rgba(168,165,159,${0.08 + rnd() ** 2 * 0.42})`, 0.4 + rnd() * 0.9);
     }
   }
+  // Dessus, seule partie vue du cockpit : poussière déposée et rayures de côté.
+  for (let i = 0; i < 60; i++) voile(rnd() * L, ligne(0.4 + rnd() * 0.06), 30 + rnd() * 120, "128,116,98", 0.12 + rnd() * 0.16);
+  for (let i = 0; i < 260; i++) trait(rnd() < 0.5 ? contact() : rnd() * L, ligne(0.398 + rnd() * 0.065), 8 + rnd() ** 2 * 90, (rnd() - 0.5) * 7, `rgba(172,168,160,${0.1 + rnd() * 0.36})`, 0.4 + rnd() * 0.6);
+  // Face intérieure : quelques traces seulement.
+  for (let i = 0; i < 90; i++) trait(rnd() * L, ligne(0.05 + rnd() * 0.32), 10 + rnd() * 60, (rnd() - 0.5) * 14, `rgba(120,117,111,${0.1 + rnd() * 0.25})`, 0.4 + rnd() * 0.5);
   // Arête du haut : blanchie par endroits.
   for (let i = 0; i < 40; i++) trait(contact(), ligne(0.478 + rnd() * 0.02), 20 + rnd() * 120, 0, `rgba(140,138,133,${0.1 + rnd() * 0.25})`, 1 + rnd() * 1.6);
   // Peinture rouge et blanche laissée par les blocs du bord de piste.
@@ -242,11 +247,11 @@ export function textureBande() {
       x.stroke();
     }
   };
-  for (let i = 0; i < 90; i++) griffe(rnd() * 1024, rnd() * 64, 6 + rnd() ** 2 * 50, (rnd() - 0.5) * 9, rnd() < 0.5 ? `rgba(255,255,255,${0.2 + rnd() * 0.5})` : `rgba(110,100,94,${0.1 + rnd() * 0.2})`, 0.4 + rnd() * 0.6);
+  for (let i = 0; i < 90; i++) griffe(rnd() * 1024, rnd() * 64, 6 + rnd() ** 2 * 50, (rnd() - 0.5) * 22, rnd() < 0.5 ? `rgba(255,255,255,${0.2 + rnd() * 0.5})` : `rgba(110,100,94,${0.1 + rnd() * 0.2})`, 0.4 + rnd() * 0.6);
   for (let i = 0; i < 9; i++) {
     const px = rnd() * 1024;
     const py = 6 + rnd() * 52;
-    for (let k = 0; k < 9; k++) griffe(px + rnd() * 24, py + (rnd() - 0.5) * 9, 14 + rnd() * 44, (rnd() - 0.5) * 3, `rgba(62,58,56,${0.08 + rnd() * 0.16})`, 0.8 + rnd() * 1.6);
+    for (let k = 0; k < 9; k++) griffe(px + rnd() * 24, py + (rnd() - 0.5) * 9, 8 + rnd() * 30, -5 + rnd() * 4, `rgba(40,38,37,${0.08 + rnd() * 0.16})`, 0.8 + rnd() * 1.6);
   }
   // Poussière au bas de la bande, qui lit le haut de la toile.
   const sol = x.createLinearGradient(0, 0, 0, 28);
@@ -269,4 +274,81 @@ export function reliefPlastique() {
   const t = relief(64, 64, 0.55, (u, v) => h[Math.floor(v * 64) * 64 + Math.floor(u * 64)]);
   t.repeat.set(110, 7);
   return t;
+}
+
+// Plastique orange du nez, des pontons et du carénage, un mètre par répétition :
+// micro-rayures de nettoyage, griffures, gomme et poussière. Les bords se raccordent.
+// Rend la teinte et, deux fois moins fine, la rugosité : 0,48 pour le plastique,
+// plus forte sous la poussière, les griffures et surtout la gomme.
+export function textureCoque() {
+  const rnd = hasard(2741);
+  const N = 1024;
+  const [toile, mate] = [N, N / 2].map((n) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = n;
+    return c;
+  });
+  const [x, m] = [toile, mate].map((c) => c.getContext("2d"));
+  m.scale(0.5, 0.5);
+  x.fillStyle = "#ce5206";
+  m.fillStyle = "rgb(122,122,122)";
+  for (const k of [x, m]) k.fillRect(0, 0, N, N);
+  // Dessine neuf fois la même marque, décalée d'une toile, si elle touche un bord.
+  // `dessin` reçoit la toile et la teinte à y employer.
+  const partout = (px, py, r, teintes, dessin) => {
+    for (const dx of [-N, 0, N]) {
+      for (const dy of [-N, 0, N]) {
+        if (px + dx + r < 0 || px + dx - r > N || py + dy + r < 0 || py + dy - r > N) continue;
+        [x, m].forEach((k, i) => {
+          k.save();
+          k.translate(px + dx, py + dy);
+          dessin(k, teintes[i]);
+          k.restore();
+        });
+      }
+    }
+  };
+  const gris = (v) => `${v},${v},${v}`;
+  const voile = (r, rvb, part, etire = 1) => {
+    const a = rnd() * 0.6;
+    partout(rnd() * N, rnd() * N, r, [rvb, gris(190)], (k, t) => {
+      k.rotate(a);
+      k.scale(1, etire);
+      const g = k.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, `rgba(${t},${part})`);
+      g.addColorStop(1, `rgba(${t},0)`);
+      k.fillStyle = g;
+      k.fillRect(-r, -r, r * 2, r * 2);
+    });
+  };
+  // Arc effilé de longueur `l`, tourné de `a`, creusé de `f` ; `v` : rugosité.
+  const griffe = (px, py, l, a, f, epais, rvb, part, v) => partout(px, py, l, [rvb, gris(v)], (k, t) => {
+    k.rotate(a);
+    k.fillStyle = `rgba(${t},${part})`;
+    k.beginPath();
+    k.moveTo(-l / 2, 0);
+    k.quadraticCurveTo(0, f - epais, l / 2, 0);
+    k.quadraticCurveTo(0, f + epais, -l / 2, 0);
+    k.fill();
+  });
+  for (let i = 0; i < 26; i++) voile(70 + rnd() * 130, "150,104,70", 0.05 + rnd() * 0.1, 0.6);
+  // Micro-rayures, dans tous les sens.
+  for (let i = 0; i < 900; i++) griffe(rnd() * N, rnd() * N, 10 + rnd() * 46, rnd() * Math.PI, (rnd() - 0.5) * 8, 0.4 + rnd() * 0.3, "238,150,92", 0.08 + rnd() * 0.2, 180);
+  // Griffures franches, plutôt dans le sens de la marche.
+  for (let i = 0; i < 70; i++) griffe(rnd() * N, rnd() * N, 24 + rnd() ** 2 * 170, (rnd() - 0.5) * 1.1, (rnd() - 0.5) * 14, 0.5 + rnd() * 0.9, "246,190,146", 0.25 + rnd() * 0.45, 200);
+  // Traînées de gomme, groupées.
+  for (let i = 0; i < 7; i++) {
+    const px = rnd() * N;
+    const py = rnd() * N;
+    const a = (rnd() - 0.5) * 0.9;
+    for (let k = 0; k < 8; k++) griffe(px + (rnd() - 0.5) * 26, py + (rnd() - 0.5) * 20, 26 + rnd() * 60, a + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 5, 0.8 + rnd() * 1.6, "52,38,32", 0.1 + rnd() * 0.22, 250);
+  }
+  const [teinte, rugosite] = [toile, mate].map((c) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  });
+  teinte.colorSpace = THREE.SRGBColorSpace;
+  return { teinte, rugosite };
 }

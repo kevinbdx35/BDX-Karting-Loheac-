@@ -25,9 +25,10 @@ Objectif : 95/100 pour le kart et pour le pilote, sans défaut critique.
 | 0.5.47, ceinture de protection, 1re présentation | 75 | 68 | à corriger : flanc gauche de 24 mm au lieu de 44 |
 | 0.5.47, ceinture de protection, confirmation | 76 | 68 | validé |
 | 0.5.48, usure de la ceinture | 77 | 68 | validé |
+| 0.5.49, usure des coques | 78 | 68 | validé |
 
 Détail du pilote en 0.5.46 : proportions 14/20, géométrie 13/20, matériaux 11/20, détails 9/15, posture 12/15, intégration 9/10.
-Détail du kart en 0.5.48 : proportions 13/20, géométrie 16/20, matériaux 13/20, détails 13/15, assemblages 13/15, intégration 9/10.
+Détail du kart en 0.5.49 : proportions 13/20, géométrie 16/20, matériaux 14/20, détails 13/15, assemblages 13/15, intégration 9/10.
 
 ## Décisions
 
@@ -154,9 +155,17 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - GPU contre 0.5.47 : Élevé 7,84 → 7,81 ms, Performance 6,71 → 6,77 ms, Ultra 10,08 → 10,30 ms. 127 880 triangles, 64 maillages.
 - Reste : rien de visible du cockpit ; griffures des bandes trop parallèles ; usure sans effet sur la rugosité.
 
+- Publié : commit `894498f`, vérifié sur le site public.
+
+### Cycle 10 : usure des coques et du dessus de la ceinture (0.5.49)
+
+- Matériau `coque` : teinte et rugosité peintes à part, projection selon l'orientation de chaque face. Premier essai refusé (texture étirée 6 à 12 fois), corrigé.
+- GPU contre 0.5.48 : Élevé 8,00 → 8,00 ms, Performance 6,75 → 6,90 ms, Ultra 10,61 → 10,66 ms en médiane (machine chargée, à remesurer au calme). 127 880 triangles, 65 maillages.
+- Reste : plaques blanches et numéro neufs ; usure répartie au hasard ; traits les plus fins crénelés de près.
+
 ## Priorités restantes
 
-1. Usure visible du cockpit (dessus et intérieur de la ceinture), pontons, nez et carénage.
+1. Usure des plaques blanches et du numéro, des arêtes et du tour des vis.
 2. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide, langue légèrement ondulée.
 3. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
 4. Démarcation entre main et manchette ; câble de gaz à adoucir et à attacher.
@@ -164,7 +173,7 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 
 ## Prochaine étape
 
-Cycle 10 : usure des pontons, du nez et du carénage, et du dessus de la ceinture, visibles depuis le cockpit.
+Campagnes regroupées, à la demande de l'utilisateur : pilote d'abord, puis kart, puis rendu. Plus de petits cycles esthétiques.
 
 ## Références
 

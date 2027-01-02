@@ -6,19 +6,23 @@
 // une peinture métallisée : peu de métal, mais une couche de vernis.
 
 import * as THREE from "three";
-import { reliefCuir, reliefPlastique, reliefTissu, textureBande, textureCeinture, texturePneu } from "./grain.js";
+import { reliefCuir, reliefPlastique, reliefTissu, textureBande, textureCeinture, textureCoque, texturePneu } from "./grain.js";
 
 export function materiauxKart() {
   const cuir = reliefCuir();
   const cuirGant = cuir.clone();
   cuirGant.repeat.set(2, 2);
   const tissu = reliefTissu();
+  const coque = textureCoque();
   const pente = (v) => new THREE.Vector2(v, v);
   const m = {
     // Plastique orange teinté dans la masse : base plus foncée et plus jaune que
     // la couleur perçue, peu de vernis. Sinon il rosit sous le ciel et rougit à
     // l'ombre.
     carrosserie: new THREE.MeshPhysicalMaterial({ color: 0xce5206, roughness: 0.48, metalness: 0, specularIntensity: 0.55, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    // Nez, pontons et carénage : le même plastique, griffé. Les toiles portent la
+    // teinte et la rugosité finales.
+    coque: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: coque.teinte, roughnessMap: coque.rugosite, roughness: 1, metalness: 0, specularIntensity: 0.55, clearcoat: 1, clearcoatRoughness: 0.06 }),
     casque: new THREE.MeshPhysicalMaterial({ color: 0xeef2f4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
     visiere: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 }),
     plastique: new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.7 }),
@@ -49,6 +53,7 @@ export function materiauxKart() {
   };
   for (const [nom, materiau] of Object.entries(m)) materiau.name = nom;
   m.carrosserie.userData.partVernis = 0.3;
+  m.coque.userData.partVernis = 0.3;
   m.bande.userData.partVernis = 0.25;
   // Matières noires et mates : pas de reflet du ciel, invisible sur elles et
   // coûteux à calculer sur de grandes surfaces.
@@ -56,7 +61,7 @@ export function materiauxKart() {
   return m;
 }
 
-const VERNIS = new Set(["carrosserie", "bande", "casque"]);
+const VERNIS = new Set(["carrosserie", "coque", "bande", "casque"]);
 
 // Applique les réglages aux matériaux d'un modèle, d'après leur nom.
 export function reglerMateriaux(objet, reglages, reflet = null, tour = null) {

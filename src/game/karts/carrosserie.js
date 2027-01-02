@@ -109,6 +109,30 @@ const sansUv = (g) => {
 };
 const reunir = (liste) => mergeGeometries(liste.map(sansUv));
 
+// Coques réunies, avec des coordonnées de texture en mètres. Chaque triangle est
+// projeté selon l'axe dont il est le plus proche : les raccords tombent sur les
+// arêtes et l'étirement reste faible (seule la tranche du carénage dépasse 1,8). `pente` : coque inclinée qui descend
+// vers l'avant (carénage), suivie dans sa longueur sans raccord.
+export function reunirCoques(liste, { pente = false } = {}) {
+  const g = reunir(liste);
+  const p = g.attributes.position;
+  const uv = [];
+  const [a, b, c] = [0, 0, 0].map(() => new THREE.Vector3());
+  for (let t = 0; t < p.count; t += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, t + k));
+    const n = b.clone().sub(a).cross(c.clone().sub(a));
+    const [nx, ny, nz] = n.toArray().map(Math.abs);
+    for (const { x, y, z } of [a, b, c]) {
+      if (nz > nx && nz > ny) uv.push(x, y + 0.37);
+      else if (pente) uv.push(z + 0.61, x - y);
+      else if (ny >= nx) uv.push(x, z);
+      else uv.push(z + 0.23, y + 0.71);
+    }
+  }
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
 // `limite` : x à ne pas dépasser vers l'avant (face intérieure de la ceinture).
 export function construireCarrosserie(M, { limite }) {
   const orange = [];
@@ -164,5 +188,5 @@ export function construireCarrosserie(M, { limite }) {
     visser(ponton, [0.28, -0.12], [0.78, -0.12]);
   }
 
-  return [[orange, M.carrosserie], [blanc, M.casque], [noir, M.plastique], [acier, M.acier]].map(([liste, mat]) => new THREE.Mesh(reunir(liste), mat));
+  return [new THREE.Mesh(reunirCoques(orange), M.coque), ...[[blanc, M.casque], [noir, M.plastique], [acier, M.acier]].map(([liste, mat]) => new THREE.Mesh(reunir(liste), mat))];
 }

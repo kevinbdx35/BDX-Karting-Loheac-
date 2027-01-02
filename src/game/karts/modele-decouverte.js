@@ -135,7 +135,6 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const b = cfg.chassis.empattement - a;
 
   const M = materiauxKart();
-  const matCoque = M.carrosserie;
   const matNoir = M.plastique;
   const matAcier = M.acier;
   const matPneu = M.pneu;
