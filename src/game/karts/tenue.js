@@ -65,9 +65,9 @@ function lister() {
     const r = RND[c];
     // Saignée du coude : la toile s'écrase en éventail. Le pli du milieu est le
     // plus profond ; les autres s'ouvrent vers la pointe du coude.
-    for (const [d, a, e] of [[-0.052, 3.2, -34], [-0.027, 5, -18], [-0.002, 6.2, 2], [0.024, 5, 20], [0.05, 3.4, 30]]) {
-      pli("bras", c, -95, 0.308 + d * 0.5, 20 + r() * 30, 0.308 + d + e * 0.0009, d * 0.14, a * 1e-3, 0.0105, 0.6);
-      pli("bras", c, -92, 0.308 + d * 0.5, -165 - r() * 30, 0.308 + d * 1.25 - 0.004, d * 0.12, a * 0.95e-3, 0.0105, 0.6);
+    for (const [d, a, e] of [[-0.052, 2.8, -34], [-0.027, 4, -18], [-0.002, 4.6, 2], [0.024, 4, 20], [0.05, 2.8, 30]]) {
+      pli("bras", c, -95, 0.308 + d * 0.5, -14 + r() * 26, 0.308 + d + e * 0.0009, d * 0.14, a * 1e-3, 0.0105, 0.6);
+      pli("bras", c, -92, 0.308 + d * 0.5, -158 - r() * 26, 0.308 + d * 1.25 - 0.004, d * 0.12, a * 0.95e-3, 0.0105, 0.6);
     }
     // Coude : toile tendue sur la pointe.
     pli("bras", c, 64, 0.285, 30, 0.215, 0.006, 1.6e-3, 0.008);
@@ -124,6 +124,10 @@ function lister() {
     pli("tronc", 0, c * 106, 0.32, c * 74, 0.285, c * 0.007, 2.4e-3, 0.009);
     // Haut du dos, tendu par les bras ; omoplates.
     pli("tronc", 0, c * 122, 0.43, c * 158, 0.4, c * 0.008, 2.6e-3, 0.0115);
+    // Toile tendue d'une épaule à l'autre, sous l'empiècement : longs plis bas.
+    pli("tronc", 0, c * 112, 0.492, c * 170, 0.474, c * 0.005, 3.4e-3, 0.011);
+    pli("tronc", 0, c * 116, 0.47, c * 164, 0.447, c * 0.007, 3.6e-3, 0.0115);
+    pli("tronc", 0, c * 108, 0.522, c * 146, 0.535, -c * 0.004, 2.2e-3, 0.0095);
     pli("tronc", 0, c * 118, 0.395, c * 150, 0.34, c * 0.01, 2.8e-3, 0.0115);
     pli("tronc", 0, c * 128, 0.462, c * 166, 0.452, -c * 0.006, 1.8e-3, 0.01);
   }
@@ -136,43 +140,67 @@ function lister() {
 }
 export const PLIS = lister();
 
+// Profils tabulés une fois : ils servent des millions de fois au lancement.
+const tabuler = (f, max, n) => {
+  const t = Float32Array.from({ length: n + 2 }, (_, k) => f((k / n) * max));
+  const e = n / max;
+  return (x) => { const q = x * e; const i = q | 0; return t[i] + (t[i + 1] - t[i]) * (q - i); };
+};
+const LOIN = 4.2;
+// Travers d'un pli, de -LOIN à LOIN : crête nette d'un côté, creux de l'autre.
+const TRAVERS = tabuler((q) => {
+  const x = q - LOIN;
+  const raide = x > 0 ? 1.25 : 0.85;
+  return Math.exp(-((x * raide) ** 2)) - 0.42 * Math.exp(-(((x - 1.55) / 0.95) ** 2)) - 0.16 * Math.exp(-(((x + 1.9) / 1.2) ** 2));
+}, LOIN * 2, 2048);
+const EFFILE = tabuler((e) => Math.pow(Math.sin((e * Math.PI) / 2), 1.3), 1, 512);
+// Travers d'une couture, selon la distance au fil : sillon pincé, toiles bombées.
+const PIQURE = 0.0068;
+const SILLON = tabuler((e) => -0.0011 * Math.exp(-((e / 0.0011) ** 2)) + 0.0006 * Math.exp(-(((e - 0.0026) / 0.0016) ** 2)), PIQURE, 256);
+
 // Hauteur d'un pli à plat au point (u, v) ; `large` : demi-largeur minimale.
-// Profil d'une toile pliée : crête nette d'un côté, creux de l'autre.
-function hauteurPli(p, u, v, large = 0) {
-  // Trop loin de la corde du pli : rien à calculer.
+function preparerPli(p) {
   const fin = p.pts.length - 1;
-  if (p.loin === undefined) {
-    const [[ax, ay], [bx, by]] = [p.pts[0], p.pts[fin]];
-    const n = Math.hypot(bx - ax, by - ay) || 1e-6;
-    p.nx = -(by - ay) / n;
-    p.ny = (bx - ax) / n;
-    p.loin = Math.max(...p.pts.map(([x, y]) => Math.abs((x - ax) * p.nx + (y - ay) * p.ny)));
+  const [[ax, ay], [bx, by]] = [p.pts[0], p.pts[fin]];
+  const n = Math.hypot(bx - ax, by - ay) || 1e-6;
+  p.nx = -(by - ay) / n;
+  p.ny = (bx - ax) / n;
+  p.n0 = ax * p.nx + ay * p.ny;
+  p.loin = Math.max(...p.pts.map(([x, y]) => Math.abs(x * p.nx + y * p.ny - p.n0)));
+  // Segments : départ, direction, inverse du carré de la longueur.
+  p.seg = new Float64Array(fin * 5);
+  for (let k = 0; k < fin; k++) {
+    const [dx, dy] = [p.pts[k + 1][0] - p.pts[k][0], p.pts[k + 1][1] - p.pts[k][1]];
+    p.seg.set([p.pts[k][0], p.pts[k][1], dx, dy, 1 / (dx * dx + dy * dy || 1e-12)], k * 5);
   }
-  if (Math.abs((u - p.pts[0][0]) * p.nx + (v - p.pts[0][1]) * p.ny) > p.loin + 4.2 * (p.w > large ? p.w : large)) return 0;
+}
+function hauteurPli(p, u, v, large = 0) {
+  if (p.seg === undefined) preparerPli(p);
+  const w = p.w > large ? p.w : large;
+  // Trop loin de la corde du pli : rien à calculer.
+  if (Math.abs(u * p.nx + v * p.ny - p.n0) > p.loin + LOIN * w) return 0;
+  const g = p.seg;
   let meilleur = Infinity;
   let cote = 0;
   let t = 0;
-  for (let k = 0; k < fin; k++) {
-    const ax = p.pts[k][0];
-    const ay = p.pts[k][1];
-    const bx = p.pts[k + 1][0] - ax;
-    const by = p.pts[k + 1][1] - ay;
-    const f = Math.min(1, Math.max(0, ((u - ax) * bx + (v - ay) * by) / (bx * bx + by * by)));
-    const dx = u - ax - bx * f;
-    const dy = v - ay - by * f;
+  for (let k = 0; k < g.length; k += 5) {
+    const x = u - g[k];
+    const y = v - g[k + 1];
+    const bx = g[k + 2];
+    const by = g[k + 3];
+    let f = (x * bx + y * by) * g[k + 4];
+    f = f < 0 ? 0 : f > 1 ? 1 : f;
+    const dx = x - bx * f;
+    const dy = y - by * f;
     const d = dx * dx + dy * dy;
-    if (d < meilleur) { meilleur = d; cote = bx * dy - by * dx; t = (k + f) / fin; }
+    if (d < meilleur) { meilleur = d; cote = bx * dy - by * dx; t = k / 5 + f; }
   }
-  const w = Math.max(p.w, large);
-  const d = (Math.sign(cote) * Math.sqrt(meilleur)) / w;
-  if (Math.abs(d) > 4.2) return 0;
+  if (meilleur >= LOIN * LOIN * w * w) return 0;
+  const d = (cote < 0 ? -1 : 1) * Math.sqrt(meilleur) / w;
   // Effilé aux deux bouts, plein d'un côté.
+  t = (t * 5) / g.length;
   const e = t < p.plein ? t / p.plein : (1 - t) / (1 - p.plein);
-  const ampleur = Math.pow(Math.sin((Math.min(1, e) * Math.PI) / 2), 1.3);
-  const s = p.biais < 0 ? -1 : 1;
-  const x = d * s;
-  const raide = x > 0 ? 1.25 : 0.85;
-  return p.a * ampleur * (Math.exp(-((x * raide) ** 2)) - 0.42 * Math.exp(-(((x - 1.55) / 0.95) ** 2)) - 0.16 * Math.exp(-(((x + 1.9) / 1.2) ** 2)));
+  return p.a * EFFILE(Math.min(1, e)) * TRAVERS((p.biais < 0 ? -d : d) + LOIN);
 }
 // Relief des grands plis, pour le modeleur : adouci à la finesse du maillage.
 // `finesse` : demi-largeur du plus petit pli que le maillage sait porter.
@@ -238,8 +266,8 @@ const COUTURES = [
   ["jambe", [[50, 0.492], [70, 0.508], [86, 0.512]]],
   ["tronc", [[11, 0.405], [30, 0.398], [52, 0.386], [70, 0.372]]], // empiècement de poitrine
   ["tronc", [[-11, 0.405], [-30, 0.398], [-52, 0.386], [-70, 0.372]]],
-  ["tronc", [[116, 0.462], [145, 0.455], [180, 0.452]]],
-  ["tronc", [[-116, 0.462], [-145, 0.455], [-180, 0.452]]],
+  ["tronc", [[104, 0.49], [120, 0.509], [130, 0.518], [140, 0.524], [150, 0.524], [160, 0.522], [170, 0.52], [180, 0.519]]], // empiècement du dos
+  ["tronc", [[-104, 0.49], [-120, 0.509], [-130, 0.518], [-140, 0.524], [-150, 0.524], [-160, 0.522], [-170, 0.52], [-180, 0.519]]],
   ["tronc", [[34, 0.11], [38, 0.06], [54, 0.0]]],
   ["tronc", [[-34, 0.11], [-38, 0.06], [-54, 0.0]]],
 ];
@@ -277,6 +305,9 @@ const USURE = [
   ["bras", 92, 0.315, 0.042, 0.05, 0.25], ["bras", 70, 0.42, 0.03, 0.06, 0.13],
   ["jambe", 176, 0.14, 0.11, 0.13, 0.17], ["tronc", 150, 0.03, 0.09, 0.09, 0.17], ["tronc", -150, 0.03, 0.09, 0.09, 0.17],
   ["tronc", 122, 0.42, 0.05, 0.05, 0.13], ["tronc", -122, 0.42, 0.05, 0.05, 0.13],
+  // Omoplates contre le dossier, avant-bras et cuisses frottés en montant dans le kart.
+  ["tronc", 146, 0.47, 0.06, 0.04, 0.1], ["tronc", -146, 0.47, 0.06, 0.04, 0.1],
+  ["bras", 20, 0.44, 0.022, 0.07, 0.14], ["bras", 120, 0.24, 0.03, 0.05, 0.12], ["jambe", 40, 0.24, 0.04, 0.09, 0.13], ["jambe", -20, 0.62, 0.03, 0.08, 0.13],
 ];
 
 // Planche complète : { teinte, relief } ; `allege` : trois fois moins fine, sans
@@ -346,13 +377,27 @@ export function planche(allege = false, assemblages = []) {
         const [ax, ay] = [pts[k][0] + d, pts[k][1]];
         const [bx, by] = [pts[k + 1][0] - pts[k][0], pts[k + 1][1] - ay];
         const n2 = bx * bx + by * by || 1e-9;
-        const m = 0.007;
-        graver(place, Math.min(ax, ax + bx) - m, Math.max(ax, ax + bx) + m, Math.min(ay, ay + by) - m, Math.max(ay, ay + by) + m, (u, v) => {
-          const t = ((u - ax) * bx + (v - ay) * by) / n2;
-          if (t < 0 || t >= 1) return 0;
-          const e = Math.abs((u - ax) * by - (v - ay) * bx) / Math.sqrt(n2);
-          return -0.0011 * Math.exp(-((e / 0.0011) ** 2)) + 0.0006 * Math.exp(-(((e - 0.0026) / 0.0016) ** 2));
-        });
+        const n1 = Math.sqrt(n2);
+        // Rang par rang, seulement les points du ruban : entre les deux bouts du
+        // segment, et à moins de PIQURE du fil.
+        const borne = (q) => Math.min(droite, Math.max(gauche, q));
+        const [gauche, droite] = [Math.ceil((place.centre - place.demi) * px), Math.floor((place.centre + place.demi) * px) - 1];
+        const j1 = Math.min(H - 1, Math.ceil((Math.max(ay, ay + by) + PIQURE) * px));
+        for (let j = Math.max(0, Math.floor((Math.min(ay, ay + by) - PIQURE) * px)); j <= j1; j++) {
+          const v = (j + 0.5) / px - ay;
+          let [x0, x1] = [Math.min(0, bx) - PIQURE, Math.max(0, bx) + PIQURE];
+          if (Math.abs(bx) > 1e-9) { const [p, q] = [(-v * by) / bx, (n2 - v * by) / bx]; x0 = Math.max(x0, Math.min(p, q)); x1 = Math.min(x1, Math.max(p, q)); }
+          if (Math.abs(by) > 1e-9) { const [p, q] = [(v * bx - PIQURE * n1) / by, (v * bx + PIQURE * n1) / by]; x0 = Math.max(x0, Math.min(p, q)); x1 = Math.min(x1, Math.max(p, q)); }
+          if (x0 > x1) continue;
+          const i1 = borne(Math.ceil(X(place, ax + x1)));
+          for (let i = borne(Math.floor(X(place, ax + x0))); i <= i1; i++) {
+            const x = (i + 0.5) / px - place.centre - ax;
+            const t = x * bx + v * by;
+            if (t < 0 || t >= n2) continue;
+            const e = Math.abs(x * by - v * bx) / n1;
+            if (e < PIQURE) h[j * L + i] += SILLON(e);
+          }
+        }
       }
       dans(place, () => {
         g.lineJoin = "round";
@@ -525,6 +570,7 @@ export function planche(allege = false, assemblages = []) {
       const t = k / FIN;
       return [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
     });
+    const plat = Float64Array.from(poids.flat());
     const ligne4 = new Float32Array(M);
     const haut = souple.length / M;
     for (let j = 0; j < H; j++) {
@@ -532,28 +578,36 @@ export function planche(allege = false, assemblages = []) {
       const [a, b, c2, d] = poids[j % FIN];
       const [r0, r1, r2, r3] = [q - 1, q, q + 1, q + 2].map((v) => Math.min(haut - 1, Math.max(0, v)) * M);
       for (let i = 0; i < M; i++) ligne4[i] = a * souple[r0 + i] + b * souple[r1 + i] + c2 * souple[r2 + i] + d * souple[r3 + i];
-      for (let i = 0; i < L; i++) {
-        const o = Math.floor(i / FIN);
-        const w = poids[i % FIN];
-        h[j * L + i] += w[0] * ligne4[o > 0 ? o - 1 : 0] + w[1] * ligne4[o] + w[2] * ligne4[o + 1] + w[3] * ligne4[o + 2];
+      for (let o = 0, i = j * L; o < L / FIN; o++) {
+        const p0 = ligne4[o > 0 ? o - 1 : 0];
+        const p1 = ligne4[o];
+        const p2 = ligne4[o + 1];
+        const p3 = ligne4[o + 2];
+        if (p0 === 0 && p1 === 0 && p2 === 0 && p3 === 0) { i += FIN; continue; }
+        for (let k = 0; k < FIN * 4; k += 4, i++) h[i] += plat[k] * p0 + plat[k + 1] * p1 + plat[k + 2] * p2 + plat[k + 3] * p3;
       }
     }
   }
   const n = new Uint8Array(L * H * 4);
+  const n32 = new Uint32Array(n.buffer).fill(0x80ff7f7f); // toile plate ; un point par entier, rouge en premier
   const k = px / 2;
   for (let j = 0; j < H; j++) {
     const ici = j * L;
-    const bas = j ? ici - L : ici;
-    const haut = j < H - 1 ? ici + L : ici;
-    for (let i = 0; i < L; i++) {
-      const dx = (h[i ? ici + i - 1 : ici] - h[i < L - 1 ? ici + i + 1 : ici + i]) * k;
-      const dy = (h[bas + i] - h[haut + i]) * k;
+    const bas = j ? -L : 0;
+    const haut = j < H - 1 ? L : 0;
+    let ga = h[ici];
+    let h0 = ga;
+    for (let q = ici, fin = ici + L; q < fin; q++) {
+      const dr = q + 1 < fin ? h[q + 1] : h0;
+      const dx = (ga - dr) * k;
+      const dy = (h[q + bas] - h[q + haut]) * k;
+      ga = h0;
+      const hq = h0;
+      h0 = dr;
+      if (dx === 0 && dy === 0 && hq === 0) continue;
       const l = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
-      const o = (j * L + i) * 4;
-      n[o] = dx * l + 127.5;
-      n[o + 1] = dy * l + 127.5;
-      n[o + 2] = l + 127.5;
-      n[o + 3] = Math.min(255, Math.max(0, 128 + h[j * L + i] * 24000)); // creux et crêtes
+      const c3 = (128 + hq * 24000) | 0; // creux et crêtes
+      n32[q] = ((c3 < 0 ? 0 : c3 > 255 ? 255 : c3) << 24) | ((l + 127.5) << 16) | ((dy * l + 127.5) << 8) | (dx * l + 127.5);
     }
   }
   const teinte = new THREE.CanvasTexture(c);

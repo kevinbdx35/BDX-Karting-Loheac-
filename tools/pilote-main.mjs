@@ -30,11 +30,11 @@ const autour = (k, l, x = 0) => W.clone().addScaledVector(SORTIE, k).addScaledVe
 // Doigts : base [x, y, z], rayon, angles des articulations autour de la jante,
 // montée en hélice. Longueurs de phalanges d'un adulte, gant compris.
 const DOIGTS = [
-  { base: [0.0465, 0.036, 0.0255], r: 0.0114, angles: [30, 84, 134], monte: [0.008, 0.013, 0.014] },
+  { base: [0.0465, 0.036, 0.0255], r: 0.0114, angles: [27, 84, 152], monte: [0.007, 0.011, 0.011], bout: 0.6, pli: 0.93 },
   { base: [0.0485, 0.0118, 0.021], r: 0.012, angles: [36, 92, 145], monte: [0.0085, 0.0135, 0.0145] },
   { base: [0.0475, -0.0122, 0.0155], r: 0.0116, angles: [42, 96, 147], monte: [0.0085, 0.0135, 0.0145] },
   { base: [0.044, -0.0345, 0.0085], r: 0.0102, angles: [46, 97, 141], monte: [0.007, 0.011, 0.012] },
-].map(({ base: b0, r, angles: a0, monte }) => {
+].map(({ base: b0, r, angles: a0, monte, bout = 0.9, pli = 1.02 }) => {
   // La tête des métacarpiens suit la paume à moitié, les doigts s'enroulent plus.
   const base = tourne(vec(b0), 14).toArray();
   const angles = a0.map((v, k) => v + [8, 7, 3][k]);
@@ -42,22 +42,23 @@ const DOIGTS = [
     [base[0] + courbe(base[1]), base[1], base[2]],
     sur(angles[0], 0.0235 + r, base[1] + monte[0]),
     sur(angles[1], 0.0222 + r, base[1] + monte[1]),
-    sur(angles[2], 0.0215 + r * 0.9, base[1] + monte[2]),
+    sur(angles[2], 0.0215 + r * bout, base[1] + monte[2]), // la pulpe de l'index appuie plus
   ];
-  return { r, a };
+  return { r, a, pli };
 });
 // Tête du métacarpien du majeur : avec le poignet, elle donne l'axe de la paume.
 export const PAUME = DOIGTS[1].a[0];
 const mi = (p, q, t) => p.map((x, k) => x + (q[k] - x) * t);
-const doigt = ({ r, a }) => union([
+const doigt = ({ r, a, pli }) => union([
   // Phalanges un peu creusées au milieu, articulations plus larges.
   ...[0, 1, 2].flatMap((k) => {
-    const [r0, r1] = [[1.1, 1.03], [1.03, 0.97], [0.97, 0.86]][k];
+    const [r0, r1] = [[1.12, pli], [pli, 0.96], [0.96, 0.86]][k];
     const m = mi(a[k], a[k + 1], 0.5);
-    return [os(a[k], m, r * r0, r * ((r0 + r1) / 2) * 0.95), os(m, a[k + 1], r * ((r0 + r1) / 2) * 0.95, r * r1)];
+    return [os(a[k], m, r * r0, r * ((r0 + r1) / 2) * 0.985), os(m, a[k + 1], r * ((r0 + r1) / 2) * 0.985, r * r1)];
   }),
 ], 0.003);
 const DOIGT = DOIGTS.map(doigt);
+const RACINES = union([0, 1, 2].map((i) => os(DOIGTS[i].a[0], DOIGTS[i + 1].a[0], 0.012, 0.012)), 0.002);
 
 const METACARPES = union(DOIGTS.map(({ a, r }, i) => os(a[0], autour(-0.012, 0.0125 - i * 0.0085, 0.001), r * 1.12, 0.0135)), 0.012);
 // Têtes des métacarpiens : les bosses du poing.
@@ -145,7 +146,7 @@ function plis(x, y, z) {
     const l = d0.set(x - c.x, y - c.y, z - c.z).length();
     if (l > r * 2.2) continue;
     const t = d0.dot(axe);
-    s += 0.00042 * Math.cos((t / 0.0042) * Math.PI * 2) * Math.exp(-((t / 0.0055) ** 2)) * (1 - THREE.MathUtils.smoothstep(l, r * 1.5, r * 2.2));
+    s += 0.0005 * Math.exp(-((t / 0.0045) ** 2)) * (1 - THREE.MathUtils.smoothstep(l, r * 1.5, r * 2.2));
   }
   return s;
 }
@@ -158,11 +159,13 @@ function champ(x, y, z) {
   d = fondre(d, THENAR(x, y, z), 0.014);
   d = fondre(d, POUCE(x, y, z), 0.006);
   let f = 1;
-  for (const g of DOIGT) f = fondre(f, g(x, y, z), 0.0016);
+  // Entre deux doigts, le cuir se rejoint à la racine et se sépare au-delà.
+  const racine = 0.0028 + 0.006 * (1 - THREE.MathUtils.smoothstep(RACINES(x, y, z), 0.002, 0.014));
+  for (const g of DOIGT) f = fondre(f, g(x, y, z), racine);
   d = fondre(d, f, 0.0065) + plis(x, y, z);
   // Le cuir s'arrondit contre la platine. Les bords de la main laissent un peu de jeu à la
   // jante, pour rouler autour d'elle sans y entrer.
-  return Math.max(-fondre(-d, platine(x, y, z) - 0.0003, 0.004), 0.0003 + 0.9 * y * y - jante(x, y, z));
+  return -fondre(fondre(-d, platine(x, y, z) - 0.0003, 0.004), jante(x, y, z) - 0.0003 - 0.7 * y * y, 0.0015);
 }
 
 export const TEINTES = { CLAIR: 0, SOMBRE: 1, COUTURE: 2, VIF: 3 };
@@ -179,7 +182,9 @@ export function modelerMain(maille = 0.0053) {
   let omb = sommets.map((p, i) => Math.max(0.35, o.ombrage(p, nor[i], OMBRE)));
   const voisins = sommets.map(() => new Set());
   for (const [a, b, c] of triangles) { voisins[a].add(b).add(c); voisins[b].add(a).add(c); voisins[c].add(a).add(b); }
-  for (let t = 0; t < 4; t++) omb = omb.map((v, i) => { let m = 0; for (const j of voisins[i]) m += omb[j]; return voisins[i].size ? v * 0.45 + (0.55 * m) / voisins[i].size : v; });
+  // Normales étalées aussi : au fond du creux entre deux doigts, elles se contredisent.
+  for (let t = 0; t < 3; t++) { const avant = nor.map((n) => n.clone()); nor.forEach((n, i) => { for (const j of voisins[i]) n.addScaledVector(avant[j], 0.8 / voisins[i].size); if (voisins[i].size) n.normalize(); }); }
+  for (let t = 0; t < 7; t++) omb = omb.map((v, i) => { let m = 0; for (const j of voisins[i]) m += omb[j]; return voisins[i].size ? v * 0.45 + (0.55 * m) / voisins[i].size : v; });
   // Au-delà, la manchette est ouverte : son bord est construit à part.
   const auBout = sommets.map((p) => situer(p.x, p.y, p.z)[0] > LONGUEUR - 0.0035);
   const vus = new Map();

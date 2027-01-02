@@ -11,6 +11,7 @@ import { creerBruit } from "./render/bruit.js";
 import { creerTextures } from "./render/textures.js";
 import { creerScene } from "./render/scene.js";
 import { kartParId } from "./config/karts/index.js";
+import { preparerToile } from "./karts/corps.js";
 import { construireModele } from "./karts/modele-decouverte.js";
 import { creerAffichage } from "./karts/affichage.js";
 import { REGLAGES, BORNES } from "./render/reglages.js";
@@ -43,8 +44,11 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   await souffler();
   const textures = creerTextures(q.anisotropie);
   textures.bruit = creerBruit();
-  await chargerPhotos(base, textures, q);
-  const { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await chargerCiel(base));
+  // Photos et ciel arrivent ensemble ; pendant ce temps, la toile du pilote se dessine.
+  const [photos, ciel] = [chargerPhotos(base, textures, q), chargerCiel(base)];
+  preparerToile(!q.ombres);
+  await photos;
+  const { rendu, scene, suivre, reglerEchelle, redimensionner, refleter, appliquer, liberer } = creerScene(canvas, textures, q, await ciel);
   const maillage = construireMaillagePiste(piste, textures, { ombres: q.ombres });
   scene.add(maillage);
   const decor = construireDecor(piste, textures, { ombres: q.ombres, densite: q.densite });

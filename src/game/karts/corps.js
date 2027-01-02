@@ -132,10 +132,19 @@ function etirer(pos, uv, ix, col) {
   }
 }
 
+// La planche est longue à dessiner et ne dépend d'aucun fichier : le lancement
+// la prépare pendant que les photos du décor se chargent. Elle ne sert qu'une fois.
+let prete = null;
+export function preparerToile(allege) {
+  prete = { allege, ...planche(allege, CORPS.coutures) };
+}
+
 // Toile de la combinaison : le patron donne teinte et plis, une trame fine
 // répétée donne le grain ; le duvet de la toile s'éclaire en lumière rasante.
 function habiller(mat, allege) {
-  const { teinte, relief } = planche(allege, CORPS.coutures);
+  if (prete?.allege !== allege) preparerToile(allege);
+  const { teinte, relief } = prete;
+  prete = null;
   const trame = trameToile();
   mat.color.set(0xffffff);
   mat.map = teinte;
@@ -153,7 +162,7 @@ function habiller(mat, allege) {
         vec3 mapN = plan.xyz * 2.0 - 1.0;
         vec2 fil = vNormalMapUv * vec2( ${(LARGEUR / 0.011).toFixed(1)}, ${(HAUTEUR / 0.011).toFixed(1)} );
         // De loin ou en biais, la trame se fond avant de moirer.
-        float net = 1.0 - smoothstep( 0.03, 0.09, max( length( dFdx( fil ) ), length( dFdy( fil ) ) ) );
+        float net = 1.0 - smoothstep( 0.022, 0.065, max( length( dFdx( fil ) ), length( dFdy( fil ) ) ) );
         mapN.xy += ( texture2D( trame, fil ).xy * 2.0 - 1.0 ) * 0.3 * net * saturate( vColor.a * 2.0 - 1.0 );
         mapN.xy *= normalScale;
         normal = normalize( tbn * mapN );

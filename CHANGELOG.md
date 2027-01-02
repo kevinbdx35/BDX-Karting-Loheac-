@@ -3,6 +3,14 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.6.4 (2 janvier 2027)
+
+- Bras du pilote : coudes ouverts vers l'extérieur ; depuis le cockpit, volant droit, les avant-bras viennent des côtés et la flexion se lit.
+- Mains : celle du bas glisse sur la jante en butée, et son poignet plie moins (54° au lieu de 74°) ; index posé sur la jante.
+- Combinaison : omoplates, colonne et couture d'empiècement dans le dos, plis du coude plus doux, usure légère.
+- Lancement : photos et ciel se chargent ensemble pendant que la combinaison se dessine.
+- Tests : poignet limité à 60° sur toute la course du volant.
+
 ## 0.6.3 (2 janvier 2027)
 
 - Kart, silhouette : ceinture de protection resserrée derrière les roues avant puis rouverte vers l'arrière, avant en arc continu ; l'encombrement ne change pas.

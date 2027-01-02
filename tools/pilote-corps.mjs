@@ -52,10 +52,14 @@ const MUSCLES = union([
   os([-0.474, 0.655, 0.0], [-0.462, 0.615, 0.07], 0.06, 0.058), // haut du dos
   os([-0.456, 0.618, 0.07], [-0.398, 0.592, 0.156], 0.058, 0.052), // épine de l'omoplate, jusqu'à l'épaule
   os(T(0.4, -0.062, 0.062), T(0.3, -0.056, 0.086), 0.05, 0.042), // omoplate, bord intérieur
+  os([-0.462, 0.61, 0.075], [-0.466, 0.53, 0.104], 0.053, 0.056), // omoplate, au-dessus du dossier
+  os([-0.462, 0.64, 0.012], [-0.462, 0.47, 0.03], 0.054, 0.058), // muscles le long de la colonne
 ], 0.03);
 const TRAPEZE = union([os([-0.458, 0.672, 0.02], [-0.426, 0.62, 0.125], 0.044, 0.046), os([-0.46, 0.672, 0.02], [-0.452, 0.63, 0.07], 0.046, 0.052)], 0.03);
 const COU = os([-0.438, 0.645, 0], [-0.454, 0.79, 0], 0.064, 0.063);
-const torse = (x, y, z) => fondre(fondre(fondre(TRONC(x, y, z), MUSCLES(x, y, z), 0.026), TRAPEZE(x, y, z), 0.045), COU(x, y, z), 0.03);
+// Gouttière de la colonne, entre les omoplates.
+const colonne = (x, y, z) => 0.004 * Math.exp(-((z / 0.02) ** 2)) * (1 - lisse(x, -0.5, -0.45)) * lisse(y, 0.42, 0.5) * (1 - lisse(y, 0.62, 0.7));
+const torse = (x, y, z) => fondre(fondre(fondre(TRONC(x, y, z), MUSCLES(x, y, z), 0.026), TRAPEZE(x, y, z), 0.045), COU(x, y, z), 0.03) + colonne(x, y, z);
 
 // --- Bras : deltoïde, biceps, triceps, muscles de l'avant-bras.
 const B = segment(J, E, PLI, DEHORS);

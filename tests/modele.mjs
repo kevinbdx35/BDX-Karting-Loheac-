@@ -126,7 +126,7 @@ verifier(faute === "", `s'anime de butée à butée, pédales au repos et enfonc
     avant = angles;
   }
   verifier(tendu >= 38, `coudes toujours fléchis : ${tendu.toFixed(0)}° au moins`);
-  verifier(pliDroit <= 20 && pli <= 76, `poignets : ${pliDroit.toFixed(0)}° volant droit, ${pli.toFixed(0)}° au plus`);
+  verifier(pliDroit <= 20 && pli <= 60, `poignets : ${pliDroit.toFixed(0)}° volant droit, ${pli.toFixed(0)}° au plus`);
   verifier(saut < 3.5, `bras sans à-coup : ${saut.toFixed(1)}° au plus pour 2,6° de volant`);
 }
 verifier(ecartOs < 0.002, `membres de longueur constante (écart ${(ecartOs * 1000).toFixed(2)} mm)`);

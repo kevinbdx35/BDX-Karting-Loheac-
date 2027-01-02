@@ -221,10 +221,21 @@ La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
 - GPU, 0.6.2 → 0.6.3 : Élevé 7,56 → 7,66 ms, Performance 7,25 → 7,43 ms, Ultra 10,35 → 10,43 ms. En roulant, Élevé : 58,8 → 59,1 i/s, mesurés avant la retouche du capot.
 - Reste : moteur encore menu, métaux et noirs trop proches, carénage et plaque étroits, avant de ceinture bas, ponton sans retour de roue, « LOHÉAC » flou de près.
 
+- Publié : commit `e57d877`, vérifié sur le site public.
+
+### Coudes ouverts (0.6.4)
+
+- Critique : validé, pilote 88/100, avec un écart de 1,2 rad jugé à la limite haute de face ; il conseillait 1,1, qui est retenu. Cette valeur précise n'a pas été renotée.
+- Angle apparent du coude au cockpit, volant droit, formule du critique : 4° → 20° à 1,2 ; environ 16° calculés à 1,1. Le coude reste hors champ volant droit : le voir demanderait de toucher à la caméra.
+- Coude : 67° volant droit, 42° au minimum. Poignet : 15° volant droit, 54° main basse en butée. Largeur aux coudes : 79,8 cm.
+- Écarts sur le kart 0.6.3 : manche à 43 mm au moins de toute pièce, gant à plus de 30 mm de la cuisse. En butée, le gant effleure le fil et la bague de la jante ; invisible au cockpit.
+- Lancement : gain d'environ 0,1 s, à la limite du bruit de mesure. Le reste vient de la compilation des shaders et de la construction du modèle.
+- Reste : couture du dos trop creusée et trop symétrique, combinaison uniforme, doigts figés quand la main glisse, couture du dos hachée en Performance.
+
 ## Priorités restantes
 
-1. Coudes plus écartés, pour que la flexion se voie volant droit depuis le cockpit ; poignet bas à 60° au plus en butée.
-2. Temps de lancement : planche de la combinaison.
+1. Dos et matières de la combinaison ; doigts qui se desserrent quand la main glisse.
+2. Temps de lancement : shaders et construction du modèle.
 3. Finitions du kart listées ci-dessus, proportions en tête.
 4. Rendu : lumière, ombres, reflets ; puis le kart de compétition.
 

@@ -18,14 +18,14 @@ export const GENOU = [0.2, 0.335, 0.235];
 // - La main glisse un peu sur la jante et roule autour d'elle.
 // - Le buste pivote autour de la colonne vertébrale, du côté de la main qui monte.
 // - L'omoplate de ce côté avance ; l'autre épaule s'ouvre.
-// - Le coude s'écarte quand la main monte et se range contre le flanc quand elle
-//   descend.
+// - Le coude reste ouvert vers l'extérieur : du cockpit, l'avant-bras vient du
+//   côté et sa flexion se lit.
 // Amplitudes choisies à l'œil et au calcul des angles : ce ne sont pas des mesures.
 const BUTEE = 0.44;
 const PRISE = 0.15; // rayon de la jante
-const GLISSE = { haut: -0.24, bas: 0.42 };
+const GLISSE = { haut: -0.24, bas: 0.62 };
 const ROULIS = { haut: -0.2, bas: 0.12 };
-const ECART = { droit: 0.8, haut: 0.94, bas: 1.1 }; // du coude, depuis la verticale
+const ECART = { droit: 1.1, haut: 1.1, bas: 1.1 }; // du coude, depuis la verticale
 const OMOPLATE = 0.034;
 const PIVOT = 0.135; // du buste, en radians
 const adouci = (t) => THREE.MathUtils.smoothstep(Math.abs(t), 0, BUTEE);
