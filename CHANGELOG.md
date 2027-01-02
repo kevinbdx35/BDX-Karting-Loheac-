@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.38 (2 janvier 2027)
+
+- Kart : l'arbre arrière, la couronne, le pignon, la chaîne et le disque de frein tournent avec les
+  roues ; les biellettes et les fusées suivent le volant.
+- Pilote : les pédales s'enfoncent selon les commandes, les pieds et les jambes suivent. Conduite
+  inchangée.
+
 ## 0.5.37 (2 janvier 2027)
 
 - Pilote : mains et gants refaits, doigts séparés et pliés, renforts, coutures et bande de serrage.

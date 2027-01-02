@@ -9,6 +9,9 @@
 //   volant          groupe à faire tourner autour de son axe z
 //   pivotsAvant     deux groupes à orienter selon le braquage (rotation.y)
 //   roues           quatre maillages à faire tourner (rotation.z)
+//   transmission    arbre, pignon, chaine : tournent avec les roues arrière
+//   levier, biellettes, rotules : suivent le volant et les pivots avant
+//   pieds           pédale, chaussure et jambe de chaque côté (frein, gaz)
 //   ecran           { canvas, ctx, texture } : tableau de bord
 //   vueExterieure   objets à masquer en vue cockpit (casque, buste)
 //   mains, epaules  pour tendre les bras du pilote vers le volant
@@ -208,14 +211,10 @@ export function construireModele(cfg, { ombres = true } = {}) {
   for (const cote of [-1, 1]) chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(0.83, 0.075, cote * 0.27), 0.017, matAcier));
   for (const x of [-0.12, 0.52, 0.83]) chassis.add(tube(V(x, 0.075, -0.27), V(x, 0.075, 0.27), 0.015, matAcier));
   poser(boite(0.95, 0.012, 0.5, matNoir), 0.22, 0.062, 0);
-  // Train avant : traverse, axes de pivot, biellettes de direction, pédales.
-  chassis.add(tube(V(a - 0.02, 0.1, -0.44), V(a - 0.02, 0.1, 0.44), 0.016, matAcier));
+  // Train avant : traverse, axes de pivot, direction et pédales sont plus bas (pièces mobiles).
+  chassis.add(tube(V(a - 0.02, 0.1, -0.435), V(a - 0.02, 0.1, 0.435), 0.016, matAcier));
   for (const cote of [-1, 1]) {
     chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier));
-    chassis.add(tube(V(a - 0.06, 0.1, 0), V(a - 0.09, 0.125, cote * 0.43), 0.007, matAcier));
-    chassis.add(tube(V(0.76, 0.075, cote * 0.2), V(0.715, 0.2, cote * 0.2), 0.008, matAcier));
-    const pedale = poser(moulee(0.012, 0.09, 0.06, 0.005, matNoir), 0.71, 0.2, cote * 0.2);
-    pedale.rotation.z = -0.35;
     // Haubans du siège : des flancs du dossier aux paliers de l'arbre arrière,
     // boulonnés à la coque par une platine.
     chassis.add(tube(V(-0.452, 0.385, cote * 0.214), V(-b - 0.01, 0.15, cote * 0.43), 0.009, matAcier));
@@ -252,13 +251,14 @@ export function construireModele(cfg, { ombres = true } = {}) {
       chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv - 0.03, 0.13, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr + 0.03, 0.135, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.03)), 0.012, matAcier));
-      // Ponton latéral profilé : plus étroit et plus bas aux deux bouts.
-      const ponton = profilee(0.82, 0.14, 0.23, 0.055, matCoque, (t, v) => {
+      // Ponton latéral profilé : plus étroit et plus bas aux deux bouts. Il
+      // s'arrête assez tôt pour laisser la roue avant braquer.
+      const ponton = profilee(0.78, 0.14, 0.23, 0.055, matCoque, (t, v) => {
         const bout = Math.pow(Math.abs(2 * t - 1), 2.4);
         v.z *= 1 - 0.45 * bout;
         v.y = v.y * (1 - 0.35 * bout) - 0.02 * bout;
       });
-      poser(ponton, 0.05, 0.145, cote * 0.53);
+      poser(ponton, 0.03, 0.145, cote * 0.53);
       // Liseré blanc sur le dessus du ponton.
       poser(moulee(0.46, 0.012, 0.085, 0.005, matCasque), 0.05, 0.212, cote * 0.53);
     }
@@ -353,12 +353,15 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Siège baquet, entièrement devant l'arbre arrière (voir siege.js).
   chassis.add(construireSiege(matNoir));
   // Moteur à droite du siège, échappement, chaîne et frein (voir moteur.js).
-  for (const piece of piecesMoteur(M, -b)) chassis.add(piece);
-  poser(tube(new THREE.Vector3(-b, 0.14, -0.6), new THREE.Vector3(-b, 0.14, 0.6), 0.02, matAcier), 0, 0, 0).position.set(-b, 0.14, 0);
+  const transmission = piecesMoteur(M, -b);
+  for (const piece of transmission.pieces) chassis.add(piece);
+  fusionner(transmission.arbre);
+  chassis.add(transmission.arbre, transmission.pignon, transmission.chaine.maillage);
 
   // Roues. La géométrie est couchée : l'axe de rotation est z.
   const roues = [];
   const pivotsAvant = [];
+  const rotulesRoue = [];
   // Pneu à épaules arrondies, jante creuse avec moyeu, trois écrous qui
   // rendent la rotation lisible. Un maillage par matériau.
   const roue = (rayon, largeur, cote) => {
@@ -390,9 +393,28 @@ export function construireModele(cfg, { ombres = true } = {}) {
   };
   const voieAv = cfg.chassis.voie * 0.88;
   for (const cote of [-1, 1]) {
+    // La roue tourne autour de l'axe de pivot, porté par le châssis, et non
+    // autour de son propre centre.
     const pivot = new THREE.Group();
-    pivot.position.set(a, 0.125, (cote * voieAv) / 2);
+    const zp = 0.445;
+    pivot.position.set(a, 0.125, cote * zp);
     const r = roue(0.125, 0.13, cote);
+    r.position.z = cote * (voieAv / 2 - zp);
+    // Fusée : moyeu de pivot, axe de la roue, bras de direction.
+    const rotule = V(-0.09, -0.022, 0);
+    pivot.add(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.07, 12), matAcier),
+      tube(V(0, 0, 0), V(0, 0, cote * 0.075), 0.011, matAcier),
+      tube(V(0, -0.005, 0), rotule, 0.008, matAcier),
+    );
+    const bille = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 10, 8), matAcier);
+    bille.position.copy(rotule);
+    pivot.add(bille);
+    fusionner(pivot);
+    const ancre = new THREE.Object3D();
+    ancre.position.copy(rotule);
+    pivot.add(ancre);
+    rotulesRoue.push(ancre);
     pivot.add(r);
     chassis.add(pivot);
     pivotsAvant.push(pivot);
@@ -416,6 +438,30 @@ export function construireModele(cfg, { ombres = true } = {}) {
   chassis.add(supportVolant);
   const volant = new THREE.Group();
   supportVolant.add(volant);
+  // Levier au pied de la colonne : il tourne avec le volant et pousse les deux
+  // biellettes. Sa longueur accorde le volant au braquage des roues.
+  const piedColonne = new THREE.Group();
+  piedColonne.position.copy(V(a - 0.05, 0.1, 0).lerp(centreVolant, 0.08));
+  piedColonne.quaternion.copy(supportVolant.quaternion);
+  chassis.add(piedColonne);
+  const levier = new THREE.Group();
+  piedColonne.add(levier);
+  levier.add(moulee(0.036, 0.062, 0.006, 0.0025, matAcier), new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.022, 12).rotateX(Math.PI / 2), matAcier));
+  levier.children[0].position.y = -0.02;
+  const rotulesLevier = [-1, 1].map((cote) => {
+    const bille = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 10, 8), matAcier);
+    bille.position.set(cote * 0.011, -0.042, 0.006);
+    const ancre = new THREE.Object3D();
+    ancre.position.copy(bille.position);
+    levier.add(bille, ancre);
+    return ancre;
+  });
+  fusionner(levier);
+  const biellettes = [-1, 1].map(() => {
+    const t = tube(V(0, 0, 0), V(0, 1, 0), 0.007, matAcier);
+    chassis.add(t);
+    return t;
+  });
   // Volant de kart : jante épaisse à revêtement bicolore, platine métallique
   // en Y percée, écran au centre (il tourne avec le volant, comme en vrai).
   const arcJante = (debut, fin, mat) => {
@@ -505,6 +551,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chassis.add(c);
     return c;
   });
+  const pieds = []; // gauche : frein ; droite : gaz
   // Jambes : 43 cm de la hanche au genou, autant du genou à la cheville, d'un
   // seul tenant pour que le tissu passe le genou sans raccord.
   for (const cote of [-1, 1]) {
@@ -527,11 +574,32 @@ export function construireModele(cfg, { ombres = true } = {}) {
     // Même échelle de tissu que les bras : un motif tous les 36 cm environ.
     const uv = jambe.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * 0.05) / 0.4);
-    chassis.add(new THREE.Mesh(jambe, matCombi));
+    // Ramenée à une longueur de 1 entre hanche et cheville, pour que
+    // `tendre` la fasse suivre le pied (voir affichage.js).
+    const maillageJambe = new THREE.Mesh(jambe, matCombi);
+    tendre(maillageJambe, hanche, cheville);
+    maillageJambe.updateMatrix();
+    jambe.applyMatrix4(maillageJambe.matrix.clone().invert());
+    chassis.add(maillageJambe);
     const chaussure = moulee(0.2, 0.075, 0.09, 0.03, M.botte);
-    chaussure.position.set(0.625, 0.15, cote * 0.2);
+    // Le pied bascule autour du talon, posé au plancher.
+    const talon = new THREE.Group();
+    talon.position.set(0.58, 0.064, cote * 0.2);
+    chaussure.position.set(0.045, 0.086, 0);
     chaussure.rotation.z = 0.7;
-    chassis.add(chaussure);
+    talon.add(chaussure);
+    chassis.add(talon);
+    // Pédale : tige et patin, sur un axe au ras du plancher.
+    const pedale = new THREE.Group();
+    pedale.position.set(0.76, 0.075, cote * 0.2);
+    const patin = moulee(0.012, 0.09, 0.06, 0.005, matAcier);
+    patin.position.set(-0.05, 0.125, 0);
+    patin.rotation.z = -0.35;
+    pedale.add(tube(V(0, 0, 0), V(-0.045, 0.125, 0), 0.008, matAcier), patin, new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.05, 10).rotateX(Math.PI / 2), matAcier));
+    fusionner(pedale);
+    chassis.add(pedale);
+    // Course en radians : le frein d'un kart est ferme, le gaz plus long.
+    pieds.push({ pedale, talon, jambe: maillageJambe, hanche, cheville, repos: cote < 0 ? 0.05 : 0.08, course: cote < 0 ? 0.13 : 0.2 });
   }
   const hautDuCorps = construireBuste(M);
   const casque = construireCasque(M);
@@ -540,7 +608,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
 
   fusionner(casque);
   fusionner(hautDuCorps);
-  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes, ...deltoides]);
+  fusionner(chassis, [...bras, ...avantBras, ...manchettes, ...coudes, ...deltoides, ...biellettes, ...pieds.map((p) => p.jambe), transmission.chaine.maillage]);
   fusionner(volant, [...mains, dalle]);
 
   chassis.traverse((o) => {
@@ -548,6 +616,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     // Dessiné avant le décor : ce que le kart cache n'est alors pas calculé.
     if (o.isMesh && !o.material.transparent) o.renderOrder = -2;
   });
+  // Petites pièces noyées dans l'ombre du châssis : inutile de les y dessiner.
+  for (const piece of [transmission.pignon, transmission.chaine.maillage, levier, ...biellettes, ...pieds.map((p) => p.pedale)]) piece.traverse((o) => (o.castShadow = false));
 
   return {
     groupe,
@@ -555,6 +625,11 @@ export function construireModele(cfg, { ombres = true } = {}) {
     volant,
     pivotsAvant,
     roues,
+    transmission,
+    levier,
+    biellettes,
+    rotules: [-1, 1].map((_, i) => [rotulesLevier[i], rotulesRoue[i]]),
+    pieds,
     rayons: [0.125, 0.125, 0.14, 0.14],
     ecran: { canvas, ctx: canvas.getContext("2d"), texture },
     vueExterieure: [casque, hautDuCorps, ...deltoides],

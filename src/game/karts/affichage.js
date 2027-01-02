@@ -1,5 +1,6 @@
 // Met le modèle 3D d'un kart en accord avec son état physique : position,
-// volant, roues, bras du pilote, tableau de bord. Commun à tous les karts.
+// volant, direction, roues, transmission, pédales, bras et pieds du pilote,
+// tableau de bord. Commun à tous les karts.
 
 import * as THREE from "three";
 import { tendre } from "./modele-decouverte.js";
@@ -14,6 +15,7 @@ const pli = new THREE.Vector3();
 const sortie = new THREE.Vector3(); // de la main vers l'avant-bras
 const large = new THREE.Vector3(); // côté large du poignet
 const repere = new THREE.Matrix4();
+const AXE_Z = new THREE.Vector3(0, 0, 1);
 
 export function creerAffichage(modele, cfg) {
   let dernierEcran = -1;
@@ -45,7 +47,7 @@ export function creerAffichage(modele, cfg) {
   }
 
   return {
-    mettreAJour(etat, chrono, dt, temps, sol = null) {
+    mettreAJour(etat, chrono, dt, temps, sol = null, commandes = null) {
       const g = modele.groupe;
       g.position.set(etat.x, 0, etat.z);
       g.rotation.y = -etat.cap;
@@ -61,9 +63,31 @@ export function creerAffichage(modele, cfg) {
       modele.roues.forEach((roue, i) => {
         roue.rotation.z -= (etat.vx / modele.rayons[i]) * dt;
       });
+      // Transmission : l'arbre tourne avec les roues arrière et entraîne tout.
+      const t = modele.transmission;
+      const tourArbre = modele.roues[2].rotation.z;
+      t.arbre.rotation.z = tourArbre;
+      t.pignon.rotation.z = tourArbre * t.rapport;
+      t.chaine.avancer(tourArbre * t.rayonCouronne);
+      modele.levier.rotation.z = modele.volant.rotation.z;
+      // Pédales : le pied bascule sur son talon, la jambe le suit.
+      modele.pieds.forEach((p, i) => {
+        const appui = commandes ? (i === 0 ? commandes.frein : commandes.gaz) : 0;
+        const angle = p.repos - p.course * appui;
+        if (p.pedale.rotation.z === angle) return;
+        p.pedale.rotation.z = angle;
+        p.talon.rotation.z = angle;
+        pli.subVectors(p.cheville, p.talon.position).applyAxisAngle(AXE_Z, angle).add(p.talon.position);
+        tendre(p.jambe, p.hanche, pli);
+      });
 
       // Bras : de l'épaule au poignet, dans le repère du châssis.
       modele.chassis.updateMatrixWorld(true);
+      repere.copy(modele.chassis.matrixWorld).invert();
+      modele.biellettes.forEach((biellette, i) => {
+        const [levier, roue] = modele.rotules[i];
+        tendre(biellette, main.setFromMatrixPosition(levier.matrixWorld).applyMatrix4(repere), coude.setFromMatrixPosition(roue.matrixWorld).applyMatrix4(repere));
+      });
       modele.mains.forEach((m, i) => {
         modele.poignets[i].getWorldPosition(main);
         modele.chassis.worldToLocal(main);

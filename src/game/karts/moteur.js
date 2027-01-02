@@ -2,9 +2,11 @@
 // chaîne et frein. Formes génériques, sans reproduire un modèle précis.
 //
 // Repère du kart : x vers l'avant, y vers le haut, z vers la droite. Les pièces
-// sont rendues à plat dans une liste : le modèle les réunit par matériau.
+// fixes sont rendues à plat dans une liste : le modèle les réunit par matériau.
+// Les pièces tournantes sont à part, centrées sur leur axe.
 
 import * as THREE from "three";
+import { construireChaine } from "./chaine.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -13,12 +15,19 @@ const T = Math.PI * 2;
 // `essieu` : position en x de l'arbre arrière ; il tourne à 14 cm du sol.
 export function piecesMoteur(M, essieu) {
   const pieces = [];
-  const poser = (geo, mat, x = 0, y = 0, z = 0) => {
+  const arbre = new THREE.Group(); // arbre arrière, couronne, disque
+  const pignon = new THREE.Group();
+  const creer = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
+    return m;
+  };
+  const poser = (geo, mat, x = 0, y = 0, z = 0) => {
+    const m = creer(geo, mat, x, y, z);
     pieces.push(m);
     return m;
   };
+  const surArbre = (geo, mat, z, x = 0, y = 0) => arbre.add(creer(geo, mat, x, y, z));
   const moulee = (l, h, p, r) => new RoundedBoxGeometry(l, h, p, 2, r);
   // Cylindre d'axe z (pièces tournantes) ou pièce de révolution d'axe z.
   const rond = (r, e, n = 20) => new THREE.CylinderGeometry(r, r, e, n).rotateX(Math.PI / 2);
@@ -114,40 +123,43 @@ export function piecesMoteur(M, essieu) {
   const rp = 0.03;
   const xp = X + 0.01;
   const yp = 0.15;
-  poser(roueDentee(38, rc, 6, 0.006), M.acier, essieu, 0.14, zc);
-  poser(roueDentee(13, rp, 0, 0.006), M.acier, xp, yp, zc);
-  // Maillons posés le long du contour : deux brins et deux arcs.
+  const dents = [38, 13];
+  arbre.position.set(essieu, 0.14, 0);
+  surArbre(roueDentee(dents[0], rc, 6, 0.006), M.acier, zc);
+  surArbre(rond(0.03, 0.03), M.moteur, zc);
+  pignon.position.set(xp, yp, zc);
+  pignon.add(creer(roueDentee(dents[1], rp, 3, 0.006), M.acier, 0, 0, 0));
+  // Arbre : ses clavettes et ses bagues à vis rendent la rotation lisible.
+  surArbre(rond(0.02, 1.2, 16), M.acier, 0);
+  for (const z of [-0.33, 0]) {
+    surArbre(moulee(0.008, 0.007, 0.09, 0.002), M.moteur, z, 0, 0.0195);
+    surArbre(rond(0.028, 0.016), M.moteur, z + 0.07);
+    surArbre(new THREE.CylinderGeometry(0.0045, 0.0045, 0.012, 6), M.acier, z + 0.07, 0, 0.03);
+  }
+  // Contour de la chaîne : deux brins et deux arcs.
   const d = Math.hypot(xp - essieu, yp - 0.14);
   const incl = Math.atan2(yp - 0.14, xp - essieu);
   const beta = Math.acos((rc - rp) / d);
-  const trajet = new THREE.CurvePath();
   const point = (cx, cy, r, a) => V(cx + r * Math.cos(a), cy + r * Math.sin(a), zc);
   const arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => point(cx, cy, r, a0 + ((a1 - a0) * i) / n));
   const tourChaine = [...arc(essieu, 0.14, rc, incl + beta, incl + T - beta, 14), ...arc(xp, yp, rp, incl - beta, incl + beta, 6)];
-  tourChaine.push(tourChaine[0].clone());
-  for (let i = 0; i + 1 < tourChaine.length; i++) trajet.add(new THREE.LineCurve3(tourChaine[i], tourChaine[i + 1]));
-  const maillons = Math.round(trajet.getLength() / 0.0125);
-  for (let k = 0; k < maillons; k++) {
-    const t = trajet.getTangentAt(k / maillons);
-    const m = poser(new THREE.BoxGeometry(0.0095, 0.0085, k % 2 ? 0.013 : 0.009), M.moteur);
-    m.position.copy(trajet.getPointAt(k / maillons));
-    m.rotation.z = Math.atan2(t.y, t.x);
-  }
+  const chaine = construireChaine(tourChaine, (T * rc) / dents[0], M.moteur);
   poser(moulee(d * 0.95, 0.012, 0.034, 0.004), M.plastique, (xp + essieu) / 2, 0.232, zc).rotation.z = -0.13;
   poser(moulee(d * 0.9, 0.05, 0.004, 0.0018), M.plastique, (xp + essieu) / 2, 0.208, zc - 0.016).rotation.z = -0.13;
 
   // Frein : disque percé, moyeu, étrier, à gauche du siège ; paliers de l'arbre.
+  // Disque et moyeu tournent, l'étrier et les paliers sont fixes.
   const zf = -0.235;
   const disque = new THREE.Shape().absarc(0, 0, 0.082, 0, T, false);
   disque.holes.push(new THREE.Path().absarc(0, 0, 0.04, 0, T, true));
   for (let k = 0; k < 12; k++) disque.holes.push(new THREE.Path().absarc(Math.cos((k / 12) * T) * 0.062, Math.sin((k / 12) * T) * 0.062, 0.0062, 0, T, true));
-  poser(new THREE.ExtrudeGeometry(disque, { depth: 0.006, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.003), M.acier, essieu, 0.14, zf);
-  poser(rond(0.042, 0.012), M.moteur, essieu, 0.14, zf);
-  poser(rond(0.03, 0.03), M.moteur, essieu, 0.14, zf);
+  surArbre(new THREE.ExtrudeGeometry(disque, { depth: 0.006, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.003), M.acier, zf);
+  surArbre(rond(0.042, 0.012), M.moteur, zf);
+  surArbre(rond(0.03, 0.03), M.moteur, zf);
   for (const c of [-1, 1]) {
     poser(moulee(0.06, 0.062, 0.018, 0.006), M.carrosserie, essieu - 0.062, 0.17, zf + c * 0.014);
     poser(rond(0.032, 0.036), M.moteur, essieu, 0.14, c * 0.44);
     poser(moulee(0.085, 0.05, 0.02, 0.008), M.acier, essieu, 0.118, c * 0.44);
   }
-  return pieces;
+  return { pieces, arbre, pignon, chaine, rayonCouronne: rc, rapport: dents[0] / dents[1] };
 }

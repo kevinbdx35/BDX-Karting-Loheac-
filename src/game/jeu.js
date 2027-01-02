@@ -124,6 +124,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
   const horloge = new THREE.Timer();
   horloge.connect(document);
   const neutre = { direction: 0, gaz: 0, frein: 0 };
+  let ordres = neutre; // dernières commandes lues, pour les pédales
 
   const adaptation = creerAdaptation();
   let adapter = true;
@@ -139,6 +140,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     if (!enPause) {
       if (adapter && adaptation.mettreAJour(duree)) reglerEchelle(adaptation.echelle);
       const c = commandes.lire(dt);
+      ordres = c;
       session.avancer(dt, c);
       audio?.mettreAJour(session.etat, c.gaz, sensations.sortie);
       if (dt > 0) {
@@ -149,7 +151,7 @@ export async function creerJeu({ canvas, hud: racineHud, idKart, profil, context
     }
     const e = session.etat;
     const sol = sensations.mettreAJour(e, enPause ? 0 : dt);
-    affichage.mettreAJour(e, session.chrono, enPause ? 0 : dt, session.duree, sol);
+    affichage.mettreAJour(e, session.chrono, enPause ? 0 : dt, session.duree, sol, ordres);
     cameras.mettreAJour(e, enPause ? 0 : dt, sol);
     e.choc = 0;
     suivre(e.x, e.z);
