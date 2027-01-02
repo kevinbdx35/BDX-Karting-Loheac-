@@ -22,8 +22,8 @@ export function materiauxKart() {
     casque: new THREE.MeshPhysicalMaterial({ color: 0xeef2f4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
     visiere: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.12, metalness: 0.7 }),
     plastique: new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.7 }),
-    // Ceinture de protection : plastique rayé, en modules.
-    ceinture: new THREE.MeshStandardMaterial({ color: 0x3e3f41, map: textureCeinture(), normalMap: reliefPlastique(), normalScale: pente(0.5), roughness: 0.66 }),
+    // Ceinture de protection : plastique rayé.
+    ceinture: new THREE.MeshStandardMaterial({ color: 0x3e3f41, map: textureCeinture(), normalMap: reliefPlastique(), normalScale: pente(0.5), roughness: 0.66, vertexColors: true }),
     acier: new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.35, metalness: 0.8 }),
     jante: new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.4, metalness: 0.7 }),
     moteur: new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.55, metalness: 0.6 }),

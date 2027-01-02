@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.47 (2 janvier 2027)
+
+- Kart : ceinture de protection en quatre modules, avec de vrais joints en creux, des vis, des fentes moulées et des bandes orange aux bouts en biais ; les faux joints peints sont retirés.
+- Ceinture : même épaisseur à gauche et à droite ; le flanc gauche était presque deux fois plus mince à l'avant.
+- Fixations : platines boulonnées au bout des six pattes, passe-tube en caoutchouc à la sortie des pontons, axes de pivot avant sans facettes.
+
 ## 0.5.46 (2 janvier 2027)
 
 - Pilote : la tige des bottines ne perce plus le pantalon, pédales au repos ou enfoncées ; l'ourlet tombe au-dessus de la bride.

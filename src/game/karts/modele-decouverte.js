@@ -202,7 +202,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
   // Train avant : traverse, axes de pivot, direction et pédales sont plus bas (pièces mobiles).
   chassis.add(tube(V(a - 0.02, 0.1, -0.435), V(a - 0.02, 0.1, 0.435), 0.016, matAcier));
   for (const cote of [-1, 1]) {
-    chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier));
+    chassis.add(tube(V(a, 0.06, cote * 0.445), V(a, 0.2, cote * 0.445), 0.014, matAcier, 22));
     // Haubans du siège, boulonnés au dossier par une platine. Le gauche rejoint
     // le palier de l'arbre ; le droit descend au longeron, entre la couronne et
     // le silencieux.
@@ -240,13 +240,48 @@ export function construireModele(cfg, { ombres = true } = {}) {
     chassis.add(new THREE.Mesh(ceinture.bande, M.ceinture));
     // Bandes de couleur, dans la gorge de la ceinture : avant et flancs.
     const { avant, droite, gauche } = ceinture.reperes;
-    for (const [milieu, demiL] of [[avant - 0.24, 0.17], [avant + 0.24, 0.17], ...[droite, gauche].flatMap((s) => [-0.42, 0, 0.42].map((d) => [s + d, 0.13]))]) {
-      chassis.add(new THREE.Mesh(ceinture.insert(milieu - demiL, milieu + demiL), matCoque));
+    for (const [milieu, demiL, biais] of [[avant - 0.24, 0.17, -0.6], [avant + 0.24, 0.17, 0.6], ...[[droite, -0.6], [gauche, 0.6]].flatMap(([s, k]) => [-0.42, 0, 0.42].map((d) => [s + d, 0.13, k]))]) {
+      chassis.add(new THREE.Mesh(ceinture.insert(milieu - demiL, milieu + demiL, biais), matCoque));
+    }
+    // Pièce posée sur la ceinture à la distance `s` du tour, axe vers l'extérieur,
+    // à `retrait` de la face extérieure.
+    const surCeinture = (geo, mat, s, y, retrait) => {
+      const q = ceinture.situer(s);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(q.x - q.nx * retrait, y, q.z - q.nz * retrait);
+      m.rotation.y = -Math.atan2(q.nz, q.nx);
+      chassis.add(m);
+    };
+    // Vis à rondelle cuvette, sur les deux méplats de la face.
+    const HAUTEURS_VIS = [0.088, 0.199];
+    const vis = (s) => {
+      for (const y of HAUTEURS_VIS) {
+        surCeinture(new THREE.CylinderGeometry(0.0085, 0.0115, 0.003, 16).rotateZ(-Math.PI / 2), matNoir, s, y, -0.001);
+        surCeinture(new THREE.CylinderGeometry(0.005, 0.0062, 0.003, 12).rotateZ(-Math.PI / 2), matAcier, s, y, -0.0025);
+      }
+    };
+    for (const j of ceinture.joints) for (const d of [-0.03, 0.03]) vis(j + d);
+    // Appuis des six pattes, boulonnés à travers la ceinture : platine sur un
+    // plot de caoutchouc à l'avant et à l'arrière ; platine mince sur les flancs,
+    // où le ponton est tout près.
+    const { arriere } = ceinture.reperes;
+    for (const [s, plot] of [[avant - 0.3, 0.014], [avant + 0.3, 0.014], [arriere - 0.3, 0.014], [arriere + 0.3, 0.014], [ceinture.auFlanc(0.1, 1), 0], [ceinture.auFlanc(0.1, -1), 0]]) {
+      const e = ceinture.epaisseur(ceinture.situer(s)) + plot;
+      if (plot) surCeinture(new THREE.CylinderGeometry(0.024, 0.024, plot + 0.002, 20).rotateZ(Math.PI / 2), matNoir, s, 0.13, e - plot / 2);
+      surCeinture(moulee(0.005, 0.138, 0.052, 0.002, matAcier).geometry, matAcier, s, 0.1435, e + 0.0015);
+      // Écrous en face des vis extérieures.
+      for (const y of HAUTEURS_VIS) surCeinture(new THREE.CylinderGeometry(0.0065, 0.0065, 0.004, 6).rotateZ(Math.PI / 2), matNoir, s, y, e + 0.005);
+      vis(s);
     }
     for (const cote of [-1, 1]) {
       chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv, 0.13, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr, 0.135, cote * 0.3), 0.012, matAcier));
       chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.025)), 0.012, matAcier));
+      // Passe-tube en caoutchouc là où cette patte sort du ponton.
+      const passe = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.004, 8, 24), matNoir);
+      passe.rotation.x = -cote * Math.atan2(0.055, demi - 0.295);
+      passe.position.set(0.1, 0.1255, cote * 0.642);
+      chassis.add(passe);
       // Supports du ponton, sous ses deux vis.
       for (const x of [-0.092, 0.253]) chassis.add(tube(V(x, 0.075, cote * 0.27), V(x, 0.155, cote * 0.53), 0.009, matAcier));
     }
@@ -296,8 +331,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     // Fusée : moyeu de pivot, axe de la roue, bras de direction.
     const rotule = V(-0.09, -0.022, 0);
     pivot.add(
-      new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.07, 12), matAcier),
-      tube(V(0, 0, 0), V(0, 0, cote * 0.075), 0.011, matAcier),
+      new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.07, 28), matAcier),
+      tube(V(0, 0, 0), V(0, 0, cote * 0.075), 0.011, matAcier, 20),
       tube(V(0, -0.005, 0), rotule, 0.008, matAcier),
     );
     const bille = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 10, 8), matAcier);

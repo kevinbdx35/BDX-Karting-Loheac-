@@ -159,11 +159,6 @@ export function textureCeinture() {
     x.fillStyle = d;
     x.fillRect(px - r, py - r, r * 2, r * 2);
   }
-  x.fillStyle = "rgba(12,12,12,0.95)";
-  x.fillRect(0, 0, 4, 128);
-  x.fillStyle = "rgba(200,200,200,0.35)";
-  x.fillRect(4, 0, 3, 128);
-  x.fillRect(1020, 0, 3, 128);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

@@ -22,9 +22,11 @@ Objectif : 95/100 pour le kart et pour le pilote, sans défaut critique.
 | 0.5.44, carénage de direction, 2e présentation | 73 | 62 | validé |
 | 0.5.45, pieds et pédales, 1re présentation | 73 | 66 | à corriger : tige à travers le pantalon, commandes à travers deux tubes |
 | 0.5.46, pieds et pédales, 2e présentation | 74 | 68 | validé |
+| 0.5.47, ceinture de protection, 1re présentation | 75 | 68 | à corriger : flanc gauche de 24 mm au lieu de 44 |
+| 0.5.47, ceinture de protection, confirmation | 76 | 68 | validé |
 
 Détail du pilote en 0.5.46 : proportions 14/20, géométrie 13/20, matériaux 11/20, détails 9/15, posture 12/15, intégration 9/10.
-Détail du kart en 0.5.46 : proportions 13/20, géométrie 15/20, matériaux 12/20, détails 12/15, assemblages 13/15, intégration 9/10.
+Détail du kart en 0.5.47 : proportions 13/20, géométrie 16/20, matériaux 12/20, détails 13/15, assemblages 13/15, intégration 9/10.
 
 ## Décisions
 
@@ -133,9 +135,19 @@ La 0.5.45 (commit `6946498`) a été publiée à la demande de l'utilisateur ava
 - Jours les plus serrés : commande/longeron 1,4 mm, patin enfoncé/nez 25 mm, commande/biellette 16,7 mm.
 - Reste : câble de gaz aux coudes secs et sans attaches, cuir sans coutures, flamme aux bouts vifs, lacets sans croisement.
 
+La 0.5.46 est le commit `bf499c8`, vérifié sur le site public.
+
+### Cycle 8 : ceinture de protection et pivots de fusée (0.5.47)
+
+- Quatre modules, joints en creux, vis, fentes, bandes en biais, platines aux six pattes, passe-tubes. Référence : photo privée `image.png`. Aucune cote publiée trouvée : dimensions choisies, pas relevées.
+- Défaut ancien corrigé : sur le flanc gauche, un zéro légèrement négatif donnait l'épaisseur de l'arrière.
+- Jours : platine/nez 33,9 mm, platine/ponton 10,8 mm, platine arrière/silencieux 50,5 mm.
+- GPU contre 0.5.46 : Élevé 7,76 → 7,94 ms, Performance 6,95 → 6,98 ms, Ultra 10,12 → 10,13 ms. Triangles 117 360 → 127 880, maillages 63.
+- Trou des tests : une erreur à la construction du kart laisse `npm test` au vert. À combler par un test qui construit le kart complet.
+
 ## Priorités restantes
 
-1. Ceinture : modules et fixations ; pivots de fusée à facettes.
+1. Test qui construit le kart complet.
 2. Matériaux et usure : métal arrière trop propre, dos du baquet sans matière, réservoir translucide, langue légèrement ondulée.
 3. Épaules, torse et bassin d'une seule peau. Essai commencé (`tools/pilote-corps.mjs`, `src/game/karts/bras.js`, non versionnés) ; une coordonnée invalide fait disparaître le torse.
 4. Démarcation entre main et manchette ; câble de gaz à adoucir et à attacher.
@@ -143,7 +155,7 @@ La 0.5.45 (commit `6946498`) a été publiée à la demande de l'utilisateur ava
 
 ## Prochaine étape
 
-Cycle 8 : ceinture de protection (modules et fixations lisibles), puis pivots de fusée à facettes.
+Cycle 9 : usure, en commençant par la ceinture et les pontons, visibles depuis le cockpit.
 
 ## Références
 
