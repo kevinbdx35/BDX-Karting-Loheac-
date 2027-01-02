@@ -3,6 +3,12 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.40 (2 janvier 2027)
+
+- Roues refaites : pneus plus ronds, jantes fermées avec voile, moyeu, écrous et valve. On ne voit plus le sol à travers.
+- Ceinture de protection redessinée, avec une gorge pour les bandes de couleur. Les pneus arrière n'y entrent plus et la largeur visible est bien de 1,40 m.
+- Pneus arrière affichés un peu moins larges, pontons raccourcis. Conduite inchangée.
+
 ## 0.5.39 (2 janvier 2027)
 
 - Mains du pilote refaites : la jante traverse la paume en biais, le pouce la croche et la main prolonge mieux l'avant-bras.

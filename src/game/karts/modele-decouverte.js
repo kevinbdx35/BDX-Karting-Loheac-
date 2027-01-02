@@ -23,6 +23,8 @@ import { piecesMoteur } from "./moteur.js";
 import { construireBuste, construireCasque, bouleCoude, bouleEpaule, galbeAvantBras, galbeBras } from "./pilote.js";
 import { POIGNET, construireMain, construireManchette } from "./gant.js";
 import { construireSiege } from "./siege.js";
+import { construireRoue } from "./roues.js";
+import { construireCeinture } from "./ceinture.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const boite = (l, h, p, mat) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
@@ -225,42 +227,28 @@ export function construireModele(cfg, { ombres = true } = {}) {
   {
     const xAv = a + 0.42;
     const xAr = -b - 0.32;
-    const demi = 0.68;
-    const r = 0.17;
-    const points = [];
-    for (const [cx, cz, depart] of [[xAv - r, demi - r, 0], [xAr + r, demi - r, 1], [xAr + r, -demi + r, 2], [xAv - r, -demi + r, 3]]) {
-      for (let k = 0; k <= 4; k++) {
-        const angle = (depart + k / 4) * (Math.PI / 2);
-        points.push(V(cx + r * Math.cos(angle), 0.135, cz + r * Math.sin(angle)));
-      }
+    const demi = cfg.chassis.largeur / 2;
+    const ceinture = construireCeinture({ avant: xAv + 0.046, arriere: xAr - 0.046, demi, rayon: 0.216, essieu: -b });
+    chassis.add(new THREE.Mesh(ceinture.bande, M.ceinture));
+    // Bandes de couleur, dans la gorge de la ceinture : avant et flancs.
+    const { avant, droite, gauche } = ceinture.reperes;
+    for (const [milieu, demiL] of [[avant - 0.24, 0.17], [avant + 0.24, 0.17], ...[droite, gauche].flatMap((s) => [-0.42, 0, 0.42].map((d) => [s + d, 0.13]))]) {
+      chassis.add(new THREE.Mesh(ceinture.insert(milieu - demiL, milieu + demiL), matCoque));
     }
-    const courbe = new THREE.CatmullRomCurve3(points, true, "catmullrom", 0.1);
-    // Ceinture de protection des karts de location : une large bande plate,
-    // pas un tube rond. Le tube est étiré en hauteur.
-    const ceinture = new THREE.TubeGeometry(courbe, 88, 0.046, 10, true);
-    ceinture.translate(0, -0.135, 0).scale(1, 2.15, 1).translate(0, 0.142, 0);
-    ceinture.computeVertexNormals();
-    chassis.add(new THREE.Mesh(ceinture, M.ceinture));
-    // Inserts de couleur dans la ceinture, à l'avant et sur les flancs.
-    for (const z of [-0.4, -0.16, 0.16, 0.4]) {
-      const insert = poser(moulee(0.014, 0.05, 0.15, 0.006, matCoque), xAv + 0.04, 0.125, z);
-      insert.rotation.x = Math.sign(z) * 0.32;
-    }
-    for (const cote of [-1, 1]) for (const x of [0.55, -0.1, -0.62]) poser(moulee(0.26, 0.045, 0.014, 0.006, matCoque), x, 0.15, cote * (demi + 0.04));
     for (const cote of [-1, 1]) {
-      chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv - 0.03, 0.13, cote * 0.3), 0.012, matAcier));
-      chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr + 0.03, 0.135, cote * 0.3), 0.012, matAcier));
-      chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.03)), 0.012, matAcier));
+      chassis.add(tube(V(0.83, 0.075, cote * 0.27), V(xAv, 0.13, cote * 0.3), 0.012, matAcier));
+      chassis.add(tube(V(-0.67, 0.075, cote * 0.27), V(xAr, 0.135, cote * 0.3), 0.012, matAcier));
+      chassis.add(tube(V(0.1, 0.075, cote * 0.27), V(0.1, 0.13, cote * (demi - 0.025)), 0.012, matAcier));
       // Ponton latéral profilé : plus étroit et plus bas aux deux bouts. Il
-      // s'arrête assez tôt pour laisser la roue avant braquer.
-      const ponton = profilee(0.78, 0.14, 0.23, 0.055, matCoque, (t, v) => {
+      // s'arrête avant les pneus, roue avant braquée comprise.
+      const ponton = profilee(0.69, 0.14, 0.23, 0.055, matCoque, (t, v) => {
         const bout = Math.pow(Math.abs(2 * t - 1), 2.4);
         v.z *= 1 - 0.45 * bout;
         v.y = v.y * (1 - 0.35 * bout) - 0.02 * bout;
       });
-      poser(ponton, 0.03, 0.145, cote * 0.53);
+      poser(ponton, 0.06, 0.145, cote * 0.53);
       // Liseré blanc sur le dessus du ponton.
-      poser(moulee(0.46, 0.012, 0.085, 0.005, matCasque), 0.05, 0.212, cote * 0.53);
+      poser(moulee(0.3, 0.012, 0.085, 0.005, matCasque), 0.06, 0.211, cote * 0.53);
     }
   }
   // Carénage avant profilé (il s'affine et plonge vers l'avant) et plaque de
@@ -362,30 +350,10 @@ export function construireModele(cfg, { ombres = true } = {}) {
   const roues = [];
   const pivotsAvant = [];
   const rotulesRoue = [];
-  // Pneu à épaules arrondies, jante creuse avec moyeu, trois écrous qui
-  // rendent la rotation lisible. Un maillage par matériau.
-  const roue = (rayon, largeur, cote) => {
+  const roue = (options, cote) => {
     const g = new THREE.Group();
-    const R = rayon;
-    const w = largeur;
-    const tour = (profil, mat, segments) => {
-      const geo = new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-      geo.rotateX(Math.PI / 2);
-      return new THREE.Mesh(geo, mat);
-    };
-    const pneu = tour([[0.6 * R, -0.5 * w], [0.86 * R, -0.5 * w], [0.96 * R, -0.43 * w], [R, -0.3 * w], [R, 0.3 * w], [0.96 * R, 0.43 * w], [0.86 * R, 0.5 * w], [0.6 * R, 0.5 * w]], matPneu, 22);
-    const jante = tour([[0.6 * R, -0.5 * w], [0.62 * R, 0.52 * w], [0.54 * R, 0.5 * w], [0.5 * R, 0.2 * w], [0.2 * R, 0.16 * w], [0.2 * R, 0.3 * w], [0.001, 0.3 * w]], matJante, 18);
-    const ecrous = [];
-    for (let k = 0; k < 3; k++) {
-      const angle = (k / 3) * Math.PI * 2;
-      const e = new THREE.CylinderGeometry(0.07 * R, 0.07 * R, 0.05 * w, 6);
-      e.rotateX(Math.PI / 2);
-      e.translate(Math.cos(angle) * 0.36 * R, Math.sin(angle) * 0.36 * R, 0.19 * w);
-      ecrous.push(e);
-    }
-    const interieur = new THREE.Group();
-    interieur.add(pneu, jante, new THREE.Mesh(mergeGeometries(ecrous), matNoir));
-    // La face creuse de la jante regarde vers l'extérieur du kart.
+    const interieur = construireRoue(M, options);
+    // Le voile de la jante est du côté extérieur du kart.
     if (cote < 0) interieur.rotation.y = Math.PI;
     g.add(interieur);
     g.traverse((o) => (o.castShadow = ombres));
@@ -398,7 +366,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     const pivot = new THREE.Group();
     const zp = 0.445;
     pivot.position.set(a, 0.125, cote * zp);
-    const r = roue(0.125, 0.13, cote);
+    const r = roue({ rayon: 0.125, largeur: 0.13, moyeu: [0.022, -0.036, 0.034] }, cote);
     r.position.z = cote * (voieAv / 2 - zp);
     // Fusée : moyeu de pivot, axe de la roue, bras de direction.
     const rotule = V(-0.09, -0.022, 0);
@@ -421,7 +389,8 @@ export function construireModele(cfg, { ombres = true } = {}) {
     roues.push(r);
   }
   for (const cote of [-1, 1]) {
-    const r = roue(0.14, 0.2, cote);
+    // L'arbre arrière traverse le moyeu et dépasse du voile.
+    const r = roue({ rayon: 0.14, largeur: 0.165, moyeu: [0.029, -0.08, 0.012], arbre: 0.0195 }, cote);
     r.position.set(-b, 0.14, (cote * cfg.chassis.voie) / 2);
     chassis.add(r);
     roues.push(r);
