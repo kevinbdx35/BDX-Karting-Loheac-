@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.33 (2 janvier 2027)
+
+- Accueil : le plan du circuit se dessine à l'ouverture, puis un point en fait le tour, lent dans
+  les virages et rapide en ligne droite. Il reste fixe si l'appareil demande moins d'animations.
+
 ## 0.5.32 (2 janvier 2027)
 
 - Arbres et haies : ils reçoivent enfin le soleil. Un côté éclairé, un côté à l'ombre, des
