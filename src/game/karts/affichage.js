@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { tendre } from "./modele-decouverte.js";
-import { plierManchette } from "./gant.js";
+import { LARGE, SORTIE, plierManchette } from "./gant.js";
 import { formaterTemps } from "../timing/chrono.js";
 
 const main = new THREE.Vector3();
@@ -115,9 +115,9 @@ export function creerAffichage(modele, cfg) {
         axe.subVectors(coude, main).normalize();
         tendre(modele.avantBras[i], coude, pli.copy(main).addScaledVector(axe, 0.062));
         repere.copy(modele.chassis.matrixWorld).invert().multiply(m.matrixWorld);
-        sortie.set(0, -0.06, 1).transformDirection(repere);
-        large.set(0, 1, 0).transformDirection(repere);
-        plierManchette(modele.manchettes[i], main, sortie, pli.copy(main).addScaledVector(axe, 0.09), axe, large);
+        sortie.copy(SORTIE).transformDirection(repere);
+        large.copy(LARGE).transformDirection(repere);
+        plierManchette(modele.manchettes[i], i === 0 ? -1 : 1, main, sortie, pli.copy(main).addScaledVector(axe, 0.09), axe, large);
       });
 
       if (temps - dernierEcran > 0.1) {

@@ -3,6 +3,13 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.39 (2 janvier 2027)
+
+- Mains du pilote refaites : la jante traverse la paume en biais, le pouce la croche et la main prolonge mieux l'avant-bras.
+- Manchettes des gants continues avec la main et refermées sur la manche, quel que soit le braquage.
+- Mains modelées à l'avance (`npm run pilote`) au lieu d'être calculées au chargement.
+- Ajout de `SUIVI-KART-PILOTE.md`, suivi du chantier kart et pilote.
+
 ## 0.5.38 (2 janvier 2027)
 
 - Kart : l'arbre arrière, la couronne, le pignon, la chaîne et le disque de frein tournent avec les
