@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.48 (2 janvier 2027)
+
+- Kart : ceinture de protection rayée et blanchie là où elle touche, avec des traces de peinture des blocs de piste ; bandes orange griffées.
+- Tests : un nouveau test construit le kart complet et l'anime, pour qu'une erreur de construction bloque la publication.
+
 ## 0.5.47 (2 janvier 2027)
 
 - Kart : ceinture de protection en quatre modules, avec de vrais joints en creux, des vis, des fentes moulées et des bandes orange aux bouts en biais ; les faux joints peints sont retirés.

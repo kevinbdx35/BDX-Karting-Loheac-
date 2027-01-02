@@ -241,7 +241,7 @@ export function construireModele(cfg, { ombres = true } = {}) {
     // Bandes de couleur, dans la gorge de la ceinture : avant et flancs.
     const { avant, droite, gauche } = ceinture.reperes;
     for (const [milieu, demiL, biais] of [[avant - 0.24, 0.17, -0.6], [avant + 0.24, 0.17, 0.6], ...[[droite, -0.6], [gauche, 0.6]].flatMap(([s, k]) => [-0.42, 0, 0.42].map((d) => [s + d, 0.13, k]))]) {
-      chassis.add(new THREE.Mesh(ceinture.insert(milieu - demiL, milieu + demiL, biais), matCoque));
+      chassis.add(new THREE.Mesh(ceinture.insert(milieu - demiL, milieu + demiL, biais), M.bande));
     }
     // Pièce posée sur la ceinture à la distance `s` du tour, axe vers l'extérieur,
     // à `retrait` de la face extérieure.

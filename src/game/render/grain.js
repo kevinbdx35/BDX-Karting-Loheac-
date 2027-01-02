@@ -121,48 +121,143 @@ export function texturePneu() {
   return t;
 }
 
-// Ceinture de protection : polyéthylène noir grainé, rayé par les contacts,
-// en modules séparés par un joint (un joint par répétition). En travers (v),
-// la poussière se dépose sur le dessus.
+// Plastique rayé de la ceinture, et ses marques de frottement. La toile couvre un
+// demi-tour : la ceinture a la même forme à 180°, les angles tombent donc au même
+// endroit de la toile pour l'avant et pour l'arrière.
+// En abscisse : face 0 à 0,313, angle jusqu'à 0,422, flanc jusqu'à 0,89, angle.
+// En ordonnée, part de la section faite depuis le bas de la face intérieure : voir
+// SECTION dans ceinture.js.
+// La toile porte la teinte finale (matériau blanc) : une rayure claire ne serait pas
+// visible si le matériau assombrissait tout.
 export function textureCeinture() {
   const rnd = hasard(5309);
+  const L = 2048;
+  const H = 256;
   const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 128;
+  c.width = L;
+  c.height = H;
   const x = c.getContext("2d");
-  x.fillStyle = "#8c8c8c";
-  x.fillRect(0, 0, 1024, 128);
-  for (let i = 0; i < 5000; i++) {
-    const v = 110 + Math.floor(rnd() * 70);
-    x.fillStyle = `rgba(${v},${v},${v},0.35)`;
-    x.fillRect(rnd() * 1024, rnd() * 128, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+  x.fillStyle = "#1f1f20";
+  x.fillRect(0, 0, L, H);
+  for (let i = 0; i < 16000; i++) {
+    const v = 22 + Math.floor(rnd() * 20);
+    x.fillStyle = `rgba(${v},${v},${v},0.5)`;
+    x.fillRect(rnd() * L, rnd() * H, 1 + rnd(), 1);
   }
-  // Rayures, surtout dans le sens de la longueur, et frottements plus larges.
-  for (let i = 0; i < 90; i++) {
+  const ligne = (v) => (1 - v) * H;
+  // Abscisse tirée près des angles et du milieu des flancs, là où l'on touche.
+  const contact = () => {
+    const t = rnd();
+    const [centre, large] = t < 0.34 ? [0.368, 0.075] : t < 0.68 ? [0.945, 0.075] : t < 0.84 ? [0.156, 0.16] : [0.656, 0.2];
+    return (centre + (rnd() + rnd() - 1) * large) * L;
+  };
+  // Rayure effilée aux deux bouts. À cheval sur le bord de la toile, elle est
+  // reprise de l'autre côté.
+  const trait = (px, py, long, pente, teinte, epais) => {
+    x.fillStyle = teinte;
+    for (const d of [-L, 0, L]) {
+      if (px + long + d < 0 || px + d > L) continue;
+      const milieu = px + d + long * 0.4;
+      x.beginPath();
+      x.moveTo(px + d, py);
+      x.quadraticCurveTo(milieu, py + pente * 0.4 - epais, px + long + d, py + pente);
+      x.quadraticCurveTo(milieu, py + pente * 0.4 + epais, px + d, py);
+      x.fill();
+    }
+  };
+  const voile = (px, py, r, teinte, part) => {
+    for (const d of [-L, 0, L]) {
+      x.save();
+      x.translate(px + d, py);
+      x.scale(1, 0.16);
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, `rgba(${teinte},${part})`);
+      g.addColorStop(1, `rgba(${teinte},0)`);
+      x.fillStyle = g;
+      x.fillRect(-r, -r, r * 2, r * 2);
+      x.restore();
+    }
+  };
+  // Rayures légères, partout.
+  for (let i = 0; i < 190; i++) {
     const clair = rnd() < 0.7;
-    x.strokeStyle = clair ? `rgba(205,203,198,${0.1 + rnd() * 0.3})` : `rgba(40,40,40,${0.15 + rnd() * 0.3})`;
-    x.lineWidth = 0.5 + rnd() * 1.1;
-    const px = rnd() * 1024;
-    const py = rnd() * 128;
-    x.beginPath();
-    x.moveTo(px, py);
-    x.lineTo(px + 20 + rnd() * 130, py + (rnd() - 0.5) * 14);
-    x.stroke();
+    trait(rnd() * L, rnd() * H, 14 + rnd() * 90, (rnd() - 0.5) * 12, clair ? `rgba(150,148,144,${0.08 + rnd() * 0.22})` : `rgba(8,8,8,${0.2 + rnd() * 0.3})`, 0.5 + rnd() * 0.8);
   }
-  for (let i = 0; i < 14; i++) {
-    const px = rnd() * 1024;
-    const py = rnd() * 128;
-    const r = 10 + rnd() * 26;
-    const d = x.createRadialGradient(px, py, 0, px, py, r);
-    d.addColorStop(0, `rgba(190,184,172,${0.1 + rnd() * 0.14})`);
-    d.addColorStop(1, "rgba(190,184,172,0)");
-    x.fillStyle = d;
-    x.fillRect(px - r, py - r, r * 2, r * 2);
+  // Les deux bourrelets de la face touchent en premier : plastique blanchi, puis
+  // faisceaux de rayures dans le sens de la marche.
+  const BOURRELETS = [[0.52, 0.586], [0.779, 0.832]];
+  for (const [v0, v1] of BOURRELETS) {
+    for (let i = 0; i < 30; i++) voile(contact(), ligne(v0 + rnd() * (v1 - v0)), 30 + rnd() * 110, "104,102,98", 0.07 + rnd() * 0.13);
+    for (let i = 0; i < 60; i++) {
+      const px = contact();
+      const py = ligne(v0 + rnd() * (v1 - v0));
+      const long = 25 + rnd() * 170;
+      const n = 2 + Math.floor(rnd() * 6);
+      for (let k = 0; k < n; k++) trait(px + (rnd() - 0.5) * 40, py + (rnd() - 0.5) * 9, long * (0.4 + rnd() * 0.6), (rnd() - 0.5) * 2.5, `rgba(168,165,159,${0.08 + rnd() ** 2 * 0.42})`, 0.4 + rnd() * 0.9);
+    }
   }
+  // Arête du haut : blanchie par endroits.
+  for (let i = 0; i < 40; i++) trait(contact(), ligne(0.478 + rnd() * 0.02), 20 + rnd() * 120, 0, `rgba(140,138,133,${0.1 + rnd() * 0.25})`, 1 + rnd() * 1.6);
+  // Peinture rouge et blanche laissée par les blocs du bord de piste.
+  for (let i = 0; i < 9; i++) {
+    const rouge = i % 3 === 0;
+    const [v0, v1] = BOURRELETS[i % 2];
+    const px = contact();
+    const py = ligne((v0 + v1) / 2);
+    for (let k = 0; k < 7; k++) trait(px + rnd() * 30, py + (rnd() - 0.5) * 11, 20 + rnd() * 70, (rnd() - 0.5) * 2, rouge ? `rgba(120,42,34,${0.12 + rnd() * 0.26})` : `rgba(200,198,192,${0.12 + rnd() * 0.26})`, 0.6 + rnd() * 1.2);
+  }
+  // Poussière de piste, en bas de la face extérieure.
+  const sol = x.createLinearGradient(0, ligne(0.8), 0, ligne(0.91));
+  sol.addColorStop(0, "rgba(96,86,72,0)");
+  sol.addColorStop(1, "rgba(96,86,72,0.4)");
+  x.fillStyle = sol;
+  x.fillRect(0, ligne(0.91), L, ligne(0.8) - ligne(0.91));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(6, 1);
+  t.repeat.set(2, 1);
+  t.anisotropy = 8;
+  return t;
+}
+
+// Bandes de couleur de la ceinture : rayures où le plastique a blanchi ou noirci,
+// multipliées par la couleur du matériau.
+export function textureBande() {
+  const rnd = hasard(8117);
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 64;
+  const x = c.getContext("2d");
+  x.fillStyle = "#f4f4f4";
+  x.fillRect(0, 0, 1024, 64);
+  // Surtout des griffures fines et courtes, claires ou grises, en biais léger ; quelques
+  // frottements larges laissés par les autres karts.
+  const griffe = (px, py, long, pente, teinte, epais) => {
+    x.strokeStyle = teinte;
+    x.lineWidth = epais;
+    for (const d of [0, -1024]) {
+      x.beginPath();
+      x.moveTo(px + d, py);
+      x.lineTo(px + long + d, py + pente);
+      x.stroke();
+    }
+  };
+  for (let i = 0; i < 90; i++) griffe(rnd() * 1024, rnd() * 64, 6 + rnd() ** 2 * 50, (rnd() - 0.5) * 9, rnd() < 0.5 ? `rgba(255,255,255,${0.2 + rnd() * 0.5})` : `rgba(110,100,94,${0.1 + rnd() * 0.2})`, 0.4 + rnd() * 0.6);
+  for (let i = 0; i < 9; i++) {
+    const px = rnd() * 1024;
+    const py = 6 + rnd() * 52;
+    for (let k = 0; k < 9; k++) griffe(px + rnd() * 24, py + (rnd() - 0.5) * 9, 14 + rnd() * 44, (rnd() - 0.5) * 3, `rgba(62,58,56,${0.08 + rnd() * 0.16})`, 0.8 + rnd() * 1.6);
+  }
+  // Poussière au bas de la bande, qui lit le haut de la toile.
+  const sol = x.createLinearGradient(0, 0, 0, 28);
+  sol.addColorStop(0, "rgba(120,104,86,0.22)");
+  sol.addColorStop(1, "rgba(120,104,86,0)");
+  x.fillStyle = sol;
+  x.fillRect(0, 0, 1024, 28);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.set(4, 1);
   t.anisotropy = 8;
   return t;
 }
