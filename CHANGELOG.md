@@ -3,6 +3,11 @@
 Le numéro de version est celui de `package.json`. Il s'affiche en bas de la page
 d'accueil et dans le menu pause, suivi du commit dont le site est issu.
 
+## 0.5.32 (2 janvier 2027)
+
+- Arbres et haies : ils reçoivent enfin le soleil. Un côté éclairé, un côté à l'ombre, des
+  couronnes moins uniformes et des feuilles légèrement translucides à contre-jour.
+
 ## 0.5.31 (2 janvier 2027)
 
 - Vibreurs : léger relief des dents et des éclats de peinture sous le soleil.

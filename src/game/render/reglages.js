@@ -9,6 +9,10 @@ export const REGLAGES = {
   champVitesse: 9, // ouverture du champ de vision à pleine vitesse (degrés)
 };
 
+// Direction vers le soleil (x, y vers le haut, z), commune à la lumière de la
+// scène et au feuillage.
+export const SOLEIL = [-0.45, 0.72, 0.52];
+
 // Bornes proposées par le panneau : [minimum, maximum, pas].
 export const BORNES = {
   exposition: [0.6, 1.8, 0.02],

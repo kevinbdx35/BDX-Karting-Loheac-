@@ -1,7 +1,7 @@
 // Scène, lumière et moteur de rendu, selon le profil graphique (profils.js).
 
 import * as THREE from "three";
-import { REGLAGES } from "./reglages.js";
+import { REGLAGES, SOLEIL } from "./reglages.js";
 import { reglerMateriaux } from "./materiaux.js";
 import { installerEtalonnage } from "./etalonnage.js";
 import { creerFond, SOLEIL_PHOTO, HORIZON_PHOTO } from "./ciel.js";
@@ -15,7 +15,7 @@ export function creerScene(canvas, textures, q, ciel = null) {
   rendu.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  const direction = new THREE.Vector3(-0.45, 0.72, 0.52).normalize();
+  const direction = new THREE.Vector3(...SOLEIL).normalize();
   // Ciel photographié s'il a pu être chargé, sinon ciel dessiné par le code.
   // La photo est tournée pour que son soleil soit dans l'axe de notre lumière.
   const tour = new THREE.Euler(0, ciel ? SOLEIL_PHOTO.azimut - Math.atan2(direction.z, direction.x) : 0, 0);

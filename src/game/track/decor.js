@@ -6,6 +6,7 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { DIMENSIONS as D } from "./dimensions.js";
 import { reechantillonner, dansPolygone } from "./track.js";
 import { hasard } from "../render/textures.js";
+import { materiauFeuillage } from "../render/feuillage.js";
 import { construireBatiments } from "./batiments.js";
 import { construirePortique, pileDePneus, texturePile } from "./mobilier.js";
 
@@ -139,10 +140,12 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
   const photoArbre = textures.photos?.arbre ? textures.arbre : null;
   // Arbres et haies photographiés : deux panneaux croisés par plante, portant
   // les deux vues d'un vrai arbre. Le bord des feuilles est découpé par la
-  // transparence de l'image ; la lumière est déjà dans la photo.
-  const matPlante = photoArbre && new THREE.MeshBasicMaterial({ map: photoArbre, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide });
-  const planter = (liste, geometrie, taille) => {
-    const plantes = new THREE.InstancedMesh(geometrie, matPlante, liste.length);
+  // transparence de l'image ; le soleil est ajouté par feuillage.js.
+  const matArbre = photoArbre && materiauFeuillage(photoArbre, textures.bruit, { centre: 0.6, largeur: 0.5, hauteur: 0.42 });
+  const matHaie = photoArbre && materiauFeuillage(photoArbre, textures.bruit, { centre: 0.35, largeur: 0.5, hauteur: 0.5 });
+  const planter = (liste, geometrie, materiau, taille) => {
+    const plantes = new THREE.InstancedMesh(geometrie, materiau, liste.length);
+    plantes.name = "plantes";
     liste.forEach(([x, z, t], i) => {
       q.setFromAxisAngle(axeY, rnd() * Math.PI * 2);
       const [l, h] = taille(t);
@@ -163,7 +166,7 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
     for (const { part, cote, vues } of ESSENCES) {
       const fin = debut + part;
       const liste = listeArbres.filter((_, i) => parts[i] >= debut && parts[i] < fin);
-      if (liste.length) planter(liste, panneauxCroises(...vues), (t) => [cote * t * (0.9 + rnd() * 0.25), cote * t * (0.9 + rnd() * 0.25)]);
+      if (liste.length) planter(liste, panneauxCroises(...vues), matArbre, (t) => [cote * t * (0.9 + rnd() * 0.25), cote * t * (0.9 + rnd() * 0.25)]);
       debut = fin;
     }
   } else if (listeArbres.length) {
@@ -194,7 +197,7 @@ export function construireDecor(piste, textures, { ombres = true, densite = 1 } 
 
   const listeBuissons = garder(buissons);
   if (photoArbre && listeBuissons.length) {
-    planter(listeBuissons, panneauxCroises(...HAIE), (t) => [4 * t, 3.9 * t]);
+    planter(listeBuissons, panneauxCroises(...HAIE), matHaie, (t) => [4 * t, 3.9 * t]);
   } else if (listeBuissons.length) {
     const haie = new THREE.InstancedMesh(feuillage(2, 2.9), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), listeBuissons.length);
     listeBuissons.forEach(([x, z, t], i) => {
